@@ -1,0 +1,25 @@
+name: Export checks
+
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test export tooling
+        run: python3 -B -m unittest discover -s .github/scripts/tests
+      - name: Check pack assignments and startup dependencies
+        run: python3 -B .github/scripts/validate_export_lists.py

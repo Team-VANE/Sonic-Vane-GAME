@@ -15,6 +15,30 @@ class BuildStartupTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
 
+    def test_export_checks_are_read_only_and_use_the_selected_config(self):
+        with mock.patch.object(module, "run_command") as execute:
+            module.validate_exports("scratch.cfg", "godot")
+        checks = [call.args[0] for call in execute.call_args_list]
+        self.assertEqual(len(checks), 2)
+        self.assertIn("--godot", checks[0])
+        for command in checks:
+            self.assertIn("scratch.cfg", command)
+            self.assertNotIn("--fix", command)
+            self.assertNotIn("--apply", command)
+
+    def test_failed_validation_blocks_export_and_staging(self):
+        with mock.patch.object(module.sys, "argv", ["build.py", "--output-dir", self.temp.name]), \
+                mock.patch.object(module, "run_command", side_effect=RuntimeError("stale")) as execute:
+            with self.assertRaisesRegex(RuntimeError, "Export Manager"):
+                module.main()
+        self.assertEqual(execute.call_count, 1)
+        self.assertFalse(list(Path(self.temp.name).iterdir()))
+
+    def test_dry_run_checks_do_not_need_an_editor(self):
+        with mock.patch.object(module, "run_command") as execute:
+            module.validate_exports("export_presets.cfg", None)
+        self.assertNotIn("--godot", execute.call_args_list[0].args[0])
+
     def verify(self, output, code=0):
         result = subprocess.CompletedProcess([], code, output, "")
         with mock.patch.object(module.subprocess, "run", return_value=result) as run:

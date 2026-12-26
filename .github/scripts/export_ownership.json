@@ -1,0 +1,147 @@
+{
+  "desktop": [
+    "Windows Desktop",
+    "Linux",
+    "macOS"
+  ],
+  "packs": [
+    "Audio pack",
+    "Characters pack",
+    "Objects pack",
+    "Shared"
+  ],
+  "levels": {
+    "Level - City Escape": [],
+    "Level - Emerald Coast": [
+      "EmeraldCoast"
+    ],
+    "Level - Green Hill Ocean": [
+      "Green Hill Ocean"
+    ],
+    "Level - Green Hill Canyon": [
+      "Green Hill Canyon"
+    ],
+    "Level - Niko Test": [
+      "BlitzTest",
+      "NikoTest"
+    ],
+    "Level - Final Egg": [],
+    "Level - Aero Garden": [
+      "AeroGarden"
+    ],
+    "Level - Sky Fleet 03": [
+      "Sky Fleet 3"
+    ],
+    "Level - Blueberry Beach": [
+      "Blueberry Beach"
+    ],
+    "Level - Mountain Road": [
+      "MountainRoad"
+    ],
+    "Level - Windy Valley": [
+      "Windy Valley"
+    ],
+    "Level - White Jungle": [
+      "White Jungle"
+    ],
+    "Level - Archaic Artery": [
+      "ArchaicArtery"
+    ],
+    "Level - Boss Test": [
+      "Boss Test"
+    ],
+    "Level - Vane Test Level": [
+      "VaneTest"
+    ],
+    "Level - Pinball Test": [
+      "Tests/PinballTest"
+    ],
+    "Level - Sky Rail": [
+      "Sky Rail"
+    ],
+    "Level - Frozen Cloudtops": [
+      "Frozen Cloudtops"
+    ],
+    "Level - Frigid Fortune": [
+      "_STORY/FrigidFortune"
+    ],
+    "Level - Custom": [
+      "Custom"
+    ]
+  },
+  "ignore": [
+    "Scripts/Player/SonicPlayer.txt",
+    "Docs/*",
+    "Scenes/MaterialExportTest/*",
+    "Scenes/Levels/Tests/SpringBlossomBlockout*",
+    "Scenes/Levels/LVL_SpringBlossomBlockout.tres",
+    "Scenes/Levels/Materials/*",
+    "Scenes/Levels/*/world_environment.tscn",
+    "Objects/Reference/CharacterReferenceEntity.tres",
+    "Images/Water/Surface/*.exr",
+    "*_bk.*",
+    "*.backup.*",
+    "*/.godot/*"
+  ],
+  "rules": {
+    "Scripts/*": [
+      "desktop"
+    ],
+    "Sounds/*": [
+      "Audio pack"
+    ],
+    "Characters/*": [
+      "Characters pack"
+    ],
+    "Objects/*": [
+      "Objects pack"
+    ],
+    "Shaders/*": [
+      "Shared"
+    ],
+    "Images/*": [
+      "Shared"
+    ],
+    "Effects/*": [
+      "Shared"
+    ],
+    "Particles/*": [
+      "Shared"
+    ],
+    "Resources/*": [
+      "Shared"
+    ],
+    "Scenes/MainMenu/*": [
+      "desktop"
+    ],
+    "Scenes/Pause/*": [
+      "desktop"
+    ],
+    "Scenes/UI/*": [
+      "desktop"
+    ]
+  },
+  "shared_levels": {
+    "Scenes/Levels/LVLTEST.tres": ["Level - Niko Test", "Level - Vane Test Level"]
+  },
+  "sequences": [
+    {"pattern": "Images/Water/Surface/WaterSurface_%04d.png", "first": 1, "last": 32, "packs": ["Shared"]},
+    {"pattern": "Images/Water/Caustics/caustic_%04d.png", "first": 1, "last": 32, "packs": ["Shared"]}
+  ],
+  "required": {
+    "Scripts/Settings/DefaultSettings.cfg": [
+      "desktop"
+    ],
+    "Resources/Diagnostics/PlayerStartupDependencies.json": [
+      "desktop"
+    ],
+    "Scripts/Camera/TerrainCutaway.gd": [
+      "desktop",
+      "Shared"
+    ],
+    "Shaders/TerrainCutaway*.gdshader*": [
+      "desktop",
+      "Shared"
+    ]
+  }
+}

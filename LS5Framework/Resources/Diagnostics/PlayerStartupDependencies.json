@@ -2860,7 +2860,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "b142f9b7b6c21082a64a307be1e15bed9f611ab740ad7a874600fdbf3953aae6"
+      "source_sha256": "9caad15613998e9300b0f38ce93b3e0aab0a27e2d240b8c3ce0e55e6e97169eb"
     },
     {
       "path": "res://LS5Framework/Scenes/MainMenu/MenuBlue_DarkContainers.tres",
@@ -2897,7 +2897,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "b3f738aaf053ba7d8647fda09b52f5ea8ab3d7aac0d77bcddf5162adf8763e4b"
+      "source_sha256": "554fed1bec4badd2ffde675aa6b2861651f1aace709c37e022414927f3f23ff2"
     },
     {
       "path": "res://LS5Framework/Scenes/PhotoMode/PhotoMode.gd",
@@ -3797,7 +3797,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "f361eb83a71fd2c2c02213a0c7abdbd5f7ba72133a08ed514e658e905f912018"
+      "source_sha256": "f85edfacfe6d706776c08cdded206fc78609eac8362b4b54300869fe88eb42fb"
     },
     {
       "path": "res://LS5Framework/Scripts/Camera/SpeedRadialBlurEffect.gd",
@@ -3820,6 +3820,20 @@
         }
       ],
       "source_sha256": "4f05d632c404fd86cbe165b6fecddbf5b85b6a6678fa95d78a87307f7fac4788"
+    },
+    {
+      "path": "res://LS5Framework/Scripts/Camera/TerrainCutaway.gd",
+      "owners": [
+        {
+          "path": "Bootstrap script",
+          "kind": "Root"
+        },
+        {
+          "path": "res://LS5Framework/Scripts/Camera/SonicCameraRig.gd",
+          "kind": "Preload"
+        }
+      ],
+      "source_sha256": "3de558aa0f2322f6e91a05ddd00d450b63afacc7cda6bd81f0572ce86c1c23d7"
     },
     {
       "path": "res://LS5Framework/Scripts/Camera/UnderwaterEffect.gd",
@@ -3865,7 +3879,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "7c4342a899578536a7abe9051858c34ddf39bbd63731a0037657e39b609ac52a"
+      "source_sha256": "a590c49c5ab27ac9e627256aaa0be1d9c254e375338b84f25c208b3b91933243"
     },
     {
       "path": "res://LS5Framework/Scripts/Effects/BarrierBlastFootTrailController.gd",
@@ -4790,7 +4804,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "c2a1499c68a8d9b91bf11b433658b30a25406257ec9c1f9f1367ab0e8e922de5"
+      "source_sha256": "87a2cdbaf8d8724377aeeb37c692097d7237315fedb1d83472b5adbbafb34c93"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerActionPromptResolver.gd",
@@ -4842,7 +4856,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "76f6654e61520747f21f1682a3f9ba5702d7252f009cb164aed5109ad6c1a095"
+      "source_sha256": "b348b26ffb45d66ed9db3e8c6e4d6728a1a8d2b4340016727e86e5d3042f718c"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerAnimationActionBackend.gd",
@@ -4886,7 +4900,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "8599bffcc971f3bb75dfcb6115f4f7c515ad1b49ab0573a9cd5fd3c2e19639fb"
+      "source_sha256": "7d9bfc78c04be3a7dbc4ef01dee74ff7d0218f4d5f81214fdcea01e967f750dd"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerAnimationLegacyAdapter.gd",
@@ -4954,6 +4968,10 @@
           "kind": "Root"
         },
         {
+          "path": "res://LS5Framework/Scripts/Player/PlayerAnimation.gd",
+          "kind": "Script class"
+        },
+        {
           "path": "res://LS5Framework/Scripts/Player/PlayerAnimationDirector.gd",
           "kind": "Script class"
         },
@@ -4966,7 +4984,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "bae649e00f1ec080fbe4b9d4834d79636af6effa78f219914ae273233ca2bf63"
+      "source_sha256": "12d07e3e0b11c1ba961e8845d487f48c260525b1ff57326a9327dec9da2304c0"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerAudio.gd",
@@ -5136,7 +5154,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "a27f596660a1d6acc4d3e83374b8d971914a4598462306b2ec04405b5beef05a"
+      "source_sha256": "584e4a56cc535c5cc54ecda2a2424eb39b8acf755a9e1f284b6d1aa2461b1180"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerControllerState.gd",
@@ -5158,7 +5176,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "848e8cc7a5f56b5acc040742088cbe1fc3cbfeb5a60b6cbedfd59af5234dfb9d"
+      "source_sha256": "a8d6054bc46641b59d14fe21b185652db986daef22f90c22792b92ed2071a52f"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerDebugController.gd",
@@ -5176,7 +5194,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "cea2f6f5b01dcbc255820e480eb85cdd069be05be2d22662013a1fec71d8b2e9"
+      "source_sha256": "bbf72461fa10b829b75805f0985c502fd96519b5189237af9071e4017176ed98"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerEffectsController.gd",
@@ -5216,7 +5234,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "3ce846f6c2ce5dc6770da66230e6c9b867d22204715dc05191513c935c3205a0"
+      "source_sha256": "a125de6835d7187fff00e78be42cc663de6749d565b33b8b191edbd5f9d4375b"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerGravityController.gd",
@@ -5298,7 +5316,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "3c2ddc45a74a2dc16178a9d28bcd6fa22954197e37570e8d78c50d018c3b1091"
+      "source_sha256": "fb112f82efb9d9c5d245e6f7bb2ebc7509e9b22bd9094ab36788f6e76a0b7582"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerModel.gd",
@@ -5400,7 +5418,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "d236019c39b4bd50bfe60d99729fb0c97f70534b10349d05b535f53401ca9b85"
+      "source_sha256": "6e12c5f4371f75d999974a727f24d642a993f123c3ae2adfcb1a033cb8405a56"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerRespawnController.gd",
@@ -5418,7 +5436,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "c035f816ef656b10110a5c68851eb55ee60053398d34e64ba7df991f3ed34e14"
+      "source_sha256": "95303b2403ebe93135f995a6406a3a8ad3d34d86442f3924d24597c65779f663"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerSurfaceController.gd",
@@ -5436,7 +5454,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "7e9c022b751ab8c45274397dfca1614f9cc4df6212a449869ce907abb32de5f8"
+      "source_sha256": "8f36f20f5fd2ebdf6c571e43c15f769e4aba922c8bb002243034ac74e927c665"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerTargetingController.gd",
@@ -5956,7 +5974,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "437dea544875e4cc810f8f1db90f8fbfd99be7bc244bad259245762b5c075709"
+      "source_sha256": "1f83b4ce07925a4df947f2421fda04f9edf194ca357e4e9cfc74a55c1e7cf2f5"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/homing_ability.gd",
@@ -6064,7 +6082,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "d12314056219d57ddad90b93d1f57b96cc491f450e6e98932936b2755505d8cf"
+      "source_sha256": "3f16f95fb0b419391a372d27cb5e8e584a80c1a6a7ba60f681d58ddcec9be5f1"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/jump_dash_ability.gd",
@@ -6148,7 +6166,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "13cc21ddb7bf762a7480406910f546f409722f856f65c39494754811e764446a"
+      "source_sha256": "2ca460c2490920925c8f82f01eb47d1fa1f6388a0e60cd3875e6b06d971dc82e"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/player_speed_line.gdshader",
@@ -6171,7 +6189,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "da57aa51c9a15fddc6651ea07bcaef8eb6fdf1845c45a6d01b00526dc981f0df"
+      "source_sha256": "1ba6b9ddd0998afbb764f37661470ed9067a96a7e3338303ce48dd8f789dd968"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/rail_grind_action.gd",
@@ -6197,7 +6215,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "dd72e5b0f0b74127f1248d8d89ad1ff44a7c1c0fcae0a0cb5b9d2f1f43b8603f"
+      "source_sha256": "ae6a3019866c78eb01091b90a3ea731a028ab0171a3191371875c62cc35431b1"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/roll_action.gd",
@@ -6247,7 +6265,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "6e90ad7abc33553c1ae6f3db4bb9be389ef99ffa6c0d168428a3518b8c36b367"
+      "source_sha256": "b5226b49f8b4faed2b304b28c375503ba61576584a35e66c40db4c1afb932276"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/skydive_action.gd",
@@ -6329,7 +6347,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "6d20044d44872febf483b133621316a899f8823ab456341b387d9dfeaf7def28"
+      "source_sha256": "75f5356e3f634e3c031764b3f2a5f2ed4b2140c87774f5e2921fc4823b11bc91"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/spring_action.gd",
@@ -6723,7 +6741,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "dcdec69c5e9c45fc65db853712679170c2ac0c3680e1f8ae9be934060cc6b9fa"
+      "source_sha256": "b93170157041641356379d08dff04e668e0372ebe53512af677abd142df9fcd0"
     },
     {
       "path": "res://LS5Framework/Scripts/Terminal/TerminalMenu.gd",
@@ -7207,7 +7225,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "dd5e31d38d7ec953306741761efd05e821c16a3c9a6345d75369216033e8b53d"
+      "source_sha256": "60b4e9952bbd73a928a684ac10da988a329cfe6670172810a0dce350330687b3"
     },
     {
       "path": "res://LS5Framework/Scripts/UI/SceneDiagnosticOverlay.gd",
@@ -8179,6 +8197,50 @@
         {
           "path": "res://LS5Framework/Objects/Rings/Ring_Env.tres",
           "kind": "Resource"
+        }
+      ]
+    },
+    {
+      "path": "res://LS5Framework/Shaders/TerrainCutaway.gdshader",
+      "owners": [
+        {
+          "path": "res://LS5Framework/Scripts/Camera/TerrainCutaway.gd",
+          "kind": "Preload"
+        }
+      ]
+    },
+    {
+      "path": "res://LS5Framework/Shaders/TerrainCutaway.gdshaderinc",
+      "owners": [
+        {
+          "path": "res://LS5Framework/Shaders/TerrainCutaway.gdshader",
+          "kind": "Shader include"
+        },
+        {
+          "path": "res://LS5Framework/Shaders/TerrainCutawayAlpha.gdshader",
+          "kind": "Shader include"
+        },
+        {
+          "path": "res://LS5Framework/Shaders/TerrainCutawayMapped.gdshader",
+          "kind": "Shader include"
+        }
+      ]
+    },
+    {
+      "path": "res://LS5Framework/Shaders/TerrainCutawayAlpha.gdshader",
+      "owners": [
+        {
+          "path": "res://LS5Framework/Scripts/Camera/TerrainCutaway.gd",
+          "kind": "Preload"
+        }
+      ]
+    },
+    {
+      "path": "res://LS5Framework/Shaders/TerrainCutawayMapped.gdshader",
+      "owners": [
+        {
+          "path": "res://LS5Framework/Scripts/Camera/TerrainCutaway.gd",
+          "kind": "Preload"
         }
       ]
     },

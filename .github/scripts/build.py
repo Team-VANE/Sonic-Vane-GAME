@@ -136,6 +136,22 @@ def verify_player_startup(executable, output_dir, platform):
     print(f"Verified {marker.group(1)} player scripts in isolated {platform} base export")
 
 
+def validate_exports(presets_cfg, godot_bin):
+    scripts = os.path.dirname(os.path.abspath(__file__))
+    for validator in ("validate_export_lists.py", "validate_startup_dependencies.py"):
+        command = [sys.executable, "-B", "-X", "utf8", os.path.join(scripts, validator),
+                   "--presets-cfg", presets_cfg]
+        if godot_bin and validator == "validate_export_lists.py":
+            command.extend(["--godot", godot_bin])
+        try:
+            run_command(command)
+        except RuntimeError as error:
+            raise RuntimeError(
+                "Export checks failed. Open Project > Tools > Export Manager in Godot, "
+                "review the reported issues and save the corrected lists before building."
+            ) from error
+
+
 def main():
     parser = argparse.ArgumentParser(description="Export Sonic VANE with structured Data/ pack folders.")
     parser.add_argument("--godot-bin", default=os.environ.get("GODOT_BIN", "godot"), help="Path to Godot binary")
@@ -149,11 +165,7 @@ def main():
 
     args = parser.parse_args()
 
-    validation_script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "validate_startup_dependencies.py")
-    validation_command = [sys.executable, validation_script, "--presets-cfg", args.presets_cfg]
-    if not args.dry_run:
-        run_command(validation_command + ["--fix"])
-    run_command(validation_command)
+    validate_exports(args.presets_cfg, None if args.dry_run else args.godot_bin)
 
     presets = parse_export_presets(args.presets_cfg)
     print(f"Loaded {len(presets)} presets from {args.presets_cfg}")

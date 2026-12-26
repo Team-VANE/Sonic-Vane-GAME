@@ -101,6 +101,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Check export lists before importing assets
+        run: python3 -B .github/scripts/validate_export_lists.py
+
       - name: Determine Release Version & Tag
         id: version
         run: |
