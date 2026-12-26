@@ -18,11 +18,13 @@
 [ext_resource type="PackedScene" uid="uid://drslkudo7io6d" path="res://LS5Framework/Objects/Dialogue/Examples/LookoutNPC.tscn" id="16_w2w0n"]
 [ext_resource type="PackedScene" uid="uid://37gsk4ovqoao" path="res://LS5Framework/Objects/Dialogue/Examples/ConversationNPC.tscn" id="17_l1edh"]
 [ext_resource type="PackedScene" uid="uid://cjowxxde53x4u" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutResourceCutscene.tscn" id="18_ussg3"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/GroundAttachmentCutscene.tscn" id="19_ground"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/DynamicAttachmentCutscene.tscn" id="20_dynamic"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_p60sg"]
 size = Vector3(29, 17, 2)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_ussg3"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_blhst"]
 resource_local_to_scene = true
 size = Vector3(4, 3, 2.4)
 
@@ -31,7 +33,7 @@ resource_local_to_scene = true
 resource_name = "Cutscene"
 length = 1.5
 
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_abohs"]
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_2l31m"]
 resource_local_to_scene = true
 _data = {
 &"Cutscene": SubResource("Animation_abohs")
@@ -122,7 +124,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.2, 81)
 
 [node name="CollisionShape3D" parent="Cutscenes/RhinoEncounter/Trigger" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.999998, 0, 0)
-shape = SubResource("BoxShape3D_ussg3")
+shape = SubResource("BoxShape3D_blhst")
 
 [node name="PlayerPose" parent="Cutscenes/RhinoEncounter" index="2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
@@ -131,7 +133,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 transform = Transform3D(0.927863, -0.086938806, 0.3626456, 0, 0.9724457, 0.23312926, -0.37292108, -0.21631199, 0.90229666, 6.8, 4, 8.2)
 
 [node name="AnimationPlayer" parent="Cutscenes/RhinoEncounter" index="4"]
-libraries/ = SubResource("AnimationLibrary_abohs")
+libraries/ = SubResource("AnimationLibrary_2l31m")
 
 [node name="CollisionShape3D" parent="Cutscenes/RhinoEncounter/RhinoMotion/RhinoTank" parent_id_path=PackedInt32Array(624970742, 845003512) index="0" unique_id=2095941330]
 metadata/_enemy_size_base_scale = Vector3(1, 1, 1)
@@ -149,6 +151,19 @@ text = "Cutscene Test
 [node name="PlayerTraversalCutscene" parent="Cutscenes" unique_id=38180637 instance=ExtResource("12_traversal")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0, 22)
 actor_motion_paths = Dictionary[StringName, NodePath]({})
+stage_player_on_entry = false
+dialogue_advance_action = &"interact"
+
+[node name="GroundAttachmentCutscene" parent="Cutscenes" unique_id=1110872935 instance=ExtResource("19_ground")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 0, 22)
+marker_paths = Dictionary[StringName, NodePath]({})
+actor_motion_paths = Dictionary[StringName, NodePath]({})
+stage_player_on_entry = false
+dialogue_advance_action = &"interact"
+
+[node name="DynamicAttachmentCutscene" parent="Cutscenes" unique_id=1574239823 instance=ExtResource("20_dynamic")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 0, 22)
+marker_paths = Dictionary[StringName, NodePath]({})
 stage_player_on_entry = false
 dialogue_advance_action = &"interact"
 

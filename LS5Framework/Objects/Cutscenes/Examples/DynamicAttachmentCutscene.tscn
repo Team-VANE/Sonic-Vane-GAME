@@ -1,0 +1,418 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/ResourceCutscene.tscn" id="1"]
+[ext_resource type="Resource" path="res://LS5Framework/Objects/Cutscenes/Examples/DynamicAttachmentSequence.tres" id="2"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Navy"]
+albedo_color = Color(0.035, 0.072, 0.15, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="Mat_Blue"]
+albedo_color = Color(0.075, 0.26, 0.65, 1)
+roughness = 0.64
+
+[sub_resource type="StandardMaterial3D" id="Mat_Sky"]
+albedo_color = Color(0.08, 0.85, 0.95, 1)
+roughness = 0.64
+emission_enabled = true
+emission = Color(0.08, 0.85, 0.95, 1)
+emission_energy_multiplier = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_Amber"]
+albedo_color = Color(1, 0.46, 0.07, 1)
+roughness = 0.64
+emission_enabled = true
+emission = Color(1, 0.46, 0.07, 1)
+emission_energy_multiplier = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ice"]
+albedo_color = Color(0.86, 0.96, 1, 1)
+roughness = 0.64
+
+[sub_resource type="BoxMesh" id="Box0"]
+material = SubResource("Mat_Blue")
+size = Vector3(5.4,0.6,4.8)
+
+[sub_resource type="BoxShape3D" id="ShapeShuttle"]
+size = Vector3(5.4,0.6,4.8)
+
+[sub_resource type="BoxMesh" id="Box1"]
+material = SubResource("Mat_Sky")
+size = Vector3(0.16,0.032,4.62)
+
+[sub_resource type="BoxMesh" id="Box2"]
+material = SubResource("Mat_Sky")
+size = Vector3(0.045,0.12,4.8)
+
+[sub_resource type="BoxMesh" id="Box3"]
+material = SubResource("Mat_Ice")
+size = Vector3(0.22,0.04,1.1)
+
+[sub_resource type="BoxMesh" id="Box4"]
+material = SubResource("Mat_Sky")
+size = Vector3(5.4,0.12,0.04)
+
+[sub_resource type="BoxMesh" id="Box5"]
+material = SubResource("Mat_Blue")
+size = Vector3(6,0.6,6)
+
+[sub_resource type="BoxShape3D" id="ShapeTurntable"]
+size = Vector3(6,0.6,6)
+
+[sub_resource type="BoxMesh" id="Box6"]
+material = SubResource("Mat_Amber")
+size = Vector3(0.16,0.032,5.82)
+
+[sub_resource type="BoxMesh" id="Box7"]
+material = SubResource("Mat_Amber")
+size = Vector3(0.045,0.12,6)
+
+[sub_resource type="BoxMesh" id="Box8"]
+material = SubResource("Mat_Amber")
+size = Vector3(6,0.12,0.04)
+
+[sub_resource type="BoxMesh" id="Box9"]
+material = SubResource("Mat_Navy")
+size = Vector3(6.5,0.6,23)
+
+[sub_resource type="BoxShape3D" id="ShapeRunway"]
+size = Vector3(6.5,0.6,23)
+
+[sub_resource type="BoxMesh" id="Box10"]
+material = SubResource("Mat_Sky")
+size = Vector3(0.16,0.032,22.82)
+
+[sub_resource type="BoxMesh" id="Box11"]
+material = SubResource("Mat_Sky")
+size = Vector3(0.045,0.12,23)
+
+[sub_resource type="BoxMesh" id="Box12"]
+material = SubResource("Mat_Sky")
+size = Vector3(0.22,0.04,1.1)
+
+[sub_resource type="BoxMesh" id="Box13"]
+material = SubResource("Mat_Sky")
+size = Vector3(0.16,0.06,12)
+
+[sub_resource type="BoxMesh" id="Box14"]
+material = SubResource("Mat_Navy")
+size = Vector3(3.4,0.97,3.4)
+
+[sub_resource type="BoxMesh" id="Box15"]
+material = SubResource("Mat_Ice")
+size = Vector3(0.58,0.08,0.19)
+
+[sub_resource type="BoxMesh" id="Box16"]
+material = SubResource("Mat_Amber")
+size = Vector3(0.58,0.08,0.19)
+
+[node name="DynamicAttachmentCutscene" instance=ExtResource("1")]
+sequence_data = ExtResource("2")
+actor_motion_paths = {&"shuttle": NodePath("Shuttle"), &"turntable": NodePath("Turntable")}
+play_once = false
+
+[node name="PlayerPose" parent="." index="2"]
+position = Vector3(0, 1.15, 0)
+
+[node name="ShotCamera" parent="." index="3"]
+position = Vector3(6, 4, 5)
+rotation = Vector3(-0.32, 0.876058, 0)
+fov = 63.0
+
+[node name="Shuttle" type="AnimatableBody3D" parent="."]
+position = Vector3(0, 0.15, 0)
+sync_to_physics = false
+
+[node name="Deck" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(0,-0.3,0)
+mesh = SubResource("Box0")
+
+[node name="Collision" type="CollisionShape3D" parent="Shuttle"]
+position = Vector3(0,-0.3,0)
+shape = SubResource("ShapeShuttle")
+
+[node name="EdgeL" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(-2.52,0.016,0)
+mesh = SubResource("Box1")
+
+[node name="BeltL" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(-2.7,-0.32,0)
+mesh = SubResource("Box2")
+
+[node name="ChevronL0" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(-0.39,0.02,-1)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box3")
+
+[node name="EdgeR" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(2.52,0.016,0)
+mesh = SubResource("Box1")
+
+[node name="BeltR" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(2.7,-0.32,0)
+mesh = SubResource("Box2")
+
+[node name="ChevronR0" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(0.39,0.02,-1)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box3")
+
+[node name="Front" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(0,-0.32,-2.4)
+mesh = SubResource("Box4")
+
+[node name="Rear" type="MeshInstance3D" parent="Shuttle"]
+position = Vector3(0,-0.32,2.4)
+mesh = SubResource("Box4")
+
+[node name="Turntable" type="AnimatableBody3D" parent="."]
+position = Vector3(0, 1.55, -16.5)
+sync_to_physics = false
+
+[node name="Deck" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(0,-0.3,0)
+mesh = SubResource("Box5")
+
+[node name="Collision" type="CollisionShape3D" parent="Turntable"]
+position = Vector3(0,-0.3,0)
+shape = SubResource("ShapeTurntable")
+
+[node name="EdgeL" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(-2.82,0.016,0)
+mesh = SubResource("Box6")
+
+[node name="BeltL" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(-3,-0.32,0)
+mesh = SubResource("Box7")
+
+[node name="ChevronL0" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(-0.39,0.02,-1)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box3")
+
+[node name="EdgeR" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(2.82,0.016,0)
+mesh = SubResource("Box6")
+
+[node name="BeltR" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(3,-0.32,0)
+mesh = SubResource("Box7")
+
+[node name="ChevronR0" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(0.39,0.02,-1)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box3")
+
+[node name="Front" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(0,-0.32,-3)
+mesh = SubResource("Box8")
+
+[node name="Rear" type="MeshInstance3D" parent="Turntable"]
+position = Vector3(0,-0.32,3)
+mesh = SubResource("Box8")
+
+[node name="Runway" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.1, -32)
+
+[node name="Deck" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0,-0.3,0)
+mesh = SubResource("Box9")
+
+[node name="Collision" type="CollisionShape3D" parent="Runway"]
+position = Vector3(0,-0.3,0)
+shape = SubResource("ShapeRunway")
+
+[node name="EdgeL" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-3.07,0.016,0)
+mesh = SubResource("Box10")
+
+[node name="BeltL" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-3.25,-0.32,0)
+mesh = SubResource("Box11")
+
+[node name="ChevronL0" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-0.39,0.02,-9.5)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronL1" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-0.39,0.02,-5.9)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronL2" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-0.39,0.02,-2.3)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronL3" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-0.39,0.02,1.3000000000000007)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronL4" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-0.39,0.02,4.9)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronL5" type="MeshInstance3D" parent="Runway"]
+position = Vector3(-0.39,0.02,8.5)
+rotation = Vector3(0, -0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="EdgeR" type="MeshInstance3D" parent="Runway"]
+position = Vector3(3.07,0.016,0)
+mesh = SubResource("Box10")
+
+[node name="BeltR" type="MeshInstance3D" parent="Runway"]
+position = Vector3(3.25,-0.32,0)
+mesh = SubResource("Box11")
+
+[node name="ChevronR0" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0.39,0.02,-9.5)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronR1" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0.39,0.02,-5.9)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronR2" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0.39,0.02,-2.3)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronR3" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0.39,0.02,1.3000000000000007)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronR4" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0.39,0.02,4.9)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="ChevronR5" type="MeshInstance3D" parent="Runway"]
+position = Vector3(0.39,0.02,8.5)
+rotation = Vector3(0, 0.85, 0)
+mesh = SubResource("Box12")
+
+[node name="GuideR" type="MeshInstance3D" parent="."]
+position = Vector3(-2,0.03,-4.5)
+mesh = SubResource("Box13")
+
+[node name="GuideL" type="MeshInstance3D" parent="."]
+position = Vector3(2,0.03,-4.5)
+mesh = SubResource("Box13")
+
+[node name="Hub" type="MeshInstance3D" parent="."]
+position = Vector3(0,0.48,-16.5)
+mesh = SubResource("Box14")
+
+[node name="Bearing0" type="MeshInstance3D" parent="."]
+position = Vector3(0,0.04,-12)
+mesh = SubResource("Box15")
+
+[node name="Bearing1" type="MeshInstance3D" parent="."]
+position = Vector3(1.722075445642904,0.04,-12.34254210369921)
+rotation = Vector3(0, 0.39269908169872414, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing2" type="MeshInstance3D" parent="."]
+position = Vector3(3.181980515339464,0.04,-13.318019484660535)
+rotation = Vector3(0, 0.7853981633974483, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing3" type="MeshInstance3D" parent="."]
+position = Vector3(4.15745789630079,0.04,-14.777924554357096)
+rotation = Vector3(0, 1.1780972450961724, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing4" type="MeshInstance3D" parent="."]
+position = Vector3(4.5,0.04,-16.5)
+rotation = Vector3(0, 1.5707963267948966, 0)
+mesh = SubResource("Box15")
+
+[node name="Bearing5" type="MeshInstance3D" parent="."]
+position = Vector3(4.15745789630079,0.04,-18.222075445642904)
+rotation = Vector3(0, 1.9634954084936207, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing6" type="MeshInstance3D" parent="."]
+position = Vector3(3.1819805153394642,0.04,-19.681980515339465)
+rotation = Vector3(0, 2.356194490192345, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing7" type="MeshInstance3D" parent="."]
+position = Vector3(1.7220754456429046,0.04,-20.65745789630079)
+rotation = Vector3(0, 2.748893571891069, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing8" type="MeshInstance3D" parent="."]
+position = Vector3(5.51091059616309e-16,0.04,-21)
+rotation = Vector3(0, 3.141592653589793, 0)
+mesh = SubResource("Box15")
+
+[node name="Bearing9" type="MeshInstance3D" parent="."]
+position = Vector3(-1.7220754456429035,0.04,-20.65745789630079)
+rotation = Vector3(0, 3.5342917352885173, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing10" type="MeshInstance3D" parent="."]
+position = Vector3(-3.181980515339464,0.04,-19.681980515339465)
+rotation = Vector3(0, 3.9269908169872414, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing11" type="MeshInstance3D" parent="."]
+position = Vector3(-4.157457896300789,0.04,-18.222075445642908)
+rotation = Vector3(0, 4.319689898685965, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing12" type="MeshInstance3D" parent="."]
+position = Vector3(-4.5,0.04,-16.5)
+rotation = Vector3(0, 4.71238898038469, 0)
+mesh = SubResource("Box15")
+
+[node name="Bearing13" type="MeshInstance3D" parent="."]
+position = Vector3(-4.15745789630079,0.04,-14.777924554357096)
+rotation = Vector3(0, 5.105088062083414, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing14" type="MeshInstance3D" parent="."]
+position = Vector3(-3.1819805153394647,0.04,-13.318019484660537)
+rotation = Vector3(0, 5.497787143782138, 0)
+mesh = SubResource("Box16")
+
+[node name="Bearing15" type="MeshInstance3D" parent="."]
+position = Vector3(-1.7220754456429068,0.04,-12.342542103699211)
+rotation = Vector3(0, 5.890486225480862, 0)
+mesh = SubResource("Box16")
+
+[node name="TitleLabel" type="Label3D" parent="."]
+position = Vector3(0, 3.45, 0)
+billboard = 1
+font_size = 42
+pixel_size = 0.015
+text = "Dynamic Attachment"
+
+[node name="RideLabel" type="Label3D" parent="."]
+position = Vector3(-3.2, 2, -6)
+billboard = 1
+font_size = 32
+pixel_size = 0.015
+text = "01   Ride"
+
+[node name="TurnLabel" type="Label3D" parent="."]
+position = Vector3(-3.5, 3.8, -16.5)
+billboard = 1
+font_size = 32
+pixel_size = 0.015
+text = "02   Rotate"
+
+[node name="ExitLabel" type="Label3D" parent="."]
+position = Vector3(-3.2, 2.1, -28)
+billboard = 1
+font_size = 32
+pixel_size = 0.015
+text = "03   Take control"

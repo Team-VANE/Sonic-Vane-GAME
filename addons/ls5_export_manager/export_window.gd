@@ -2,8 +2,9 @@
 extends Window
 
 const Runner = preload("res://addons/ls5_export_manager/export_runner.gd")
+const AssignmentDialog = preload("res://addons/ls5_export_manager/assignment_dialog.gd")
 const BACKUPS: String = "res://LS5Engine3_CodexFiles/ExportCoverage"
-const TABS: Array[String] = ["Presets", "Changes", "Warnings", "Errors"]
+const TABS: Array[String] = ["Presets", "Changes", "Warnings", "Errors", "Levels"]
 
 ## Summary of the last scan.
 var _status: Label
@@ -25,12 +26,20 @@ var _scan: Button
 var _apply: Button
 ## Final confirmation before saving the preview.
 var _confirm: ConfirmationDialog
+## Opens the pack selector for the current row.
+var _assign: Button
+## Discards staged assignments without editing presets.
+var _reset: Button
+## Resource and destination picker.
+var _assignment: AssignmentDialog
+var _staged: Dictionary = {}
 var _worker: Thread
 var _preview: String
 var _report: Dictionary = {}
 var _files: Dictionary = {}
 var _scale: float
 var _saved: bool = false
+var _summary: String = ""
 
 
 func _ready() -> void:
@@ -77,7 +86,17 @@ func _ready() -> void:
 	_filter.placeholder_text = "Search by preset, file or folder"
 	_filter.clear_button_enabled = true
 	_filter.text_changed.connect(func(_query: String) -> void: _refresh())
-	body.add_child(_filter)
+	var search: HBoxContainer = HBoxContainer.new()
+	body.add_child(search)
+	_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search.add_child(_filter)
+	_reset = _button(search, "Clear staged", "Undo", _clear_assignments)
+	_reset.hide()
+	_assign = _button(search, "Assign to Pack…", "Add", _assign_selected)
+	_assign.tooltip_text = "Assign a warning, a level with its linked files, or another project resource."
+	_assignment = AssignmentDialog.new()
+	add_child(_assignment)
+	_assignment.staged.connect(_stage)
 	_list = Tree.new()
 	body.add_child(_list)
 	_list.hide_root = true
@@ -85,6 +104,7 @@ func _ready() -> void:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.set_column_titles_visible(true)
 	_list.item_selected.connect(_show_details)
+	_list.item_activated.connect(_assign_selected)
 	_details = TextEdit.new()
 	body.add_child(_details)
 	_details.editable = false
@@ -150,6 +170,8 @@ func _start(apply: bool = false) -> void:
 	_hint.text = "Rechecking the preview and backing up both files." if apply else "Scanning the project in the background. No export files will be changed."
 	_status.remove_theme_color_override("font_color")
 	_apply.disabled = true
+	_assign.disabled = true
+	_reset.disabled = true
 	_scan.disabled = true
 	_mode.disabled = true
 	_report.clear()
@@ -158,7 +180,7 @@ func _start(apply: bool = false) -> void:
 		_tabs.set_tab_title(i, TABS[i])
 	_refresh()
 	_worker = Thread.new()
-	if _worker.start(Runner.run.bind(_preview, _mode.selected == 1, apply)):
+	if _worker.start(Runner.run.bind(_preview, _mode.selected == 1, apply, _staged.duplicate())):
 		_worker = null
 		_finish({"error": "Unable to start the background scan."})
 	else:
@@ -178,6 +200,7 @@ func _finish(result: Dictionary) -> void:
 	_scan.disabled = false
 	_mode.disabled = false
 	if result.has("saved"):
+		_staged.clear()
 		_saved = true
 		_start()
 		return
@@ -186,10 +209,14 @@ func _finish(result: Dictionary) -> void:
 	else:
 		_report = result.report
 		_read_inventory()
+	_assign.disabled = not _report.has("destinations")
+	_reset.disabled = false
+	_reset.visible = not _staged.is_empty()
+	_reset.text = "Clear staged (%d)" % _staged.size()
 	var errors: int = _report.errors.size()
 	var warnings: int = _report.warnings.size()
 	var changes: int = _changes()
-	var counts: Array[int] = [_report.selections.size(), changes, warnings, errors]
+	var counts: Array[int] = [_report.selections.size(), changes, warnings, errors, _report.get("levels", {}).size()]
 	for i: int in TABS.size():
 		_tabs.set_tab_title(i, "%s (%d)" % [TABS[i], counts[i]])
 	_apply.disabled = errors > 0 or not changes
@@ -210,12 +237,13 @@ func _finish(result: Dictionary) -> void:
 		page = 2
 		tone = "warning_color"
 		_status.text = "Ready with warnings"
-		_hint.text = "These items do not block the build. Review them if they are used in gameplay."
+		_hint.text = "Select a loose file and choose Assign to Pack if it belongs in the game. Warnings do not block builds."
 	else:
 		_status.text = "Export lists up to date"
 		_hint.text = "Select a preset to browse its files. Search for a file to see which presets include it."
 	if _saved and not errors:
 		_hint.text = "Changes saved. Restart Godot before using its built-in Export dialog so it reloads the updated presets."
+	_summary = _hint.text
 	_saved = false
 	_status.add_theme_color_override("font_color", EditorInterface.get_base_control().get_theme_color(tone, "Editor"))
 	_tabs.current_tab = page
@@ -244,13 +272,16 @@ func _changes() -> int:
 	return _report.additions.size() + int(_report.get("refresh_manifest", false))
 
 
-func _switch_tab(_page: int) -> void:
+func _switch_tab(page: int) -> void:
+	if _report:
+		_hint.text = "Select a level to check its linked files. Use Assign to Pack to include the level or choose another asset." if page == 4 else _summary
 	_filter.clear()
 	_refresh()
 
 
 func _reason(reason: String) -> String:
 	match reason:
+		"manual assignment": return "Assigned manually"
 		"desktop parity": return "Match desktop platforms"
 		"required ownership": return "Required by pack rules"
 		"folder ownership": return "Matches folder rule"
@@ -266,7 +297,7 @@ func _refresh() -> void:
 	if not _report:
 		return
 	var page: int = _tabs.current_tab
-	var headers: Array = [["Preset", "Listed files", "Pending edits"], ["File", "Destination", "Reason"], ["Review suggested"], ["Action required"]][page]
+	var headers: Array = [["Preset", "Listed files", "Pending edits"], ["File", "Destination", "Reason"], ["Review suggested"], ["Action required"], ["Level", "Document", "Level pack"]][page]
 	_list.columns = headers.size()
 	for i: int in headers.size():
 		_list.set_column_title(i, headers[i])
@@ -291,15 +322,28 @@ func _refresh() -> void:
 						continue
 					paths = matching
 					detail = "%s · %d matching files" % [preset, paths.size()]
-				_row(root, [preset, str(total), str(count) if count else "—"], detail + "\n" + "\n".join(paths))
+				_row(root, [preset, str(total), str(count) if count else "—"], detail + "\n" + "\n".join(paths), {"suggested": [preset]})
 		1:
 			if _report.get("refresh_manifest", false):
 				_row(root, ["Startup manifest", "Desktop", "Refresh"], "Update the list of files needed before the game loads its content packs.")
 			for edit: Dictionary in _report.additions:
-				_row(root, [edit.path.get_file(), edit.preset, _reason(edit.reason)], "%s\nAdd to %s · %s" % [edit.path, edit.preset, _reason(edit.reason)])
+				_row(root, [edit.path.get_file(), edit.preset, _reason(edit.reason)], "%s\nAdd to %s · %s" % [edit.path, edit.preset, _reason(edit.reason)], {"path": edit.path, "suggested": [edit.preset]})
 		2, 3:
 			for message: String in (_report.errors if page == 3 else _report.warnings):
-				_row(root, [message.get_slice("\n", 0)], message)
+				var issue: Dictionary = _report.get("issues", {}).get(message, {})
+				_row(root, [message.get_slice("\n", 0)], message, issue)
+		4:
+			for path: String in _report.get("levels", {}):
+				var level: Dictionary = _report.levels[path]
+				var owner: String = ", ".join(level.owners) if level.owners else "Unassigned"
+				if level.desktop:
+					owner = "Desktop"
+				if _report.assignments.has(path):
+					owner = _report.assignments[path] + " (staged)"
+				var detail: String = path + "\n" + level.scene
+				if level.placement:
+					detail += "\n" + level.placement
+				_row(root, [level.title, path.get_file(), owner], detail, {"path": path})
 	if root.get_first_child():
 		root.get_first_child().select(0)
 		_show_details()
@@ -307,11 +351,12 @@ func _refresh() -> void:
 		_details.text = "No matches. Try a shorter search." if _filter.text else "No items in this category."
 
 
-func _row(root: TreeItem, cells: Array, detail: String) -> void:
+func _row(root: TreeItem, cells: Array, detail: String, selection: Dictionary = {}) -> void:
 	if _filter.text and (" ".join(cells) + detail).findn(_filter.text) < 0:
 		return
 	var row: TreeItem = root.create_child()
 	row.set_metadata(0, detail)
+	row.set_meta(&"selection", selection)
 	for i: int in cells.size():
 		row.set_text(i, cells[i])
 		if _tabs.current_tab == 0 and i > 0:
@@ -325,6 +370,24 @@ func _show_details() -> void:
 	if selected:
 		_details.text = selected.get_metadata(0)
 		_details.scroll_vertical = 0
+
+
+func _assign_selected() -> void:
+	if _assign.disabled:
+		return
+	var row: TreeItem = _list.get_selected()
+	var selection: Dictionary = row.get_meta(&"selection") if row else {}
+	_assignment.show_for(_report, _files, selection.get("path", ""), selection.get("suggested", []))
+
+
+func _stage(path: String, destination: String) -> void:
+	_staged[path] = destination
+	_start()
+
+
+func _clear_assignments() -> void:
+	_staged.clear()
+	_start()
 
 
 func _review() -> void:

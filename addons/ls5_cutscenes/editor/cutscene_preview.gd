@@ -31,8 +31,11 @@ var _time: float = 0.0
 var _draft_mixer: AnimationPlayer
 var _draft_director: Node3D
 var _cast_rows: Array[Dictionary] = []
+var motion_paths_cache: Dictionary = {}
 var traversal_estimates: Dictionary[StringName, float] = {}
 var _traversals: Array[Dictionary] = []
+var _starts_gameplay: bool = false
+var gameplay_active: bool = false
 var _buddy: Node3D
 var _staging_camera: Camera3D
 var _staging: bool = false
@@ -87,6 +90,7 @@ func setup(level: Node, director: Node, character: Dictionary, draft: SequenceDa
 	_hide_other_casts(level)
 	_player = _add_preview_actor(character, &"player")
 	_buddy = _add_preview_actor(buddy_character, &"buddy")
+	_starts_gameplay = bool(director.get("gameplay_movement"))
 	_bind_roles(level, director)
 	if draft:
 		_draft_mixer = mixer
@@ -125,10 +129,15 @@ func update_draft(draft: SequenceData) -> void:
 	_motions.clear()
 	_speech.clear()
 	_traversals.clear()
+	_starts_gameplay = ResourceDirector.starts_in_gameplay(draft, bool(_draft_director.get("gameplay_movement")))
 	traversal_estimates.clear()
 	var camera: Camera3D = _draft_director.get("shot_camera") as Camera3D
 	var pose: Node3D = _draft_director.get("player_pose") as Node3D
-	var source: Animation = ResourceDirector.build_animation(_draft_director, draft, camera.transform, pose.transform)
+	motion_paths_cache.clear()
+	var source: Animation = ResourceDirector.build_animation(_draft_director, draft, camera.transform, pose.transform, {}, -1.0, motion_paths_cache)
+	for beat: Beat in motion_paths_cache:
+		if motion_paths_cache[beat].missed:
+			_add_row(beat.start, "%s · Ground contact missing. Check reach or add a Drop." % beat.id)
 	var sequence: StringName = &"CutsceneDirectorDraft/sequence"
 	if _draft_mixer.has_animation_library(DRAFT_LIBRARY):
 		var samples: Dictionary = _samples.get(_draft_mixer, {})
@@ -148,15 +157,29 @@ func update_draft(draft: SequenceData) -> void:
 	_index_timeline(source, _draft_mixer, _draft_director, clone_director, null)
 	var player_pose: Vector3 = pose.global_position
 	var route: Path3D = _draft_director.get("gameplay_route") as Path3D
-	for beat: Beat in ResourceDirector.ordered_beats(draft):
+	var ordered: Array[Beat] = ResourceDirector.ordered_beats(draft)
+	var next_move: Dictionary[Beat, float] = {}
+	var boundary: float = draft.duration
+	for i: int in range(ordered.size() - 1, -1, -1):
+		var move: Beat = ordered[i]
+		if move.is_player_motion():
+			next_move[move] = boundary
+			boundary = move.start
+	for beat: Beat in ordered:
 		if beat.kind == Beat.Kind.ACTOR_CUE:
 			var binding: Dictionary = _settings.resolve_animation(beat.actor_role, beat.actor_cue) if not beat.actor_cue.is_empty() else _settings.resolve_animation(&"player", &"idle")
 			_add_motion(binding, beat.start)
 			_add_row(beat.start, "%s · %s" % [beat.actor_role, beat.actor_cue if not beat.actor_cue.is_empty() else "Fade overlay"])
+		if beat.kind == Beat.Kind.PLAYER_MOVE:
+			_traversals.append({"time": beat.start, "cinematic": true})
+			if ResourceDirector.has_pose_binding(_draft_director, beat):
+				player_pose = motion_paths_cache[beat].to.origin if motion_paths_cache.has(beat) else (ResourceDirector.pose_reference(_draft_director, beat) * beat.pose_offset).origin
 		if beat.kind == Beat.Kind.TRAVERSAL:
 			if ResourceDirector.has_pose_binding(_draft_director, beat):
 				var target: Transform3D = ResourceDirector.pose_reference(_draft_director, beat) * beat.pose_offset
-				player_pose = _add_traversal_estimate(beat, player_pose, target.origin, route)
+				player_pose = _add_traversal_estimate(beat, player_pose, target.origin, route, next_move[beat])
+			else:
+				_traversals.append({"time": beat.start})
 		if beat.kind != Beat.Kind.DIALOGUE or not beat.dialogue:
 			continue
 		var fixed: bool = beat.dialogue_timing == Beat.DialogueTiming.FIXED
@@ -182,17 +205,19 @@ func update_draft(draft: SequenceData) -> void:
 	seek(_time, false)
 
 
-func _add_traversal_estimate(beat: Beat, from: Vector3, destination: Vector3, route: Path3D) -> Vector3:
+func _add_traversal_estimate(beat: Beat, from: Vector3, destination: Vector3, route: Path3D, next_start: float) -> Vector3:
 	var uses_route: bool = beat.follows_route() and route and route.curve != null
 	var start_offset: float = route.curve.get_closest_offset(route.to_local(from)) if uses_route else 0.0
 	var end_offset: float = maxf(start_offset, route.curve.get_closest_offset(route.to_local(destination))) if uses_route else 0.0
 	var distance: float = end_offset - start_offset if uses_route else from.distance_to(destination)
 	var seconds: float = beat.duration if beat.duration > 0.0 else clampf(distance / maxf(beat.traversal_speed, 0.1), 0.1, beat.traversal_timeout)
 	traversal_estimates[beat.id] = seconds
-	_traversals.append({"time": beat.start, "length": seconds, "from": from, "destination": destination, "route": route if uses_route else null, "start_offset": start_offset, "end_offset": end_offset})
-	_add_motion(_settings.resolve_animation(&"player", &"walk"), beat.start)
-	_add_motion(_settings.resolve_animation(&"player", &"idle"), beat.start + seconds)
-	_add_row(beat.start, "%s  ·  ~%.2f s traversal estimate" % [beat.id, seconds])
+	_traversals.append({"time": beat.start, "length": seconds, "height": beat.jump_height if beat.jumps() else 0.0, "from": from, "destination": destination, "route": route if uses_route else null, "start_offset": start_offset, "end_offset": end_offset})
+	var cue: StringName = ResourceDirector.motion_cue(_settings, 2 if beat.jumps() else 1)
+	_add_motion(_settings.resolve_animation(&"player", cue), beat.start)
+	if beat.start + seconds < next_start:
+		_add_motion(_settings.resolve_animation(&"player", &"idle"), beat.start + seconds)
+	_add_row(beat.start, "%s  ·  Gameplay · ~%.2f s approximate preview" % [beat.id, seconds])
 	return destination
 
 
@@ -202,15 +227,17 @@ func seek(time: float, audible: bool) -> void:
 	if _viewport.get_camera_3d() != camera:
 		camera.make_current()
 	_sample(_master, _time, false)
+	var traversal: Dictionary = _at_time(_traversals, _time)
+	gameplay_active = _starts_gameplay if traversal.is_empty() else not traversal.has("cinematic")
 	if _player and _marker:
 		_player.global_transform = _marker.global_transform
-		var traversal: Dictionary = _at_time(_traversals, _time)
-		if not traversal.is_empty():
+		if traversal.has("length"):
 			var weight: float = clampf((_time - float(traversal.time)) / float(traversal.length), 0.0, 1.0)
 			var route: Path3D = traversal.route as Path3D
 			var from: Vector3 = traversal.from
 			var destination: Vector3 = traversal.destination
 			_player.global_position = route.to_global(route.curve.sample_baked(lerpf(traversal.start_offset, traversal.end_offset, weight))) if is_instance_valid(route) else from.lerp(destination, weight)
+			_player.global_position += Vector3.UP * (4.0 * float(traversal.height) * weight * (1.0 - weight))
 	if _buddy and _player:
 		_buddy.global_transform = _player.global_transform.translated_local(Vector3(1.2, 0.0, 0.65))
 	for mixer: AnimationPlayer in _motions:
@@ -260,6 +287,16 @@ func pan(relative: Vector2) -> void:
 func zoom(direction: float) -> void:
 	_orbit_distance = clampf(_orbit_distance * pow(1.14, direction), 0.5, 800.0)
 	_update_staging_camera()
+
+
+func frame_path(points: PackedVector3Array) -> void:
+	var bounds: AABB = AABB(points[0], Vector3.ZERO)
+	for point: Vector3 in points:
+		bounds = bounds.expand(point)
+	var aspect: float = float(_viewport.size.x) / maxi(1, _viewport.size.y)
+	var half_angle: float = atan(tan(deg_to_rad(_staging_camera.fov * 0.5)) * minf(aspect, 1.0))
+	_orbit_distance = maxf(1.0, bounds.size.length() * 0.65 / sin(half_angle))
+	frame_point(bounds.get_center())
 
 
 func frame_point(point: Vector3) -> void:
@@ -394,8 +431,6 @@ func _bind_roles(level: Node, director: Node) -> void:
 			rows.append({"time": -1.0, "caption": "buddy  ·  %s" % _buddy.character_id})
 	rows.append({"time": -1.0, "caption": "player  ·  %s" % [String(_player.character_id) if _player else "No preview character"]})
 	rows.append({"time": -1.0, "caption": "camera  ·  %s" % _shot.name})
-	if director.get("gameplay_movement"):
-		rows.append({"time": -1.0, "caption": "Player movement  ·  Simulates in-game"})
 	_settings = Resolver.new()
 	add_child(_settings)
 	var configured: Node = director.get("actor_handler")
@@ -455,7 +490,7 @@ func _index_timeline(source: Animation, mixer: AnimationPlayer, source_director:
 					source.audio_track_get_key_start_offset(track, key), source.audio_track_get_key_end_offset(track, key))
 				_add_row(time, "%s  ·  Audio" % target.name)
 			elif player_motion:
-				var cue: StringName = &"walk" if int(source.track_get_key_value(track, key)) == 1 else &"idle"
+				var cue: StringName = ResourceDirector.motion_cue(_settings, int(source.track_get_key_value(track, key)))
 				var available: bool = _add_motion(_settings.resolve_animation(&"player", cue), time)
 				_add_row(time, "player  ·  %s%s" % [cue, "" if available else "  ·  Unavailable for this cast"])
 	for cues: Array in _motions.values():

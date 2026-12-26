@@ -45,7 +45,25 @@ def level_pack_conflict(path, rules, names):
     return not names.issubset(allowed)
 
 
-def plan(root, presets, rules, godot=None):
+def level_links(root, source):
+    fields = dict(re.findall(r'^(level_scene|placements_file|level_name) = "([^"]+)"',
+                             source.read_text(encoding="utf-8-sig"), re.M))
+    scene = fields.get("level_scene", "")
+    placement = fields.get("placements_file", "")
+    if not placement and scene.startswith("res://"):
+        sidecar = scene.rsplit(".", 1)[0] + ".placements.json"
+        if (root / sidecar[6:]).is_file():
+            placement = sidecar
+    return fields.get("level_name", source.stem), scene, placement
+
+
+def plan(root, presets, rules, godot=None, *, assignments=None, review=None):
+    assignments = assignments or {}
+    level_names = set(rules["levels"]) | {p["name"] for p in presets if p["name"].startswith("Level - ")}
+    issues, levels = {}, {}
+    if review is not None:
+        review.update(levels=levels, issues=issues, level_packs=sorted(level_names),
+                      destinations=["desktop"] + rules["packs"] + sorted(level_names))
     presets = [dict(p, files=p["files"].copy()) for p in presets]
     packs = {p["name"]: p for p in presets}
     expected = set(rules["desktop"] + rules["packs"]) | set(rules["levels"])
@@ -100,6 +118,8 @@ def plan(root, presets, rules, godot=None):
         if names & PLATFORMS and not PLATFORMS <= names:
             require(path, PLATFORMS, "desktop parity")
 
+    associated = defaultdict(set)
+
     def level_pack(path):
         return {name for name, folders in rules["levels"].items()
                 if any(path.startswith(LEVELS + folder + "/") for folder in folders)}
@@ -108,6 +128,7 @@ def plan(root, presets, rules, godot=None):
         for index in range(sequence["first"], sequence["last"] + 1):
             require(BASE + sequence["pattern"] % index, sequence["packs"], "runtime sequence")
 
+    pending = set(assignments)
     candidates = {}
     files = sorted((root / "LS5Framework").rglob("*"))
     for source in files:
@@ -123,21 +144,45 @@ def plan(root, presets, rules, godot=None):
             continue
         if all(matches(path, p["excludes"]) for p in presets):
             continue
-        if source.parent == root / LEVELS[6:] and source.match("LVL*.tres"):
-            fields = dict(re.findall(r'^(level_scene|placements_file) = "(res://[^"]+)"',
-                                     source.read_text(encoding="utf-8-sig"), re.M))
-            scene = fields.get("level_scene")
-            if not scene:
-                errors.add(f"Missing level_scene in {path}")
+        destination = assignments.get(path)
+        if destination:
+            pending.discard(path)
+            if destination not in level_names | set(rules["packs"]) | {"desktop"}:
+                errors.add(f"Unknown pack {destination} for {path}")
                 continue
-            targets = level_pack(scene) or (owners[path] - PLATFORMS)
-            if len(targets) != 1:
-                errors.add(f"Review level ownership for {path}")
+        if source.parent == root / LEVELS[6:] and source.match("LVL*.tres"):
+            title, scene, placement = level_links(root, source)
+            if not scene.startswith("res://") or (placement and not placement.startswith("res://")):
+                errors.add(f"Check level_scene and placements_file in {path}")
+                continue
+            mapped = level_pack(scene)
+            assigned = owners[path] & level_names
+            targets = mapped or assigned or (owners[scene] & level_names)
+            levels[path] = dict(title=title, scene=scene, placement=placement,
+                                owners=sorted(assigned), desktop=bool(owners[path] & PLATFORMS),
+                                suggested=sorted(targets))
+            if destination:
+                if destination not in level_names:
+                    errors.add(f"Select a level pack for {path}")
+                    continue
+                if not mapped and assigned and destination not in assigned:
+                    errors.add(f"Conflicting level ownership for {path}")
+                    continue
+                require(path, [destination], "manual assignment")
+                targets = mapped | {destination}
+            if not targets or (len(targets) > 1 and not destination):
+                message = f"Select a level pack for {path}"
+                errors.add(message)
+                issues[message] = dict(path=path, suggested=sorted(targets))
                 continue
             if not owners[path] & PLATFORMS:
                 require(path, targets, "level document")
-            for target in fields.values():
-                require(target, targets, source.name)
+            associated[scene.rsplit("/", 1)[0] + "/"].update(targets)
+            require(scene, targets, source.name)
+            if placement:
+                require(placement, targets, source.name)
+        elif destination:
+            require(path, [destination], "manual assignment")
         elif not owners[path]:
             targets = level_pack(path)
             if not targets:
@@ -147,6 +192,9 @@ def plan(root, presets, rules, godot=None):
                 require(path, targets, "folder ownership")
             else:
                 candidates[path] = targets
+
+    for path in pending:
+        errors.add(f"Cannot assign missing, excluded or unsupported resource {path}")
 
     for pattern in rules["required"]:
         if not any(fnmatchcase(path[len(BASE):], pattern) for path in owners if path.startswith(BASE)):
@@ -168,10 +216,19 @@ def plan(root, presets, rules, godot=None):
     for path, targets in candidates.items():
         if path in covered:
             continue
+        if not targets and path.startswith(LEVELS):
+            folders = [folder for folder in associated if path.startswith(folder)]
+            if folders:
+                targets = associated[max(folders, key=len)]
         if Path(path).suffix in CODE:
-            errors.add(f"No owner for {path}")
+            message = f"No owner for {path}"
+            errors.add(message)
         elif godot or Path(path).suffix in RAW | {".tscn"}:
-            warnings.add(f"Review {path} ({', '.join(sorted(targets)) or 'no rule'})")
+            message = f"Review {path} ({', '.join(sorted(targets)) or 'no rule'})"
+            warnings.add(message)
+        else:
+            continue
+        issues[message] = dict(path=path, suggested=sorted(targets))
     return sorted(additions), sorted(errors), sorted(warnings), manifest
 
 
@@ -246,7 +303,12 @@ def run(args):
     current = manifest_path.read_bytes()
     rules = args.rules.read_bytes()
     presets = read_presets(original.decode("utf-8-sig").replace("\r\n", "\n"))
-    additions, errors, warnings, manifest = plan(root, presets, json.loads(rules), args.godot)
+    assignments = dict(getattr(args, "assign", None) or [])
+    if assignments and not (args.preview or args.apply):
+        raise ValueError("Manual assignments require --preview or --apply")
+    review = {}
+    additions, errors, warnings, manifest = plan(root, presets, json.loads(rules), args.godot,
+                                               assignments=assignments, review=review)
     updated = render(original, presets, additions)
     encoded = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
     if current.replace(b"\r\n", b"\n") == encoded:
@@ -254,6 +316,7 @@ def run(args):
     elif b"\r\n" in current:
         encoded = encoded.replace(b"\n", b"\r\n")
     report = {
+        **review, "assignments": assignments,
         "presets": len(presets), "deep_scan": bool(args.godot),
         "selections": {p["name"]: len(set(p["files"] + p["includes"]) - {""}) for p in presets},
         "source_sha256": digest(original), "rules_sha256": digest(rules),
@@ -301,6 +364,8 @@ def main():
     cli.add_argument("--presets-cfg", type=Path, default=Path("export_presets.cfg"))
     cli.add_argument("--rules", type=Path, default=HERE / "export_ownership.json")
     cli.add_argument("--godot", help="Godot console executable for dependency traversal")
+    cli.add_argument("--assign", nargs=2, action="append", metavar=("RESOURCE", "PACK"),
+                     help="Stage an explicit resource assignment with a preview or apply")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--preview", type=Path, help="Write a new JSON change plan")
     mode.add_argument("--apply", type=Path, help="Recheck and apply an unchanged plan")

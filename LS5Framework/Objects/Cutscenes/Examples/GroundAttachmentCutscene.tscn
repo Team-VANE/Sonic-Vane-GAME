@@ -1,0 +1,229 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/ResourceCutscene.tscn" id="1_cutscene"]
+[ext_resource type="Resource" path="res://LS5Framework/Objects/Cutscenes/Examples/GroundAttachmentSequence.tres" id="2_sequence"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ocean"]
+albedo_color = Color(0.055, 0.25, 0.32, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_Sky"]
+albedo_color = Color(0.08, 0.48, 0.52, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_Gold"]
+albedo_color = Color(1, 0.59, 0.12, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_Ivory"]
+albedo_color = Color(0.85, 0.98, 1, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_Coral"]
+albedo_color = Color(0.88, 0.21, 0.09, 1)
+roughness = 0.72
+
+[sub_resource type="BoxMesh" id="Mesh_Entry"]
+material = SubResource("Mat_Ocean")
+size = Vector3(6, 0.4, 5)
+
+[sub_resource type="BoxShape3D" id="Shape_Entry"]
+size = Vector3(6, 0.4, 5)
+
+[sub_resource type="BoxMesh" id="Mesh_Slope"]
+material = SubResource("Mat_Sky")
+size = Vector3(6, 0.4, 6.4621977685614045)
+
+[sub_resource type="BoxShape3D" id="Shape_Slope"]
+size = Vector3(6, 0.4, 6.4621977685614045)
+
+[sub_resource type="BoxMesh" id="Mesh_Ledge"]
+material = SubResource("Mat_Ocean")
+size = Vector3(6, 2.68, 3.3)
+
+[sub_resource type="BoxShape3D" id="Shape_Ledge"]
+size = Vector3(6, 2.68, 3.3)
+
+[sub_resource type="BoxMesh" id="Mesh_Runway"]
+material = SubResource("Mat_Ocean")
+size = Vector3(6, 0.4, 20.7)
+
+[sub_resource type="BoxShape3D" id="Shape_Runway"]
+size = Vector3(6, 0.4, 20.7)
+
+[sub_resource type="BoxMesh" id="Mesh_Hurdle"]
+material = SubResource("Mat_Coral")
+size = Vector3(5.8, 1, 1.1)
+
+[sub_resource type="BoxShape3D" id="Shape_Hurdle"]
+size = Vector3(5.8, 1, 1.1)
+
+[sub_resource type="BoxMesh" id="Mesh_HurdleStripe"]
+material = SubResource("Mat_Gold")
+size = Vector3(5.8, 0.02, 0.45)
+
+[sub_resource type="BoxMesh" id="Mesh_LeftRamp"]
+material = SubResource("Mat_Ivory")
+size = Vector3(0.18, 0.02, 6.4621977685614045)
+
+[sub_resource type="BoxMesh" id="Mesh_LeftEntry"]
+material = SubResource("Mat_Ivory")
+size = Vector3(0.18, 0.02, 5)
+
+[sub_resource type="BoxMesh" id="Mesh_LeftEdge"]
+material = SubResource("Mat_Ivory")
+size = Vector3(0.18, 0.02, 3.3)
+
+[sub_resource type="BoxMesh" id="Mesh_LeftRunway"]
+material = SubResource("Mat_Ivory")
+size = Vector3(0.18, 0.02, 20.7)
+
+[sub_resource type="BoxMesh" id="Mesh_Lip"]
+material = SubResource("Mat_Gold")
+size = Vector3(5.4, 0.02, 0.22)
+
+[node name="GroundAttachmentCutscene" instance=ExtResource("1_cutscene")]
+sequence_data = ExtResource("2_sequence")
+play_once = false
+
+[node name="PlayerPose" parent="." index="2"]
+position = Vector3(0, 1.08, 0)
+
+[node name="ShotCamera" parent="." index="3"]
+position = Vector3(7, 3.9, 2)
+rotation = Vector3(-0.29, 1.05, 0)
+fov = 60.0
+
+[node name="Course" type="Node3D" parent="."]
+
+[node name="Entry" type="StaticBody3D" parent="Course"]
+position = Vector3(0, -0.12, -0.5)
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Entry"]
+shape = SubResource("Shape_Entry")
+
+[node name="Deck" type="MeshInstance3D" parent="Course/Entry"]
+mesh = SubResource("Mesh_Entry")
+
+[node name="Slope" type="StaticBody3D" parent="Course"]
+position = Vector3(0, 1.0943046618229482, -6.074278135270821)
+rotation = Vector3(0.3805063771123649, 0, 0)
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Slope"]
+shape = SubResource("Shape_Slope")
+
+[node name="Deck" type="MeshInstance3D" parent="Course/Slope"]
+mesh = SubResource("Mesh_Slope")
+
+[node name="Ledge" type="StaticBody3D" parent="Course"]
+position = Vector3(0, 1.14, -10.65)
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Ledge"]
+shape = SubResource("Shape_Ledge")
+
+[node name="Deck" type="MeshInstance3D" parent="Course/Ledge"]
+mesh = SubResource("Mesh_Ledge")
+
+[node name="Runway" type="StaticBody3D" parent="Course"]
+position = Vector3(0, -0.12, -22.65)
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Runway"]
+shape = SubResource("Shape_Runway")
+
+[node name="Deck" type="MeshInstance3D" parent="Course/Runway"]
+mesh = SubResource("Mesh_Runway")
+
+[node name="Hurdle" type="StaticBody3D" parent="Course"]
+position = Vector3(0, 0.58, -23.5)
+
+[node name="Collision" type="CollisionShape3D" parent="Course/Hurdle"]
+shape = SubResource("Shape_Hurdle")
+
+[node name="Deck" type="MeshInstance3D" parent="Course/Hurdle"]
+mesh = SubResource("Mesh_Hurdle")
+
+[node name="HurdleStripe" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 1.09, -23.5)
+mesh = SubResource("Mesh_HurdleStripe")
+
+[node name="LeftRamp" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2.82, 1.295, -6)
+rotation = Vector3(0.3805063771123649, 0, 0)
+mesh = SubResource("Mesh_LeftRamp")
+
+[node name="LeftEntry" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2.82, 0.09, -0.5)
+mesh = SubResource("Mesh_LeftEntry")
+
+[node name="LeftEdge" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2.82, 2.49, -10.65)
+mesh = SubResource("Mesh_LeftEdge")
+
+[node name="LeftRunway" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2.82, 0.09, -22.65)
+mesh = SubResource("Mesh_LeftRunway")
+
+[node name="RightRamp" type="MeshInstance3D" parent="Course"]
+position = Vector3(2.82, 1.295, -6)
+rotation = Vector3(0.3805063771123649, 0, 0)
+mesh = SubResource("Mesh_LeftRamp")
+
+[node name="RightEntry" type="MeshInstance3D" parent="Course"]
+position = Vector3(2.82, 0.09, -0.5)
+mesh = SubResource("Mesh_LeftEntry")
+
+[node name="RightEdge" type="MeshInstance3D" parent="Course"]
+position = Vector3(2.82, 2.49, -10.65)
+mesh = SubResource("Mesh_LeftEdge")
+
+[node name="RightRunway" type="MeshInstance3D" parent="Course"]
+position = Vector3(2.82, 0.09, -22.65)
+mesh = SubResource("Mesh_LeftRunway")
+
+[node name="Lip" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 2.495, -12.1)
+mesh = SubResource("Mesh_Lip")
+
+[node name="Land" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 0.095, -16)
+mesh = SubResource("Mesh_Lip")
+
+[node name="Launch" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 0.095, -20.5)
+mesh = SubResource("Mesh_Lip")
+
+[node name="Finish" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 0.095, -30)
+mesh = SubResource("Mesh_Lip")
+
+[node name="TitleLabel" type="Label3D" parent="Course"]
+position = Vector3(0, 3.25, 0)
+billboard = 1
+font_size = 42
+pixel_size = 0.015
+outline_size = 7
+text = "Ground Attachment"
+
+[node name="RampLabel" type="Label3D" parent="Course"]
+position = Vector3(-2.3, 3.3, -6)
+billboard = 1
+font_size = 32
+pixel_size = 0.015
+outline_size = 7
+text = "01   Slope"
+
+[node name="FallLabel" type="Label3D" parent="Course"]
+position = Vector3(-2.3, 4, -12.2)
+billboard = 1
+font_size = 32
+pixel_size = 0.015
+outline_size = 7
+text = "02   Drop"
+
+[node name="ArcLabel" type="Label3D" parent="Course"]
+position = Vector3(-2.3, 2.6, -23.5)
+billboard = 1
+font_size = 32
+pixel_size = 0.015
+outline_size = 7
+text = "03   Jump"

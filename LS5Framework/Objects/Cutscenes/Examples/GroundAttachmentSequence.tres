@@ -1,0 +1,111 @@
+[gd_resource type="Resource" script_class="VaneCutsceneSequence" format=3 uid="uid://bqqhxoaes7mmx"]
+
+[ext_resource type="Script" uid="uid://cbbjs8mhd3eec" path="res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://c55oihl34gekc" path="res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd" id="2"]
+
+[sub_resource type="Resource" id="Resource_ik23b"]
+script = ExtResource("2")
+id = &"climb_ramp"
+kind = 1
+duration = 2.3333333333333335
+ease_in_time = 0.35
+pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.48, -12)
+use_local_pose = true
+attach_ground = true
+
+[sub_resource type="Resource" id="Resource_2w2f0"]
+script = ExtResource("2")
+id = &"step_off"
+kind = 1
+start = 2.3333333333333335
+duration = 0.6666666666666666
+pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -16)
+use_local_pose = true
+motion = 3
+attach_ground = true
+
+[sub_resource type="Resource" id="Resource_bdpgd"]
+script = ExtResource("2")
+id = &"approach_hurdle"
+kind = 1
+start = 3.0
+duration = 0.8333333333333334
+pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -20.5)
+use_local_pose = true
+attach_ground = true
+
+[sub_resource type="Resource" id="Resource_ow6at"]
+script = ExtResource("2")
+id = &"clear_hurdle"
+kind = 1
+start = 3.8333333333333335
+duration = 0.8666666666666667
+pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -26.5)
+use_local_pose = true
+motion = 1
+attach_ground = true
+jump_height = 2.4
+path_departure = Vector3(-0.19388962, 2.4171743, 0.22312918)
+path_arrival = Vector3(-0.24513245, 2.4831991, 0.26572895)
+traversal_mode = 2
+
+[sub_resource type="Resource" id="Resource_lkmnc"]
+script = ExtResource("2")
+id = &"finish"
+kind = 1
+start = 4.7
+duration = 1.1
+ease_out_time = 0.6
+pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -30)
+use_local_pose = true
+attach_ground = true
+
+[sub_resource type="Resource" id="Resource_frvwp"]
+script = ExtResource("2")
+id = &"track_climb"
+duration = 2.2333333333333334
+pose_offset = Transform3D(0.49757, -0.24804, 0.83118, 0, 0.95824, 0.28595, -0.86742, -0.14228, 0.47679, 10.25, 6.1, -5)
+use_local_pose = true
+override_fov = true
+
+[sub_resource type="Resource" id="Resource_3al3m"]
+script = ExtResource("2")
+id = &"track_drop"
+start = 2.2333333333333334
+duration = 1.5666666666666669
+pose_offset = Transform3D(0.4208923, -0.12712468, 0.89813477, -0.012773043, 0.98919827, 0.14599904, -0.907017, -0.07292047, 0.41472214, 11, 4.2, -16.5)
+use_local_pose = true
+path_departure = Vector3(0.2329216, 1.4817853, -0.0078315735)
+override_fov = true
+fov = 72.0
+
+[sub_resource type="Resource" id="Resource_e04pk"]
+script = ExtResource("2")
+id = &"track_finish"
+start = 4.3
+duration = 1.3666666666666667
+ease_in_time = 0.26666668
+ease_out_time = 0.8333334
+pose_offset = Transform3D(0.37331036, -0.23102374, 0.8984603, 0, 0.96849215, 0.24902254, -0.92770284, -0.092964634, 0.3615431, 10.75, 4.4, -26)
+use_local_pose = true
+path_departure = Vector3(-0.008995056, -0.7499461, 0.00023055077)
+override_fov = true
+fov = 70.0
+
+[sub_resource type="Resource" id="Resource_m2llx"]
+script = ExtResource("2")
+id = &"track_jump"
+start = 3.8
+duration = 0.5
+ease_out_time = 0.5
+pose_offset = Transform3D(0.29127565, -0.07149525, 0.9539428, -0.00671682, 0.9970216, 0.07677213, -0.95661205, -0.028769907, 0.28992388, 8.696785, 4.4, -20.897617)
+use_local_pose = true
+path_departure = Vector3(-0.008995056, -0.7499461, 0.00023055077)
+override_fov = true
+fov = 70.0
+
+[resource]
+script = ExtResource("1")
+duration = 7.7
+dialogue_flags = PackedStringArray()
+beats = Array[ExtResource("2")]([SubResource("Resource_ik23b"), SubResource("Resource_2w2f0"), SubResource("Resource_bdpgd"), SubResource("Resource_ow6at"), SubResource("Resource_lkmnc"), SubResource("Resource_frvwp"), SubResource("Resource_3al3m"), SubResource("Resource_e04pk"), SubResource("Resource_m2llx")])

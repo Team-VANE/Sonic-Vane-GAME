@@ -3732,6 +3732,23 @@ func set_yaw_from_forward(forward: Vector3, up: Vector3 = Vector3.ZERO) -> void:
 	_reset_auto_follow_state()
 
 
+func adopt_cutscene_view(view: Camera3D, direction: Vector3, blend_seconds: float) -> void:
+	if view != camera or not is_instance_valid(target) or _constraint_driver.owns_orientation():
+		return
+	_restore_rear_view_transform()
+	_reset_auto_follow_state()
+	_mouse_delta = Vector2.ZERO
+	_render_input_orientation_dirty = false
+	align_to_facing_direction(direction, _get_camera_up())
+	_auto_follow_interrupt_timer = maxf(_auto_follow_interrupt_timer, blend_seconds + auto_follow_interrupt_delay)
+	# Resolve the orbit and speed lens at the exit pose before the first return frame.
+	_dolly_initialized = false
+	_camera_collision_initialized = false
+	_teleport_snap_timer = maxf(_teleport_snap_timer, 0.001)
+	_update_transform(0.0)
+	reset_physics_interpolation()
+
+
 func align_to_direction(direction: Vector3, up: Vector3 = Vector3.ZERO) -> void:
 	set_yaw_from_forward(direction, up)
 

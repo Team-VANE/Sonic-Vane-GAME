@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://bwhm38cncbs7u" path="res://LS5Framework/Objects/Dialogue/DialogueSequence.gd" id="dialogue"]
 [ext_resource type="Script" uid="uid://dbbbl2ytmves0" path="res://LS5Framework/Objects/Dialogue/DialogueLine.gd" id="line"]
 
-[sub_resource type="Resource" id="ClearOverlay"]
+[sub_resource type="Resource" id="Resource_a8rxf"]
 script = ExtResource("2")
 id = &"clear_player_overlay"
 kind = 5
@@ -13,121 +13,70 @@ start = 7.1
 duration = 0.12
 actor_role = &"player"
 
-[sub_resource type="Resource" id="Beat_0"]
+[sub_resource type="Resource" id="Resource_vvdf0"]
 script = ExtResource("2")
 id = &"shot_1"
-pose_offset = Transform3D(0.92786306, 3.4618381e-09, -0.37292108, -0.086938806, 0.9724458, -0.216312, 0.3626455, 0.23312925, 0.9022965, 6.8, 4, 8.2)
+pose_offset = Transform3D(0.7779918, -0.06845749, 0.6245337, -0.086938806, 0.9727526, 0.21492808, -0.6222303, -0.22150853, 0.7508418, 6.800001, 4, 8.200001)
 use_local_pose = true
 override_fov = true
 fov = 80.0
 
-[sub_resource type="Resource" id="Beat_1"]
-script = ExtResource("2")
-id = &"shot_2"
-duration = 1.0
-pose_offset = Transform3D(0.7700792, 5.340438e-09, -0.6379483, -0.16556388, 0.96573627, -0.19985522, 0.61608976, 0.25952554, 0.7436934, 10.550154, 4.1863866, 3.8110294)
-use_local_pose = true
-override_fov = true
-fov = 82.0
-
-[sub_resource type="Resource" id="Beat_2"]
-script = ExtResource("2")
-id = &"shot_3"
-start = 1.0
-duration = 1.4333334
-pose_offset = Transform3D(-0.84781575, -2.3563473e-09, -0.5302909, -0.049554527, 0.9956242, 0.07922653, 0.52797043, 0.09344781, -0.84410584, 5.215805, 2.527661, -13.705148)
-use_local_pose = true
-override_fov = true
-fov = 85.0
-
-[sub_resource type="Resource" id="Beat_3"]
-script = ExtResource("2")
-id = &"shot_4"
-start = 2.4333334
-duration = 1.5666666
-pose_offset = Transform3D(-0.725073, 3.6672922e-09, -0.688672, -0.046384394, 0.9977292, 0.048836127, 0.68710816, 0.06735339, -0.72342646, 5.286358, 2.1467288, -9.692246)
-use_local_pose = true
-override_fov = true
-fov = 64.5
-
-[sub_resource type="Resource" id="Beat_4"]
+[sub_resource type="Resource" id="Resource_7k48x"]
 script = ExtResource("2")
 id = &"shot_5"
-start = 4.0
-duration = 3.0333333
-pose_offset = Transform3D(-0.725073, 3.6672922e-09, -0.688672, -0.046384394, 0.9977292, 0.048836127, 0.68710816, 0.06735339, -0.72342646, 5.286358, 2.1467288, -9.692246)
+start = 0.13333333333333333
+duration = 4.6
+ease_in_time = 1.6999999
+ease_out_time = 1.5333334
+pose_offset = Transform3D(-0.74933416, -0.005794212, 0.6621666, 0.040073067, 0.9977322, 0.05407881, -0.6609784, 0.06705815, -0.7474026, 5.286358, 2.1467288, -9.692246)
 use_local_pose = true
+path_departure = Vector3(8.166121, 1.7396681, 0.68826485)
+path_arrival = Vector3(7.686386, 2.4054627, -7.494066)
 override_fov = true
 fov = 64.5
 
-[sub_resource type="Resource" id="Beat_5"]
+[sub_resource type="Resource" id="Resource_7dlrt"]
 script = ExtResource("2")
 id = &"shot_6"
 start = 7.0333333
-duration = 0.9666667
-pose_offset = Transform3D(0.9848833, 2.398679e-11, -0.17321907, 0.0034402562, 0.99980277, 0.019560497, 0.1731849, -0.019860726, 0.98468906, 5.286356, 2.1467288, -9.692246)
+duration = 0.9
+ease_in_time = 0.1
+ease_out_time = 0.56666666
+pose_offset = Transform3D(0.9658129, 0, 0.2592399, -0.005148692, 0.99980277, 0.019181747, -0.25918877, -0.019860726, 0.9656224, 5.286356, 2.1467288, -9.692246)
 use_local_pose = true
 override_fov = true
 fov = 81.0
 
-[sub_resource type="Resource" id="Beat_6"]
+[sub_resource type="Resource" id="Resource_7oim6"]
 script = ExtResource("2")
 id = &"rhino_blocking_1"
 kind = 4
-pose_offset = Transform3D(-2.220446e-16, 0, -1, 0, 1, 0, 1, 0, -2.220446e-16, 9, 1, -5)
+pose_offset = Transform3D(-8.742278e-08, 0, 1, 0, 1, 0, -1, 0, -8.742278e-08, 9, 1, -5)
 use_local_pose = true
 actor_role = &"rhino"
 
-[sub_resource type="Resource" id="Beat_7"]
+[sub_resource type="Resource" id="Resource_b6voc"]
 script = ExtResource("2")
 id = &"rhino_blocking_2"
 kind = 4
 duration = 0.8
-pose_offset = Transform3D(-2.220446e-16, 0, -1, 0, 1, 0, 1, 0, -2.220446e-16, 9, 1, -5)
+pose_offset = Transform3D(-8.742278e-08, 0, 1, 0, 1, 0, -1, 0, -8.742278e-08, 9, 1, -5)
 use_local_pose = true
 actor_role = &"rhino"
 
-[sub_resource type="Resource" id="Beat_8"]
+[sub_resource type="Resource" id="Resource_8hyui"]
 script = ExtResource("2")
 id = &"rhino_blocking_3"
 kind = 4
 start = 0.8
-duration = 2.05
-pose_offset = Transform3D(-2.220446e-16, 0, -1, 0, 1, 0, 1, 0, -2.220446e-16, 4.855435, 1, -5)
+duration = 2.8
+ease_in_time = 0.5
+ease_out_time = 0.8333333
+pose_offset = Transform3D(-8.742278e-08, 0, 1, 0, 1, 0, -1, 0, -8.742278e-08, 4.8554344, 1, -5)
 use_local_pose = true
 actor_role = &"rhino"
 
-[sub_resource type="Resource" id="Beat_9"]
-script = ExtResource("2")
-id = &"rhino_blocking_4"
-kind = 4
-start = 2.85
-duration = 0.25
-pose_offset = Transform3D(-0.0696498, 0, -0.9975715, 0, 1, 0, 0.9975715, 0, -0.0696498, 4.35, 1, -5)
-use_local_pose = true
-actor_role = &"rhino"
-
-[sub_resource type="Resource" id="Beat_10"]
-script = ExtResource("2")
-id = &"rhino_blocking_5"
-kind = 4
-start = 3.1
-duration = 0.5
-pose_offset = Transform3D(-0.20768085, 0, -0.9781966, 0, 1, 0, 0.9781966, 0, -0.20768085, 4.35, 1, -5)
-use_local_pose = true
-actor_role = &"rhino"
-
-[sub_resource type="Resource" id="Beat_11"]
-script = ExtResource("2")
-id = &"rhino_blocking_6"
-kind = 4
-start = 3.6
-duration = 1.8
-pose_offset = Transform3D(-0.20768085, 0, -0.9781966, 0, 1, 0, 0.9781966, 0, -0.20768085, 4.35, 1, -5)
-use_local_pose = true
-actor_role = &"rhino"
-
-[sub_resource type="Resource" id="Beat_12"]
+[sub_resource type="Resource" id="Resource_j5ene"]
 script = ExtResource("2")
 id = &"rhino_patrol"
 kind = 5
@@ -135,7 +84,7 @@ start = 0.03
 actor_role = &"rhino"
 actor_cue = &"Patrol"
 
-[sub_resource type="Resource" id="Beat_13"]
+[sub_resource type="Resource" id="Resource_0uesj"]
 script = ExtResource("2")
 id = &"approach_rhino"
 kind = 3
@@ -146,11 +95,11 @@ traversal_timeout = 2.65
 timeout_policy = 1
 traversal_lead_in = 0.65
 
-[sub_resource type="Resource" id="Beat_14"]
+[sub_resource type="Resource" id="Resource_7f640"]
 script = ExtResource("2")
 id = &"face_rhino"
 kind = 6
-start = 2.45
+start = 2.466666666666667
 actor_role = &"rhino"
 facing_rate = 300.0
 
@@ -166,7 +115,7 @@ advance_mode = 1
 script = ExtResource("dialogue")
 lines = Array[ExtResource("line")]([SubResource("Shakin")])
 
-[sub_resource type="Resource" id="Beat_15"]
+[sub_resource type="Resource" id="Resource_ch1ch"]
 script = ExtResource("2")
 id = &"greeting"
 kind = 2
@@ -175,7 +124,7 @@ duration = 4.25
 dialogue = SubResource("Greeting")
 dialogue_timing = 1
 
-[sub_resource type="Resource" id="Beat_16"]
+[sub_resource type="Resource" id="Resource_v2bma"]
 script = ExtResource("2")
 id = &"player_wait"
 kind = 5
@@ -183,7 +132,7 @@ start = 2.8333333
 actor_role = &"player"
 actor_cue = &"idle_wait"
 
-[sub_resource type="Resource" id="Beat_17"]
+[sub_resource type="Resource" id="Resource_e4c4n"]
 script = ExtResource("2")
 id = &"rhino_rev"
 kind = 5
@@ -191,13 +140,13 @@ start = 3.3
 actor_role = &"rhino"
 actor_cue = &"RevUp"
 
-[sub_resource type="Resource" id="Beat_18"]
+[sub_resource type="Resource" id="Resource_kjjj2"]
 script = ExtResource("2")
 id = &"clear_facing"
 kind = 6
 start = 7.2166667
 
-[sub_resource type="Resource" id="Beat_19"]
+[sub_resource type="Resource" id="Resource_ax267"]
 script = ExtResource("2")
 id = &"depart"
 kind = 3
@@ -217,4 +166,4 @@ script = ExtResource("1")
 duration = 10.0
 required_roles = Array[StringName]([&"rhino"])
 dialogue_flags = PackedStringArray()
-beats = Array[ExtResource("2")]([SubResource("ClearOverlay"), SubResource("Beat_0"), SubResource("Beat_1"), SubResource("Beat_2"), SubResource("Beat_3"), SubResource("Beat_4"), SubResource("Beat_5"), SubResource("Beat_6"), SubResource("Beat_7"), SubResource("Beat_8"), SubResource("Beat_9"), SubResource("Beat_10"), SubResource("Beat_11"), SubResource("Beat_12"), SubResource("Beat_13"), SubResource("Beat_14"), SubResource("Beat_15"), SubResource("Beat_16"), SubResource("Beat_17"), SubResource("Beat_18"), SubResource("Beat_19")])
+beats = Array[ExtResource("2")]([SubResource("Resource_a8rxf"), SubResource("Resource_vvdf0"), SubResource("Resource_7k48x"), SubResource("Resource_7dlrt"), SubResource("Resource_7oim6"), SubResource("Resource_b6voc"), SubResource("Resource_8hyui"), SubResource("Resource_j5ene"), SubResource("Resource_0uesj"), SubResource("Resource_7f640"), SubResource("Resource_ch1ch"), SubResource("Resource_v2bma"), SubResource("Resource_e4c4n"), SubResource("Resource_kjjj2"), SubResource("Resource_ax267")])

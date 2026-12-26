@@ -31,7 +31,7 @@ static func _candidates() -> PackedStringArray:
 	return paths
 
 
-static func run(preview: String, deep: bool, apply: bool) -> Dictionary:
+static func run(preview: String, deep: bool, apply: bool, assignments: Dictionary) -> Dictionary:
 	var python: String = ""
 	for candidate: String in _candidates():
 		if OS.execute(candidate, ["-B", "-c", "import sys; sys.exit(sys.version_info < (3, 10))"]) == 0:
@@ -40,6 +40,8 @@ static func run(preview: String, deep: bool, apply: bool) -> Dictionary:
 	if not python:
 		return {"error": "Python 3.10 or newer is required. Set VANE_PYTHON to the executable path and restart Godot."}
 	var args: PackedStringArray = ["-B", "-X", "utf8", ProjectSettings.globalize_path(SCRIPT)]
+	for path: String in assignments:
+		args.append_array(["--assign", path, assignments[path]])
 	if deep:
 		args.append_array(["--godot", OS.get_executable_path()])
 	args.append_array(["--apply" if apply else "--preview", preview])

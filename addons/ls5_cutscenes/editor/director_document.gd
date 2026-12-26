@@ -74,7 +74,7 @@ func _copy(source: SequenceData) -> SequenceData:
 
 
 func _state() -> Array:
-	var values: Array = [data.format_version, data.duration, data.required_roles.duplicate(), data.dialogue_flags.duplicate()]
+	var values: Array = [data.format_version, data.duration, data.exit_velocity, data.exit_contact, data.launch_velocity, data.camera_return, data.required_roles.duplicate(), data.dialogue_flags.duplicate()]
 	for beat: Beat in data.beats:
 		var fields: Dictionary = {}
 		if beat:

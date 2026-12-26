@@ -28,7 +28,7 @@ const SKIP_PROMPT_SCENE: PackedScene = preload("res://LS5Framework/Scenes/UI/Hel
 @export var player_pose: Marker3D
 ## Preserve the player's offset from the first pose for triggers inside the staging area.
 @export var preserve_entry_offset: bool = false
-## Starts with native player physics and locomotion. PlayerPose is used in keyframed mode.
+## Start with native physics. In resource sequences a cinematic first move takes precedence. Gameplay previews are approximate.
 @export var gameplay_movement: bool = false
 ## Optional route used by follow_player_route. Keep its scale at one.
 @export var gameplay_route: Path3D
@@ -41,7 +41,7 @@ const SKIP_PROMPT_SCENE: PackedScene = preload("res://LS5Framework/Scenes/UI/Hel
 ## Hides the gameplay HUD until the cutscene releases the player.
 @export var hide_player_hud: bool = true
 ## Presentation state sampled from the native timeline.
-@export_enum("Idle", "Walk") var player_motion: int = 0
+@export_enum("Idle", "Walk", "Jump", "Flight", "Drop") var player_motion: int = 0
 ## Level-relative actors available by role. The triggering player binds as player.
 @export var actor_paths: Dictionary[StringName, NodePath] = {}
 ## Preplaced actors that are visible only while the cutscene plays.
@@ -449,7 +449,17 @@ func _apply_pose() -> void:
 	if player_motion == _current_motion:
 		return
 	_current_motion = player_motion
-	actor_handler.play_animation(&"player", &"walk" if player_motion == 1 else &"idle")
+	actor_handler.play_animation(&"player", motion_cue(actor_handler, player_motion))
+
+
+static func motion_cue(handler: Node, motion: int) -> StringName:
+	if motion == 1:
+		return &"walk"
+	if motion in [2, 3, 4]:
+		var cue: StringName = [&"jump", &"flight", &"fall"][motion - 2]
+		if not handler.resolve_animation(&"player", cue).is_empty():
+			return cue
+	return &"idle"
 
 
 func play_player_dialogue() -> void:
@@ -482,16 +492,13 @@ func _finish(completed: bool) -> void:
 	_played = completed
 	if is_instance_valid(timeline):
 		timeline.stop(true)
-	if is_instance_valid(_previous_camera) and _previous_camera.is_inside_tree():
-		_previous_camera.make_current()
-	elif is_instance_valid(shot_camera) and shot_camera.is_inside_tree():
-		shot_camera.clear_current()
-	_previous_camera = null
 	if is_instance_valid(actor_handler):
 		actor_handler.end()
 	if is_instance_valid(_player):
 		_player.cutscene_pose_interrupted.disconnect(cancel)
-		_player.release_cutscene_pose(self)
+		_release_player(completed)
+	_restore_camera(completed)
+	_previous_camera = null
 	_player = null
 	_actors.erase(&"player")
 	for role: StringName in staged_roles:
@@ -499,6 +506,17 @@ func _finish(completed: bool) -> void:
 		if actor:
 			actor.hide()
 	finished.emit(completed)
+
+
+func _restore_camera(_completed: bool) -> void:
+	if is_instance_valid(_previous_camera) and _previous_camera.is_inside_tree():
+		_previous_camera.make_current()
+	elif is_instance_valid(shot_camera) and shot_camera.is_inside_tree():
+		shot_camera.clear_current()
+
+
+func _release_player(_completed: bool) -> void:
+	_player.release_cutscene_pose(self)
 
 
 func _exit_tree() -> void:

@@ -65,6 +65,9 @@ var _staging_view: Staging
 var _view_picker: OptionButton
 var _staging_tools: HFlowContainer
 var _view_help: Label
+## Active player movement and preview accuracy at the playhead.
+var _movement_status: Label
+var _tool_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -209,6 +212,7 @@ func _rebuild_preview() -> void:
 
 func _refresh_preview_rows() -> void:
 	_cues.clear()
+	_staging_view.queue_redraw()
 	_timeline_view.traversal_estimates = _preview.traversal_estimates.duplicate()
 	_timeline_view.queue_redraw()
 	for row: Dictionary in _preview.rows:
@@ -235,6 +239,7 @@ func _release_preview() -> void:
 	_staging_view.hide()
 	_staging_tools.hide()
 	_view_help.hide()
+	_movement_status.hide()
 	_staging_view.configure(null, null, null, -1)
 	_timeline_view.traversal_estimates.clear()
 	_timeline_view.queue_redraw()
@@ -284,6 +289,15 @@ func _sample(time: float) -> void:
 	_playhead.set_value_no_signal(_time)
 	_timecode.text = "%.2f / %.2f s" % [_time, _preview.duration]
 	_preview.seek(_time, _playing and _audio.button_pressed)
+	_show_movement(_preview.gameplay_active)
+
+
+func _show_movement(gameplay: bool) -> void:
+	var caption: String = "Gameplay movement · Preview is an approximation" if gameplay else "Cinematic movement · Timeline controlled"
+	if _movement_status.text != caption:
+		_movement_status.text = caption
+		_movement_status.add_theme_color_override("font_color", Color("ffcf76") if gameplay else Color("8fefac"))
+	_movement_status.show()
 
 
 func _toggle_playback() -> void:
@@ -315,6 +329,12 @@ func _input(event: InputEvent) -> void:
 		return
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if focus and focus.get_window() != get_window():
+		return
+	if event.pressed and event.keycode == KEY_ESCAPE and _timeline_view.cancel_easing():
+		get_viewport().set_input_as_handled()
+		return
+	if event.pressed and event.keycode == KEY_ESCAPE and _staging_view.visible and _staging_view.cancel_drag():
+		get_viewport().set_input_as_handled()
 		return
 	var command: bool = event.is_command_or_control_pressed() and not event.alt_pressed
 	var editor_settings: EditorSettings = EditorInterface.get_editor_settings()
@@ -351,6 +371,13 @@ func _input(event: InputEvent) -> void:
 	if not _preview or not event.pressed or event.alt_pressed or event.shift_pressed or (focus and (not is_ancestor_of(focus) or focus is LineEdit or focus is TextEdit)):
 		return
 	match event.keycode:
+		KEY_Q, KEY_W, KEY_E, KEY_R, KEY_F:
+			if not _staging_view.visible or event.is_command_or_control_pressed():
+				return
+			if event.keycode == KEY_F:
+				_frame_staging()
+			else:
+				_set_tool([KEY_Q, KEY_W, KEY_E, KEY_R].find(event.keycode))
 		KEY_SPACE:
 			if not event.echo:
 				_toggle_playback()
@@ -417,7 +444,9 @@ func _build_layout() -> void:
 	_frame.add_child(_staging_view)
 	_staging_view.hide()
 	_staging_view.beat_picked.connect(_select_beat)
+	_staging_view.beat_picked.connect(func(_index: int) -> void: _timeline_view.reveal_selection())
 	_staging_view.pose_committed.connect(_commit_view_pose)
+	_staging_view.path_committed.connect(_commit_path)
 	_cue_panel = VBoxContainer.new()
 	_cue_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cue_panel.custom_minimum_size.x = 216.0
@@ -501,22 +530,51 @@ func _build_view_toolbar(parent: VBoxContainer) -> void:
 	_view_picker.item_selected.connect(func(_index: int) -> void: _apply_view())
 	bar.add_child(_view_picker)
 	_staging_tools = HFlowContainer.new()
+	_staging_tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_staging_tools)
 	_staging_tools.hide()
-	var tools: OptionButton = OptionButton.new()
-	for title: String in ["Select", "Move", "Rotate"]:
-		tools.add_item(title)
-	tools.item_selected.connect(func(index: int) -> void:
-		_staging_view.tool = index as Staging.Tool
-		_staging_view.queue_redraw())
-	_staging_tools.add_child(tools)
-	_button(_staging_tools, "Frame", _frame_staging, "Center the staging camera on the selected clip.")
+	var group: ButtonGroup = ButtonGroup.new()
+	var captions: PackedStringArray = ["Select Q", "Move W", "Rotate E", "Path R"]
+	var hints: PackedStringArray = ["Pick a clip by its marker.", "Drag an arrow or the center to move in the view plane.", "Drag a ring around its colored axis.", "Drag departure or arrival handles. F frames the motion path."]
+	for i: int in captions.size():
+		var button: Button = _button(_staging_tools, captions[i], _set_tool.bind(i), hints[i])
+		button.toggle_mode = true
+		button.button_group = group
+		_tool_buttons.append(button)
+	_tool_buttons[0].button_pressed = true
+	var space: OptionButton = OptionButton.new()
+	space.add_item("World")
+	space.add_item("Local")
+	space.tooltip_text = "Align handles to the world or the selected pose."
+	space.item_selected.connect(func(index: int) -> void:
+		_staging_view.cancel_drag()
+		_staging_view.local_axes = index == 1)
+	_staging_tools.add_child(space)
+	var snap: CheckButton = CheckButton.new()
+	snap.text = "Snap"
+	snap.button_pressed = true
+	snap.tooltip_text = "Move by 0.25 units or rotate by 5°. Hold Ctrl while dragging to invert."
+	snap.toggled.connect(func(enabled: bool) -> void: _staging_view.snap_edits = enabled)
+	_staging_tools.add_child(snap)
+	_button(_staging_tools, "Frame F", _frame_staging, "Center the staging camera on the selected clip.")
 	_button(_staging_tools, "Use View for Shot", _capture_view, "Set the selected camera clip from this view, or add a camera clip at the playhead.")
+	_movement_status = Label.new()
+	_movement_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_movement_status.tooltip_text = "Player movement at the playhead. Gameplay uses live physics and arrival checks in game."
+	parent.add_child(_movement_status)
+	_movement_status.hide()
 	_view_help = Label.new()
-	_view_help.text = "Right-drag orbit · Middle-drag pan · Wheel zoom"
-	_view_help.modulate.a = 0.7
+	_view_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_view_help.text = "RMB orbit   ·   MMB pan   ·   Wheel zoom   ·   Ctrl invert snap   ·   Esc cancel"
+	_view_help.modulate.a = 0.85
 	_view_help.hide()
 	parent.add_child(_view_help)
+
+
+func _set_tool(index: int) -> void:
+	_staging_view.cancel_drag()
+	_staging_view.tool = index as Staging.Tool
+	_tool_buttons[index].button_pressed = true
 
 
 func _apply_view() -> void:
@@ -540,8 +598,32 @@ func _frame_staging() -> void:
 	var beat: Beat = _staging_view._selected_beat()
 	var director: Node3D = _selected_director() as Node3D
 	var point: Vector3 = _staging_view.selected_pose().origin if beat else director.global_position
-	_preview.frame_point(point)
+	_staging_view.cancel_drag()
+	var path: PackedVector3Array = _staging_view.selected_path() if _staging_view.tool == Staging.Tool.PATH else PackedVector3Array()
+	if path:
+		if beat and beat.has_attachment() and _preview.motion_paths_cache.has(beat):
+			path.append_array(_preview.motion_paths_cache[beat].samples)
+		_preview.frame_path(path)
+	else:
+		_preview.frame_point(point)
 	_staging_view.queue_redraw()
+
+
+func _commit_path(index: int, handle: int, offset: Vector3) -> void:
+	if index != _selected_beat or not _beat() or not _beat().supports_easing():
+		return
+	_change_beat(&"path_arrival" if handle else &"path_departure", offset)
+	_refresh_clip_fields()
+
+
+func _reset_path() -> void:
+	var shot: Beat = _beat()
+	if not shot or not shot.supports_easing() or not (shot.path_departure or shot.path_arrival):
+		return
+	_document.remember()
+	shot.path_departure = Vector3.ZERO
+	shot.path_arrival = Vector3.ZERO
+	_document_changed()
 
 
 func _commit_view_pose(index: int, world_pose: Transform3D, shot_fov: float = -1.0) -> void:
@@ -554,8 +636,12 @@ func _commit_view_pose(index: int, world_pose: Transform3D, shot_fov: float = -1
 	_document.remember()
 	if not RuntimeDirector.has_pose_binding(director, beat):
 		beat.marker = &""
+		beat.space = Beat.Space.DIRECTOR
 		beat.use_local_pose = true
-	beat.pose_offset = RuntimeDirector.pose_reference(director, beat).affine_inverse() * world_pose
+	var reference: Transform3D = RuntimeDirector.pose_reference(director, beat)
+	if beat.has_attachment() and _preview and _preview.motion_paths_cache.has(beat) and _preview.motion_paths_cache[beat].has("reference"):
+		reference = _preview.motion_paths_cache[beat].reference
+	beat.pose_offset = reference.affine_inverse() * world_pose
 	if beat.kind == Beat.Kind.CAMERA and shot_fov > 0.0:
 		beat.override_fov = true
 		beat.fov = shot_fov
@@ -632,17 +718,21 @@ func _build_authoring_timeline(layout: VBoxContainer) -> void:
 	_add_beat_menu = MenuButton.new()
 	_add_beat_menu.text = "Add Clip"
 	for index: int in Timeline.LABELS.size():
-		_add_beat_menu.get_popup().add_item(Timeline.LABELS[index], index)
+		var title: String = Timeline.LABELS[index]
+		if index == Beat.Kind.PLAYER_MOVE:
+			title = "Player movement · Cinematic"
+		elif index == Beat.Kind.TRAVERSAL:
+			title = "Gameplay traversal · Approximate preview"
+		_add_beat_menu.get_popup().add_item(title, index)
 	_add_beat_menu.get_popup().id_pressed.connect(_add_beat)
 	_draft_toolbar.add_child(_add_beat_menu)
 	_duplicate_button = _button(_draft_toolbar, "Duplicate", _duplicate_beat, "Make a copy of the selected clip with a new ID.")
 	_delete_button = _button(_draft_toolbar, "Delete", _delete_beat, "Remove the selected clip.")
 	var snap: CheckButton = CheckButton.new()
-	snap.text = "Snap"
 	snap.button_pressed = true
 	snap.tooltip_text = "Snap timeline edits to 30 fps."
 	snap.toggled.connect(func(enabled: bool) -> void: _timeline_view.snap = FRAME_TIME if enabled else 0.0)
-	snap.toggled.connect(func(enabled: bool) -> void: _staging_view.snap_edits = enabled)
+	snap.text = "Frame snap"
 	_draft_toolbar.add_child(snap)
 	var zoom: HSlider = HSlider.new()
 	zoom.min_value = 35.0
@@ -668,7 +758,7 @@ func _build_authoring_timeline(layout: VBoxContainer) -> void:
 	var lanes: VBoxContainer = VBoxContainer.new()
 	lanes.add_theme_constant_override("separation", 0)
 	lane_scroll.add_child(lanes)
-	for title: String in ["Seconds", "Camera", "Player", "Dialogue", "Traversal", "Actor blocking", "Actor cue", "Player facing"]:
+	for title: String in ["Seconds", "Camera", "Cinematic", "Dialogue", "Gameplay ≈", "Actor blocking", "Actor cue", "Player facing"]:
 		var label: Label = Label.new()
 		label.text = title
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -687,6 +777,7 @@ func _build_authoring_timeline(layout: VBoxContainer) -> void:
 	_timeline_view.seek_requested.connect(_seek)
 	_timeline_view.beat_selected.connect(_select_beat)
 	_timeline_view.beat_changed.connect(_move_beat)
+	_timeline_view.easing_changed.connect(_set_easing)
 
 
 func _form_tab(title: String) -> VBoxContainer:
@@ -904,7 +995,7 @@ func _form_label(parent: VBoxContainer, title: String) -> void:
 	parent.add_child(label)
 
 
-func _number_field(parent: VBoxContainer, title: String, value: float, minimum: float, maximum: float, change: Callable, suffix: String = "s") -> void:
+func _number_field(parent: VBoxContainer, title: String, value: float, minimum: float, maximum: float, change: Callable, suffix: String = "s") -> SpinBox:
 	_form_label(parent, title)
 	var field: SpinBox = SpinBox.new()
 	field.min_value = minimum
@@ -914,6 +1005,7 @@ func _number_field(parent: VBoxContainer, title: String, value: float, minimum: 
 	field.set_value_no_signal(value)
 	field.value_changed.connect(change)
 	parent.add_child(field)
+	return field
 
 
 func _text_field(parent: VBoxContainer, title: String, value: String, change: Callable) -> void:
@@ -970,8 +1062,11 @@ func _refresh_clip_fields() -> void:
 	elif beat.has_pose():
 		if beat.kind == Beat.Kind.ACTOR_MOVE:
 			_role_field(beat, "Actor role")
+		if beat.is_player_motion():
+			_movement_picker(beat)
 		if beat.kind == Beat.Kind.TRAVERSAL:
-			_enum_field("Movement", ["Walk to marker", "Follow gameplay route", "Jump to marker", "Jump along route"], beat.traversal_mode, &"traversal_mode")
+			_form_label(_clip_fields, "Approximate preview only. In game, physics and arrival checks determine timing.")
+			_enum_field("Traversal", ["Walk to marker", "Follow gameplay route", "Jump to marker", "Jump along route"], beat.traversal_mode, &"traversal_mode")
 			_enum_field("On timeout", ["Cancel cutscene", "Continue"], beat.timeout_policy, &"timeout_policy")
 			_number_field(_clip_fields, "Scrub estimate (0 = automatic)", beat.duration, 0.0, 120.0, func(value: float) -> void: _change_beat(&"duration", value))
 			_number_field(_clip_fields, "Speed (m/s)", beat.traversal_speed, 0.1, 100.0, func(value: float) -> void: _change_beat(&"traversal_speed", value), "")
@@ -984,15 +1079,33 @@ func _refresh_clip_fields() -> void:
 			if beat.jumps():
 				_number_field(_clip_fields, "Jump hold", beat.jump_hold, 0.01, 1.0, func(value: float) -> void: _change_beat(&"jump_hold", value))
 		else:
-			_number_field(_clip_fields, "Duration", beat.duration, 0.0, _document.data.duration, func(value: float) -> void: _change_beat(&"duration", value))
+			_motion_fields(beat)
+			_attachment_fields(beat)
+			if beat.kind in [Beat.Kind.PLAYER_MOVE, Beat.Kind.ACTOR_MOVE]:
+				_enum_field("Cinematic path", ["Move", "Jump", "Flight", "Drop"], beat.motion, &"motion")
+				if not beat.has_attachment() and beat.motion != Beat.Motion.FLIGHT:
+					_clip_checkbox("Attach to ground" if beat.motion == Beat.Motion.MOVE else "Ground landing", &"attach_ground", beat.attach_ground)
+					if beat.attach_ground:
+						_clip_checkbox("Probe along starting up", &"ground_local_up", beat.ground_local_up)
+						_number_field(_clip_fields, "Ground clearance", beat.ground_clearance, 0.0, 100.0, func(value: float) -> void: _change_beat(&"ground_clearance", value), "m")
+						_number_field(_clip_fields, "Ground reach", beat.ground_reach, 0.01, 100.0, func(value: float) -> void: _change_beat(&"ground_reach", value), "m")
+						_number_field(_clip_fields, "Collision layer mask", beat.ground_mask, 0.0, 4294967295.0, func(value: float) -> void: _change_beat(&"ground_mask", int(value)), "").step = 1.0
+						_form_label(_clip_fields, "Static ground only. Move holds height across gaps. Add a Drop for a ledge.")
+				if beat.is_jump():
+					_number_field(_clip_fields, "Jump height", beat.jump_height, 0.0, maxf(1000.0, beat.jump_height), func(value: float) -> void: _change_beat(&"jump_height", value), "m")
+					_clip_checkbox("Use takeoff up", &"jump_takeoff_up", beat.jump_takeoff_up)
+				_form_label(_clip_fields, "R edits the path in Staging View. Zero duration places the pose instantly.")
 		if beat.kind == Beat.Kind.CAMERA:
 			_clip_checkbox("Override FOV", &"override_fov", beat.override_fov)
 			if beat.override_fov:
 				_number_field(_clip_fields, "Field of view", beat.fov, 1.0, 179.0, func(value: float) -> void: _change_beat(&"fov", value), "°")
+		if beat.supports_easing() and beat.space != Beat.Space.DIRECTOR:
+			_pose_fields(beat)
+			return
 		_text_field(_clip_fields, "Marker binding", String(beat.marker), func(value: String) -> void: _change_beat(&"marker", StringName(value)))
 		if beat.marker.is_empty():
 			_clip_checkbox("Director-relative pose", &"use_local_pose", beat.use_local_pose)
-		_form_label(_clip_fields, "Offset  %s" % beat.pose_offset.origin.snappedf(0.01))
+		_pose_fields(beat)
 		var director: Node = _selected_director()
 		if _is_resource_director(director):
 			var markers: Dictionary = director.get("marker_paths")
@@ -1005,6 +1118,117 @@ func _refresh_clip_fields() -> void:
 					if index > 0:
 						_change_beat(&"marker", StringName(list.get_item_text(index)))
 						_refresh_clip_fields.call_deferred())
+
+
+func _movement_picker(beat: Beat) -> void:
+	_form_label(_clip_fields, "Player movement")
+	var picker: OptionButton = _make_picker(_clip_fields, "Cinematic follows the timeline. Gameplay uses live physics and previews approximately.")
+	picker.add_item("Cinematic")
+	picker.add_item("Gameplay")
+	picker.select(1 if beat.kind == Beat.Kind.TRAVERSAL else 0)
+	picker.item_selected.connect(_set_movement_mode)
+
+
+func _set_movement_mode(index: int) -> void:
+	var beat: Beat = _beat()
+	if not beat or not beat.is_player_motion():
+		return
+	var gameplay: bool = index == 1
+	if gameplay == (beat.kind == Beat.Kind.TRAVERSAL):
+		return
+	_document.remember()
+	beat.kind = Beat.Kind.TRAVERSAL if gameplay else Beat.Kind.PLAYER_MOVE
+	if not gameplay:
+		if beat.jumps() and beat.motion == Beat.Motion.MOVE:
+			beat.motion = Beat.Motion.JUMP
+		var seconds: float = beat.duration if beat.duration > 0.0 else _timeline_view.traversal_estimates.get(beat.id, 1.0)
+		beat.duration = clampf(seconds, 0.0, maxf(0.0, _document.data.duration - beat.start))
+	elif beat.motion == Beat.Motion.JUMP and not beat.jumps():
+		beat.traversal_mode = Beat.TraversalMode.JUMP_ALONG_ROUTE if beat.follows_route() else Beat.TraversalMode.JUMP_TO_MARKER
+	_document_changed(false)
+	_refresh_clip_fields.call_deferred()
+
+
+func _motion_fields(beat: Beat) -> void:
+	var fields: Array[SpinBox] = []
+	_number_field(_clip_fields, "Duration", beat.duration, 0.0, _document.data.duration, func(value: float) -> void:
+		_move_beat(_selected_beat, beat.start, value, false)
+		_sync_easing_fields(fields, beat))
+	for edge: int in 2:
+		var field: SpinBox = _number_field(_clip_fields, "Ease in" if edge == 0 else "Ease out", 0.0, 0.0, beat.duration, func(value: float) -> void:
+			var times: Vector2 = beat.easing_times()
+			times[edge] = clampf(value, 0.0, maxf(0.0, beat.duration - times[1 - edge]))
+			_set_easing(_selected_beat, times, false)
+			_sync_easing_fields(fields, beat))
+		field.tooltip_text = "Right-drag the left half of a clip for ease in or the right half for ease out."
+		fields.append(field)
+	_sync_easing_fields(fields, beat)
+
+
+func _sync_easing_fields(fields: Array[SpinBox], beat: Beat) -> void:
+	var times: Vector2 = beat.easing_times()
+	for edge: int in 2:
+		fields[edge].set_block_signals(true)
+		fields[edge].max_value = maxf(0.0, beat.duration - times[1 - edge])
+		fields[edge].set_value_no_signal(times[edge])
+		fields[edge].editable = beat.duration > 0.0
+		fields[edge].set_block_signals(false)
+
+
+func _set_easing(index: int, times: Vector2, rebuild: bool = true) -> void:
+	_selected_beat = index
+	var beat: Beat = _beat()
+	if not beat or not beat.supports_easing() or times.is_equal_approx(beat.easing_times()):
+		return
+	_document.remember()
+	beat.ease_in_time = times.x
+	beat.ease_out_time = times.y
+	_document_changed(rebuild)
+
+
+func _vector_fields(title: String, value: Vector3, step: float, hint: String, change: Callable) -> void:
+	_form_label(_clip_fields, title)
+	for i: int in 3:
+		var row: HBoxContainer = HBoxContainer.new()
+		_clip_fields.add_child(row)
+		var axis: Label = Label.new()
+		axis.text = Staging.NAMES[i]
+		axis.add_theme_color_override("font_color", Staging.COLORS[i])
+		row.add_child(axis)
+		var field: SpinBox = SpinBox.new()
+		field.tooltip_text = hint
+		field.min_value = -1000000.0
+		field.max_value = 1000000.0
+		field.allow_greater = true
+		field.allow_lesser = true
+		field.step = step
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		field.set_value_no_signal(value[i])
+		field.value_changed.connect(change.bind(i))
+		row.add_child(field)
+
+
+func _pose_fields(beat: Beat) -> void:
+	var offset: Transform3D = beat.pose_offset
+	var angles: Vector3 = offset.basis.get_euler()
+	var rotation: Array[float] = [angles.x, angles.y, angles.z]
+	_vector_fields("Position offset", offset.origin, 0.001, "Position in the selected reference space.", func(value: float, i: int) -> void:
+		var pose: Transform3D = beat.pose_offset
+		pose.origin[i] = value
+		_change_beat(&"pose_offset", pose))
+	_vector_fields("Rotation offset (°)", angles * (180.0 / PI), 0.01, "Rotation in the selected reference space in degrees.", func(value: float, i: int) -> void:
+		var pose: Transform3D = beat.pose_offset
+		rotation[i] = deg_to_rad(value)
+		pose.basis = Basis.from_euler(Vector3(rotation[0], rotation[1], rotation[2])) * Basis.from_scale(offset.basis.get_scale())
+		_change_beat(&"pose_offset", pose))
+	if beat.supports_easing():
+		_button(_clip_fields, "Reset handles" if beat.is_jump() or beat.motion == Beat.Motion.DROP else "Straighten path", _reset_path, "Reset both Bézier handles without changing timing or shot poses.")
+		for property: StringName in [&"path_departure", &"path_arrival"]:
+			var title: String = "Departure handle" if property == &"path_departure" else "Arrival handle"
+			_vector_fields(title, beat.get(property), 0.001, "Director-space displacement from the base path. Requires a nonzero duration.", func(value: float, i: int) -> void:
+				var handle: Vector3 = beat.get(property)
+				handle[i] = value
+				_change_beat(property, handle))
 
 
 func _clip_checkbox(title: String, property: StringName, enabled: bool) -> void:
@@ -1029,6 +1253,11 @@ func _role_field(beat: Beat, title: String) -> void:
 		for role: StringName in actors:
 			if not choices.has(String(role)):
 				choices.append(String(role))
+	if director is RuntimeDirector:
+		var roots: Dictionary = director.get("actor_motion_paths")
+		for role: StringName in roots:
+			if not choices.has(role):
+				choices.append(role)
 	_choice_field("Choose actor…", choices, &"actor_role")
 
 
@@ -1045,10 +1274,118 @@ func _choice_field(prompt: String, choices: PackedStringArray, property: StringN
 			_refresh_clip_fields.call_deferred())
 
 
+func _attachment_fields(beat: Beat) -> void:
+	_enum_field("Reference space", ["Director / marker", "World", "Node", "Actor", "Bone", "Path"], beat.space, &"space")
+	if not beat.has_attachment():
+		return
+	var director: Node3D = _selected_director() as Node3D
+	if beat.space == Beat.Space.ACTOR:
+		_text_field(_clip_fields, "Parent role", String(beat.attachment_role), func(value: String) -> void: _change_beat(&"attachment_role", StringName(value)))
+		var roles: PackedStringArray = ["player"]
+		if _is_resource_director(director):
+			for key: StringName in [&"actor_paths", &"actor_motion_paths"]:
+				var mappings: Dictionary = director.get(key)
+				for role: StringName in mappings:
+					if not roles.has(role):
+						roles.append(role)
+		_choice_field("Choose parent…", roles, &"attachment_role")
+	else:
+		_node_field(director, "Target relative to Director", &"attachment_node", beat.attachment_node, {Beat.Space.PATH: "Path3D", Beat.Space.BONE: "Skeleton3D"}.get(beat.space, "Node3D"))
+	if beat.space == Beat.Space.BONE:
+		_text_field(_clip_fields, "Bone", String(beat.attachment_bone), func(value: String) -> void: _change_beat(&"attachment_bone", StringName(value)))
+		var skeleton: Skeleton3D = RuntimeDirector.Attachment.target(director, beat) as Skeleton3D if director else null
+		if skeleton:
+			var names: PackedStringArray = []
+			for i: int in skeleton.get_bone_count():
+				names.append(skeleton.get_bone_name(i))
+			_choice_field("Choose bone…", names, &"attachment_bone")
+	if beat.space == Beat.Space.PATH:
+		_number_field(_clip_fields, "Start distance", beat.path_start, 0.0, 100000.0, func(value: float) -> void: _change_beat(&"path_start", value), "m")
+		_number_field(_clip_fields, "End distance", beat.path_end, 0.0, 100000.0, func(value: float) -> void: _change_beat(&"path_end", value), "m")
+	if _preview and _preview.motion_paths_cache.has(beat) and _preview.motion_paths_cache[beat].has("entry_offset"):
+		_button(_clip_fields, "Match starting offset", _match_parent_offset, "Keep the original spacing and facing relative to the parent for this ride.")
+	_clip_checkbox("Keep world pose on entry", &"keep_world_pose", beat.keep_world_pose)
+	_clip_checkbox("Inherit position", &"inherit_position", beat.inherit_position)
+	_clip_checkbox("Inherit rotation", &"inherit_rotation", beat.inherit_rotation)
+	_clip_checkbox("Inherit parent velocity", &"inherit_velocity", beat.inherit_velocity)
+	_clip_checkbox("Keep relative momentum", &"preserve_momentum", beat.preserve_momentum)
+	_number_field(_clip_fields, "Attach blend", beat.blend_in, 0.0, 60.0, func(value: float) -> void: _change_beat(&"blend_in", value))
+	_number_field(_clip_fields, "Detach blend", beat.blend_out, 0.0, 60.0, func(value: float) -> void: _change_beat(&"blend_out", value))
+	_form_label(_clip_fields, "Offsets use the parent frame. Velocity carries into the next adjacent move.")
+	_node_field(director, "Optional reference mixer", &"attachment_mixer", beat.attachment_mixer, "AnimationPlayer")
+	if beat.attachment_mixer:
+		_text_field(_clip_fields, "Reference animation", String(beat.attachment_clip), func(value: String) -> void: _change_beat(&"attachment_clip", StringName(value)))
+		var mixer: AnimationPlayer = RuntimeDirector.Attachment.source_player(director, beat) if director else null
+		if mixer:
+			_choice_field("Sample animation…", mixer.get_animation_list(), &"attachment_clip")
+	if director:
+		var issue: String = RuntimeDirector.Attachment.problem(director, beat)
+		if issue:
+			_form_label(_clip_fields, issue)
+
+
+func _match_parent_offset() -> void:
+	var beat: Beat = _beat()
+	if beat and _preview and _preview.motion_paths_cache.has(beat):
+		_change_beat(&"pose_offset", _preview.motion_paths_cache[beat].entry_offset)
+		_refresh_clip_fields.call_deferred()
+
+
+func _node_field(director: Node3D, title: String, property: StringName, path: NodePath, type: String) -> void:
+	var apply: Callable = func(value: String) -> void:
+		if not _beat() or _beat().get(property) == NodePath(value):
+			return
+		if property == &"attachment_mixer" and not value:
+			_document.remember()
+			_beat().attachment_mixer = NodePath()
+			_beat().attachment_clip = &""
+			_document_changed(false)
+		else:
+			_change_beat(property, NodePath(value))
+		_refresh_clip_fields.call_deferred()
+	_text_field(_clip_fields, title, String(path), apply)
+	if director:
+		var picker: OptionButton = _make_picker(_clip_fields, "Select a child or enter a relative path above.")
+		picker.add_item("Choose %s…" % type)
+		for node: Node in director.find_children("*", type, true, false):
+			picker.add_item(String(director.get_path_to(node)))
+		picker.item_selected.connect(func(index: int) -> void:
+			if index:
+				apply.call(picker.get_item_text(index)))
+
+
+func _handoff_option(title: String, property: StringName, options: PackedStringArray) -> void:
+	_form_label(_sequence_fields, title)
+	var picker: OptionButton = _make_picker(_sequence_fields, "Applied on completion or skip from a cinematic final pose.")
+	for option: String in options:
+		picker.add_item(option)
+	picker.select(_document.data.get(property))
+	picker.item_selected.connect(func(index: int) -> void:
+		_change_exit(property, index)
+		_refresh_sequence_fields.call_deferred())
+
+
+func _change_exit(property: StringName, value: Variant) -> void:
+	if _document.data.get(property) != value:
+		_document.remember()
+		_document.data.set(property, value)
+		_document_changed(false)
+
+
 func _refresh_sequence_fields() -> void:
 	_clear_form(_sequence_fields)
 	if not _document.data:
 		return
+	_handoff_option("Gameplay exit velocity", &"exit_velocity", ["Stop", "Cinematic velocity", "Entry velocity", "Custom launch", "Parent velocity"])
+	if _document.data.exit_velocity == SequenceData.ExitVelocity.CUSTOM:
+		for i: int in 3:
+			_number_field(_sequence_fields, "Launch " + Staging.NAMES[i], _document.data.launch_velocity[i], -10000.0, 10000.0, func(value: float) -> void:
+				var velocity: Vector3 = _document.data.launch_velocity
+				velocity[i] = value
+				_change_exit(&"launch_velocity", velocity), "m/s")
+	_handoff_option("Exit contact", &"exit_contact", ["Keep current", "Grounded", "Airborne"])
+	_number_field(_sequence_fields, "Camera and FOV blend", _document.data.camera_return, 0.0, 3.0, func(value: float) -> void: _change_exit(&"camera_return", value))
+	_form_label(_sequence_fields, "Gameplay adopts the last shot’s direction. Zero seconds cuts directly to the gameplay lens.")
 	_number_field(_sequence_fields, "Timeline duration", _document.data.duration, 0.01, 600.0, _set_sequence_duration)
 	_text_field(_sequence_fields, "Required roles (comma-separated)", ", ".join(PackedStringArray(_document.data.required_roles)), _set_required_roles)
 	_text_field(_sequence_fields, "Dialogue flags (comma-separated)", ", ".join(_document.data.dialogue_flags), _set_flags)
@@ -1087,7 +1424,7 @@ func _change_beat(property: StringName, value: Variant) -> void:
 	_document_changed(false)
 
 
-func _move_beat(index: int, start: float, duration: float) -> void:
+func _move_beat(index: int, start: float, duration: float, rebuild: bool = true) -> void:
 	_selected_beat = index
 	var beat: Beat = _beat()
 	if not beat:
@@ -1095,8 +1432,13 @@ func _move_beat(index: int, start: float, duration: float) -> void:
 	_document.remember()
 	beat.start = start
 	beat.duration = duration
-	_document_changed()
-	_seek(start)
+	if beat.supports_easing():
+		var times: Vector2 = beat.easing_times()
+		beat.ease_in_time = times.x
+		beat.ease_out_time = times.y
+	_document_changed(rebuild)
+	if rebuild:
+		_seek(start)
 
 
 func _unique_beat_id(kind: int) -> StringName:
@@ -1234,6 +1576,9 @@ func _validate() -> void:
 		var fixed_end: float = -1.0
 		var event_start: float = -1.0
 		var resource_setup: bool = _is_resource_director(director)
+		if resource_setup:
+			issues.append_array(RuntimeDirector.attachment_errors(director, data))
+		issues.append_array(RuntimeDirector.movement_errors(data, resource_setup and bool(director.get("gameplay_movement"))))
 		if not resource_setup:
 			issues.append("Choose a resource cutscene to validate scene bindings.")
 		for missing: Beat in data.beats:
@@ -1264,8 +1609,6 @@ func _validate() -> void:
 				if (resource_setup and not RuntimeDirector.has_pose_binding(director, beat)) or (not resource_setup and beat.marker.is_empty() and not beat.use_local_pose):
 					issues.append("%s needs a valid marker binding." % beat.id)
 				if beat.kind == Beat.Kind.TRAVERSAL:
-					if resource_setup and not bool(director.get("gameplay_movement")):
-						issues.append("Enable Gameplay Movement on the cutscene instance for %s." % beat.id)
 					if resource_setup and bool(director.get("skippable")) and not director.get("gameplay_skip_pose"):
 						issues.append("Assign a Gameplay Skip Pose for %s." % beat.id)
 					if resource_setup and beat.follows_route():

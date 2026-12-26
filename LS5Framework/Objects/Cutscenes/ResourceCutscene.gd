@@ -1,9 +1,11 @@
 extends "res://LS5Framework/Scripts/World/LevelCutscene.gd"
 
 const SequenceData = preload("res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd")
+const Attachment = preload("res://LS5Framework/Objects/Cutscenes/CinematicAttachment.gd")
 const Beat = preload("res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd")
 const DialogueLine = preload("res://LS5Framework/Objects/Dialogue/DialogueLine.gd")
 const DialogueRunner = preload("res://LS5Framework/Objects/Dialogue/DialogueRunner.gd")
+const NO_ALIGNMENT_LAYER: int = 1 << 6
 const GENERATED_LIBRARY: StringName = &"resource_sequence"
 
 ## Reusable sequence authored independently of the level instance.
@@ -34,6 +36,13 @@ var _initial_fov: float = 65.0
 var _initial_player_pose: Transform3D
 var _initial_actor_poses: Dictionary[StringName, Transform3D] = {}
 var _traversal_target: Marker3D
+var _entry_velocity: Vector3
+var _parent_velocity: Vector3
+var _exit_velocity: Vector3
+var _return_tween: Tween
+var _return_interpolation: Node.PhysicsInterpolationMode
+## Gameplay camera tracked during the return blend.
+var _return_target: Camera3D
 
 
 func _ready() -> void:
@@ -58,6 +67,8 @@ func play_for(player: PlayerController) -> bool:
 	if not errors.is_empty():
 		push_warning("%s: %s" % [name, "; ".join(errors)])
 		return false
+	_end_camera_return()
+	_entry_velocity = player.get_world_movement_velocity()
 	_build_timeline()
 	if not get_actor(&"buddy"):
 		var buddy: Node3D = player._get_valid_buddy_instance() as Node3D
@@ -67,12 +78,13 @@ func play_for(player: PlayerController) -> bool:
 	_clock = 0.0
 	_event_index = 0
 	_fixed_dialogue_end = -1.0
+	var scene_gameplay: bool = gameplay_movement
+	gameplay_movement = starts_in_gameplay(sequence_data, scene_gameplay)
 	var stage_entry: bool = gameplay_movement and stage_player_on_entry
 	if stage_entry:
 		gameplay_movement = false
 	var started: bool = super.play_for(player)
-	if stage_entry:
-		gameplay_movement = true
+	gameplay_movement = scene_gameplay
 	if not started:
 		_clear_buddy()
 		return false
@@ -81,6 +93,31 @@ func play_for(player: PlayerController) -> bool:
 	set_process(true)
 	_tick(0.0)
 	return true
+
+
+static func starts_in_gameplay(data: SequenceData, scene_default: bool) -> bool:
+	if scene_default and data:
+		for beat: Beat in ordered_beats(data):
+			if beat.is_player_motion():
+				return beat.kind == Beat.Kind.TRAVERSAL
+	return scene_default
+
+
+static func movement_errors(data: SequenceData, scene_default: bool) -> PackedStringArray:
+	var errors: PackedStringArray = []
+	var gameplay: bool = starts_in_gameplay(data, scene_default)
+	var end: float = -1.0
+	var previous: Beat
+	for beat: Beat in ordered_beats(data):
+		if beat.is_player_motion():
+			if (beat.start < end and not is_equal_approx(beat.start, end)) or (previous and previous.start == beat.start and previous.kind != beat.kind):
+				errors.append("Player movement overlaps at '%s'." % beat.id)
+			gameplay = beat.kind == Beat.Kind.TRAVERSAL
+			end = maxf(end, authored_end(beat))
+			previous = beat
+		elif beat.kind == Beat.Kind.PLAYER_FACING and not gameplay:
+			errors.append("Facing cue '%s' requires gameplay movement. Use pose rotation for cinematic clips." % beat.id)
+	return errors
 
 
 func validate_sequence(player: PlayerController = null) -> PackedStringArray:
@@ -100,6 +137,8 @@ func validate_sequence(player: PlayerController = null) -> PackedStringArray:
 			role_available = role_available or is_instance_valid(player._get_valid_buddy_instance())
 		if not role_available:
 			errors.append("Missing actor role '%s'" % role)
+	errors.append_array(movement_errors(sequence_data, gameplay_movement))
+	errors.append_array(attachment_errors(self, sequence_data))
 	var ids: Dictionary[StringName, bool] = {}
 	var channel_ends: Dictionary[String, float] = {}
 	var event_start: float = -1.0
@@ -127,18 +166,15 @@ func validate_sequence(player: PlayerController = null) -> PackedStringArray:
 			if beat.actor_role.is_empty() or (beat.actor_cue.is_empty() and beat.actor_role != &"player"):
 				errors.append("Beat '%s' needs an actor and animation cue" % beat.id)
 		elif beat.kind == Beat.Kind.PLAYER_FACING:
-			if not gameplay_movement:
-				errors.append("Beat '%s' needs Gameplay Movement" % beat.id)
+			continue
 		elif not has_pose_binding(self, beat):
 			errors.append("Beat '%s' has no marker binding for '%s'" % [beat.id, beat.marker])
 		elif beat.kind == Beat.Kind.TRAVERSAL:
-			if not gameplay_movement or (skippable and not gameplay_skip_pose):
-				errors.append("Traversal needs Gameplay Movement and a skip pose when skippable")
+			if skippable and not gameplay_skip_pose:
+				errors.append("Skippable gameplay traversal needs a skip pose")
 			if beat.follows_route() and (not gameplay_route or not gameplay_route.curve or gameplay_route.curve.get_baked_length() <= 0.0):
 				errors.append("Beat '%s' needs a gameplay route with a nonempty curve" % beat.id)
 			fixed_end = maxf(fixed_end, beat.start + beat.traversal_lead_in)
-		elif beat.kind == Beat.Kind.PLAYER_MOVE and gameplay_movement:
-			errors.append("Use traversal clips for player motion while Gameplay Movement is enabled")
 		elif beat.kind == Beat.Kind.ACTOR_MOVE and not motion_actor(self, beat.actor_role):
 			errors.append("Beat '%s' needs a bound actor transform" % beat.id)
 		else:
@@ -185,11 +221,20 @@ static func bound_marker(director: Node, key: StringName) -> Node3D:
 
 
 static func pose_reference(director: Node3D, beat: Beat) -> Transform3D:
+	if beat.supports_easing() and beat.space == Beat.Space.WORLD:
+		return Transform3D.IDENTITY
+	if beat.has_attachment():
+		var node: Node3D = Attachment.target(director, beat)
+		return node.global_transform if node else director.global_transform
 	var marker: Node3D = bound_marker(director, beat.marker)
 	return marker.global_transform if marker else director.global_transform
 
 
 static func has_pose_binding(director: Node, beat: Beat) -> bool:
+	if beat.has_attachment():
+		return Attachment.problem(director, beat).is_empty()
+	if beat.supports_easing() and beat.space == Beat.Space.WORLD:
+		return true
 	return (beat.use_local_pose and beat.marker.is_empty()) or bound_marker(director, beat.marker) != null
 
 
@@ -201,10 +246,24 @@ static func motion_actor(director: Node, role: StringName) -> Node3D:
 
 
 func _build_timeline() -> void:
-	var animation: Animation = build_animation(self, sequence_data, _initial_shot, _initial_player_pose, _initial_actor_poses, _initial_fov)
+	var paths: Dictionary = {}
+	var animation: Animation = build_animation(self, sequence_data, _initial_shot, _initial_player_pose, _initial_actor_poses, _initial_fov, paths)
+	_parent_velocity = Vector3.ZERO
+	_exit_velocity = Vector3.ZERO
+	var track: int = animation.find_track(timeline.get_node(timeline.root_node).get_path_to(player_pose), Animation.TYPE_POSITION_3D)
+	if track >= 0:
+		var step: float = minf(animation.length, 1.0 / 120.0)
+		var end: Vector3 = animation.position_track_interpolate(track, animation.length)
+		var before: Vector3 = animation.position_track_interpolate(track, animation.length - step)
+		_exit_velocity = player_pose.get_parent_node_3d().global_basis * ((end - before) / step)
 	_event_beats.clear()
 	for beat: Beat in ordered_beats(sequence_data):
-		if beat.kind in [Beat.Kind.DIALOGUE, Beat.Kind.TRAVERSAL, Beat.Kind.ACTOR_CUE, Beat.Kind.PLAYER_FACING]:
+		if beat.kind == Beat.Kind.PLAYER_MOVE and is_equal_approx(beat.start + beat.duration, animation.length):
+			if paths.has(beat):
+				_parent_velocity = paths[beat].get("parent_velocity", Vector3.ZERO)
+			if not beat.duration:
+				_exit_velocity = Vector3.ZERO
+		if beat.kind in [Beat.Kind.DIALOGUE, Beat.Kind.TRAVERSAL, Beat.Kind.PLAYER_MOVE, Beat.Kind.ACTOR_CUE, Beat.Kind.PLAYER_FACING]:
 			_event_beats.append(beat)
 	var library: AnimationLibrary = AnimationLibrary.new()
 	library.add_animation(&"sequence", animation)
@@ -215,16 +274,7 @@ func _build_timeline() -> void:
 	sequence = &"resource_sequence/sequence"
 
 
-static func build_animation(director: Node3D, data: SequenceData, initial_shot: Transform3D, initial_player_pose: Transform3D, actor_poses: Dictionary = {}, initial_fov: float = -1.0) -> Animation:
-	var timeline_node: AnimationPlayer = director.get("timeline") as AnimationPlayer
-	var root: Node = timeline_node.get_node(timeline_node.root_node)
-	var animation: Animation = Animation.new()
-	animation.length = data.duration
-	var ordered: Array[Beat] = ordered_beats(data)
-	var motion_track: int = animation.add_track(Animation.TYPE_VALUE)
-	animation.track_set_path(motion_track, NodePath("%s:player_motion" % root.get_path_to(director)))
-	animation.value_track_set_update_mode(motion_track, Animation.UPDATE_DISCRETE)
-	animation.track_insert_key(motion_track, 0.0, 0)
+static func _channels(director: Node3D, ordered: Array[Beat], initial_shot: Transform3D, initial_player_pose: Transform3D, actor_poses: Dictionary) -> Array[Dictionary]:
 	var camera: Camera3D = director.get("shot_camera") as Camera3D
 	var channels: Array[Dictionary] = [
 		{"kind": Beat.Kind.CAMERA, "node": camera, "pose": initial_shot, "role": &""},
@@ -238,12 +288,41 @@ static func build_animation(director: Node3D, data: SequenceData, initial_shot: 
 		if actor:
 			actor_roles.append(beat.actor_role)
 			channels.append({"kind": beat.kind, "node": actor, "pose": actor_poses.get(beat.actor_role, actor.transform), "role": beat.actor_role})
+	return channels
+
+
+static func attachment_errors(director: Node3D, data: SequenceData) -> PackedStringArray:
+	var issues: PackedStringArray = []
+	var ordered: Array[Beat] = ordered_beats(data)
+	var channels: Array[Dictionary] = _channels(director, ordered, Transform3D.IDENTITY, Transform3D.IDENTITY, {})
+	Attachment.sort_channels(director, channels, ordered, issues)
+	return issues
+
+
+static func build_animation(director: Node3D, data: SequenceData, initial_shot: Transform3D, initial_player_pose: Transform3D, actor_poses: Dictionary = {}, initial_fov: float = -1.0, motion_paths_cache: Dictionary = {}) -> Animation:
+	var timeline_node: AnimationPlayer = director.get("timeline") as AnimationPlayer
+	var root: Node = timeline_node.get_node(timeline_node.root_node)
+	var animation: Animation = Animation.new()
+	animation.length = data.duration
+	var ordered: Array[Beat] = ordered_beats(data)
+	var motion_track: int = animation.add_track(Animation.TYPE_VALUE)
+	animation.track_set_path(motion_track, NodePath("%s:player_motion" % root.get_path_to(director)))
+	animation.track_set_interpolation_type(motion_track, Animation.INTERPOLATION_NEAREST)
+	animation.track_insert_key(motion_track, 0.0, 0)
+	var channels: Array[Dictionary] = _channels(director, ordered, initial_shot, initial_player_pose, actor_poses)
+	var camera: Camera3D = director.get("shot_camera") as Camera3D
+	var sampler: Attachment = Attachment.new(director, animation, motion_paths_cache)
+	var issues: PackedStringArray = []
+	channels = Attachment.sort_channels(director, channels, ordered, issues)
 	for channel: Dictionary in channels:
 		var kind: int = channel.kind
 		var node: Node3D = channel.node
 		var parent: Node3D = node.get_parent() as Node3D
 		var position_track: int = animation.add_track(Animation.TYPE_POSITION_3D)
 		var rotation_track: int = animation.add_track(Animation.TYPE_ROTATION_3D)
+		sampler.tracks[node] = Vector2i(position_track, rotation_track)
+		var carry: Vector3 = Vector3.ZERO
+		var release: float = -1.0
 		var path: NodePath = root.get_path_to(node)
 		animation.track_set_path(position_track, path)
 		animation.track_set_path(rotation_track, path)
@@ -253,20 +332,54 @@ static func build_animation(director: Node3D, data: SequenceData, initial_shot: 
 		animation.position_track_insert_key(position_track, 0.0, pose.origin)
 		animation.rotation_track_insert_key(rotation_track, 0.0, pose.basis.get_rotation_quaternion())
 		for beat: Beat in ordered:
+			if kind == Beat.Kind.PLAYER_MOVE and beat.kind == Beat.Kind.TRAVERSAL and has_pose_binding(director, beat):
+				carry = Vector3.ZERO
+				# Hold the last cinematic pose until the next authored move starts at the traversal target.
+				pose = parent.global_transform.affine_inverse() * pose_reference(director, beat) * beat.pose_offset
+				for track: int in [position_track, rotation_track]:
+					animation.track_set_key_transition(track, animation.track_get_key_count(track) - 1, 0.0)
+				continue
 			if beat.kind != kind or (kind == Beat.Kind.ACTOR_MOVE and beat.actor_role != channel.role) or not has_pose_binding(director, beat):
 				continue
-			if beat.duration > 0.0:
-				animation.position_track_insert_key(position_track, beat.start, pose.origin)
-				animation.rotation_track_insert_key(rotation_track, beat.start, pose.basis.get_rotation_quaternion())
-			elif beat.start > 0.0:
-				animation.position_track_insert_key(position_track, maxf(0.0, beat.start - 0.00001), pose.origin)
-				animation.rotation_track_insert_key(rotation_track, maxf(0.0, beat.start - 0.00001), pose.basis.get_rotation_quaternion())
 			var destination: Transform3D = parent.global_transform.affine_inverse() * pose_reference(director, beat) * beat.pose_offset
 			var stop: float = beat.start + beat.duration
-			animation.position_track_insert_key(position_track, stop, destination.origin)
-			animation.rotation_track_insert_key(rotation_track, stop, destination.basis.orthonormalized().get_rotation_quaternion())
-			if kind == Beat.Kind.PLAYER_MOVE and beat.duration > 0.0 and not pose.origin.is_equal_approx(destination.origin):
-				animation.track_insert_key(motion_track, beat.start, 1)
+			var times: Vector2 = beat.easing_times()
+			if not is_equal_approx(beat.start, release):
+				carry = Vector3.ZERO
+			var attached: bool = beat.has_attachment()
+			var grounded: bool = beat.uses_ground()
+			if attached:
+				destination = sampler.bake(beat, node, pose, carry)
+			if grounded:
+				destination = _ground_motion(animation, position_track, rotation_track, parent, director, beat, pose, destination, times, motion_paths_cache, carry)
+			if not attached and (not grounded or beat.motion != Beat.Motion.MOVE):
+				if beat.duration > 0.0 and (carry or beat.is_jump() or beat.motion == Beat.Motion.DROP or beat.path_departure or beat.path_arrival):
+					var points: PackedVector3Array = beat.motion_path(parent.global_transform * pose, parent.global_transform * destination.origin, director.global_basis)
+					var impulse: Vector3 = carry * beat.duration / 3.0
+					points[1] += impulse
+					if carry:
+						var info: Dictionary = motion_paths_cache.get(beat, {"from": parent.global_transform * pose, "to": parent.global_transform * destination, "missed": false})
+						info.impulse = impulse
+						motion_paths_cache[beat] = info
+					for i: int in points.size():
+						points[i] = parent.to_local(points[i])
+					animation.position_track_insert_key(position_track, beat.start, pose.origin)
+					_insert_curve(animation, position_track, beat, times, points, 0.0, beat.duration, pose.origin, destination.origin, 0)
+				else:
+					_insert_motion(animation, position_track, beat, times, pose.origin, destination.origin)
+				_insert_motion(animation, rotation_track, beat, times, pose.basis.get_rotation_quaternion(), destination.basis.orthonormalized().get_rotation_quaternion())
+			carry = Vector3.ZERO
+			release = stop
+			var moving: bool = not pose.origin.is_equal_approx(destination.origin)
+			if attached:
+				var info: Dictionary = motion_paths_cache[beat]
+				moving = info.moving
+				if beat.inherit_velocity:
+					carry += Vector3(info.parent_velocity)
+				if beat.preserve_momentum:
+					carry += info.velocity - info.parent_velocity
+			if kind == Beat.Kind.PLAYER_MOVE and beat.duration > 0.0 and (beat.motion != Beat.Motion.MOVE or beat.path_departure or beat.path_arrival or moving):
+				animation.track_insert_key(motion_track, beat.start, 1 + int(beat.motion))
 				animation.track_insert_key(motion_track, stop, 0)
 			pose = destination
 			if kind == Beat.Kind.CAMERA and beat.override_fov:
@@ -274,11 +387,114 @@ static func build_animation(director: Node3D, data: SequenceData, initial_shot: 
 					lens_track = animation.add_track(Animation.TYPE_VALUE)
 					animation.track_set_path(lens_track, NodePath("%s:fov" % path))
 					animation.track_insert_key(lens_track, 0.0, lens)
-				var lens_start: float = beat.start if beat.duration > 0.0 else maxf(0.0, beat.start - 0.00001)
-				animation.track_insert_key(lens_track, lens_start, lens)
-				animation.track_insert_key(lens_track, stop, beat.fov)
+				_insert_motion(animation, lens_track, beat, times, lens, beat.fov)
 				lens = beat.fov
 	return animation
+
+
+static func _is_ground(hit: Dictionary, up: Vector3) -> bool:
+	if not hit or up.dot(hit.normal) < 0.5:
+		return false
+	var body: Object = hit.collider
+	if body is AnimatableBody3D or not (body is StaticBody3D or body is CSGShape3D):
+		return false
+	return not (int(body.get("collision_layer")) & NO_ALIGNMENT_LAYER)
+
+
+# Sample static terrain once during timeline construction. Airborne clips only resolve their landing.
+static func _ground_motion(animation: Animation, position_track: int, rotation_track: int, parent: Node3D, director: Node3D, beat: Beat, pose: Transform3D, destination: Transform3D, times: Vector2, paths: Dictionary, carry: Vector3) -> Transform3D:
+	var from: Transform3D = parent.global_transform * pose
+	var to: Transform3D = parent.global_transform * destination
+	var up: Vector3 = from.basis.y.normalized() if beat.ground_local_up else Vector3.UP
+	var points: PackedVector3Array = beat.motion_path(from, to.origin, director.global_basis)
+	if beat.motion == Beat.Motion.MOVE:
+		points[1] += carry * beat.duration / 3.0
+	var length: float = 0.0
+	for i: int in 3:
+		length += points[i].distance_to(points[i + 1])
+	var walk: bool = beat.motion == Beat.Motion.MOVE and beat.duration > 0.0
+	var count: int = clampi(ceili(length * 8.0), 8, 512) if walk else 0
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+	query.collision_mask = beat.ground_mask
+	var space: PhysicsDirectSpaceState3D = director.get_world_3d().direct_space_state
+	var inverse: Transform3D = parent.global_transform.affine_inverse()
+	var result: Transform3D = pose
+	var height: float = up.dot(from.origin)
+	var samples: PackedVector3Array = []
+	var missed: bool = false
+	var normal: Vector3 = up
+	for i: int in range(count + 1):
+		var elapsed: float = beat.duration * float(i) / count if count else beat.duration
+		var weight: float = beat.motion_fraction(elapsed, times) if count else 1.0
+		var world: Transform3D = from.interpolate_with(to, weight)
+		if walk:
+			world.origin = points[0].bezier_interpolate(points[1], points[2], points[3], weight)
+			world.origin += up * (height - world.origin.dot(up))
+		var foot: Vector3 = world.origin - up * beat.ground_clearance
+		query.from = foot + up * beat.ground_reach
+		query.to = foot - up * beat.ground_reach
+		var hit: Dictionary = space.intersect_ray(query) if space else {}
+		if _is_ground(hit, up):
+			world.origin = hit.position + up * beat.ground_clearance
+			height = world.origin.dot(up)
+			normal = hit.normal
+		else:
+			missed = true
+		var forward: Vector3 = (-world.basis.z).slide(normal)
+		if not forward.is_zero_approx() and (walk or not missed):
+			world.basis = Basis.looking_at(forward.normalized(), normal)
+		samples.append(world.origin)
+		result = inverse * world
+		if walk:
+			animation.position_track_insert_key(position_track, beat.start + elapsed, result.origin)
+			animation.rotation_track_insert_key(rotation_track, beat.start + elapsed, result.basis.get_rotation_quaternion())
+	if not count and beat.motion == Beat.Motion.MOVE:
+		_insert_motion(animation, position_track, beat, times, pose.origin, result.origin)
+		_insert_motion(animation, rotation_track, beat, times, pose.basis.get_rotation_quaternion(), result.basis.get_rotation_quaternion())
+	paths[beat] = {"samples": samples, "missed": missed, "from": from, "to": parent.global_transform * result,
+		"impulse": carry * beat.duration / 3.0}
+	return result
+
+
+# Subdivide eased curves at build time. Quarter samples catch inflections with a linear midpoint.
+static func _insert_curve(animation: Animation, track: int, beat: Beat, times: Vector2, points: PackedVector3Array, start: float, stop: float, from: Vector3, to: Vector3, depth: int) -> void:
+	var middle: float = (start + stop) * 0.5
+	var split: Vector3 = points[0].bezier_interpolate(points[1], points[2], points[3], beat.motion_fraction(middle, times))
+	if depth < 9 and middle - start > maxf(0.0001, (beat.start + stop) * 0.00002):
+		for weight: float in [0.5, 0.25, 0.75]:
+			var fraction: float = beat.motion_fraction(lerpf(start, stop, weight), times)
+			var sample: Vector3 = points[0].bezier_interpolate(points[1], points[2], points[3], fraction)
+			if sample.distance_squared_to(from.lerp(to, weight)) > 0.000004:
+				_insert_curve(animation, track, beat, times, points, start, middle, from, split, depth + 1)
+				_insert_curve(animation, track, beat, times, points, middle, stop, split, to, depth + 1)
+				return
+	animation.position_track_insert_key(track, beat.start + stop, to)
+
+
+# Quadratic ramps join a constant-speed segment. Area under the speed curve determines distance.
+static func _insert_motion(animation: Animation, track: int, beat: Beat, times: Vector2, from: Variant, to: Variant) -> void:
+	var start: float = beat.start
+	var stop: float = start + beat.duration
+	if beat.duration <= 0.0:
+		var previous: int = animation.track_get_key_count(track) - 1
+		if previous >= 0 and start > 0.0:
+			# Preserve the incoming endpoint when a cut shares its timestamp.
+			if previous > 0 and is_equal_approx(animation.track_get_key_time(track, previous), start):
+				var gap: float = start - animation.track_get_key_time(track, previous - 1)
+				var lead: float = minf(gap * 0.5, maxf(0.0001, start * 0.00002))
+				animation.track_set_key_time(track, previous, start - lead)
+			animation.track_set_key_transition(track, previous, 0.0)
+		animation.track_insert_key(track, stop, to)
+		return
+	var cruise: float = maxf(0.0, beat.duration - times.x - times.y)
+	var area: float = cruise + (times.x + times.y) * 0.5
+	var transition: float = 2.0 if times.x > 0.0 else (1.0 if cruise > 0.000001 else 0.5)
+	animation.track_insert_key(track, start, from, transition)
+	if times.x > 0.0 and cruise > 0.000001:
+		animation.track_insert_key(track, start + times.x, lerp(from, to, times.x * 0.5 / area))
+	if times.y > 0.0 and (cruise > 0.000001 or times.x > 0.0):
+		animation.track_insert_key(track, stop - times.y, lerp(from, to, 1.0 - times.y * 0.5 / area), 0.5)
+	animation.track_insert_key(track, stop, to)
 
 
 func _process(delta: float) -> void:
@@ -304,7 +520,16 @@ func _tick(delta: float) -> void:
 		var beat: Beat = _event_beats[_event_index]
 		_close_fixed_dialogue(beat.start)
 		_event_index += 1
+		if beat.kind == Beat.Kind.PLAYER_MOVE and _traversal:
+			_event_index -= 1
+			_sample(beat.start)
+			return
 		_sample(beat.start)
+		if beat.kind == Beat.Kind.PLAYER_MOVE:
+			if _gameplay_active:
+				_entry_offset = Vector3.ZERO
+				set_player_gameplay_movement(false)
+			continue
 		if beat.kind == Beat.Kind.ACTOR_CUE:
 			if beat.actor_role == &"player" and beat.actor_cue.is_empty():
 				fade_player_overlay(0.0, beat.duration)
@@ -338,6 +563,7 @@ func _close_fixed_dialogue(time: float) -> void:
 
 
 func _start_traversal(beat: Beat) -> void:
+	set_player_gameplay_movement(true)
 	_traversal = beat
 	_traversal_remaining = beat.traversal_timeout
 	_traversal_airborne = false
@@ -385,6 +611,21 @@ func _sample(time: float) -> void:
 	_apply_pose()
 
 
+func skip() -> void:
+	if not _running or not skippable:
+		return
+	var final_gameplay: bool = _gameplay_active
+	for beat: Beat in _event_beats:
+		if beat.is_player_motion():
+			final_gameplay = beat.kind == Beat.Kind.TRAVERSAL
+			if final_gameplay:
+				_entry_offset = Vector3.ZERO
+	if not final_gameplay:
+		_sample(timeline.current_animation_length)
+	set_player_gameplay_movement(final_gameplay)
+	super.skip()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _running and skippable and dialogue_runner and event.is_action(SKIP_ACTION) and dialogue_runner.is_advance_hold_release(event, SKIP_HOLD_SECONDS):
 		skip()
@@ -392,6 +633,90 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _running and dialogue_runner and dialogue_runner.handle_advance_event(event, _player):
 		get_viewport().set_input_as_handled()
+
+
+func _release_player(completed: bool) -> void:
+	var transfer: bool = completed and not _gameplay_active and _player.owns_cutscene_pose(self)
+	super._release_player(completed)
+	if not transfer:
+		return
+	var velocity: Vector3 = Vector3.ZERO
+	match sequence_data.exit_velocity:
+		SequenceData.ExitVelocity.CINEMATIC:
+			velocity = _exit_velocity
+		SequenceData.ExitVelocity.PARENT:
+			velocity = _parent_velocity
+		SequenceData.ExitVelocity.ENTRY:
+			velocity = _entry_velocity
+		SequenceData.ExitVelocity.CUSTOM:
+			velocity = global_basis.orthonormalized() * sequence_data.launch_velocity
+	if sequence_data.exit_contact == SequenceData.ExitContact.GROUNDED:
+		var up: Vector3 = player_pose.global_basis.y.normalized()
+		_player._apply_grounded_from_downwarp(_player.global_position - up * _player.collision_ground_distance, up)
+		velocity = velocity.slide(up)
+	elif sequence_data.exit_contact == SequenceData.ExitContact.AIRBORNE:
+		_player.attached = false
+		_player._prev_attached = false
+		_player.remove_coyote_jump_eligibility()
+		_player.protect_airborne_launch_from_damping(0.12)
+	_player.velocity = _player.world_to_movement_velocity(velocity)
+
+
+func _end_camera_return() -> void:
+	if _return_tween and _return_tween.is_valid():
+		_return_tween.kill()
+	if _return_tween and is_instance_valid(shot_camera):
+		if shot_camera.current:
+			if is_instance_valid(_return_target) and _return_target.is_inside_tree():
+				_return_target.make_current()
+			else:
+				shot_camera.clear_current()
+		shot_camera.physics_interpolation_mode = _return_interpolation
+		shot_camera.reset_physics_interpolation()
+	_return_tween = null
+	_return_target = null
+
+
+static func _vertical_span(fov: float, keep: Camera3D.KeepAspect, aspect: float) -> float:
+	var span: float = tan(deg_to_rad(fov * 0.5))
+	return span / aspect if keep == Camera3D.KEEP_WIDTH else span
+
+
+func _blend_camera_return(weight: float, start: Transform3D, lens: float) -> void:
+	if not shot_camera.current or not is_instance_valid(_return_target) or not _return_target.is_inside_tree():
+		return
+	shot_camera.global_transform = start.interpolate_with(_return_target.global_transform, weight)
+	# Blend equivalent perspective lenses even when the cameras lock different axes.
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = size.x / size.y if size.x > 0.0 and size.y > 0.0 else 1.0
+	var from: float = _vertical_span(lens, shot_camera.keep_aspect, aspect)
+	var to: float = _vertical_span(_return_target.fov, _return_target.keep_aspect, aspect)
+	var span: float = exp(lerpf(log(from), log(to), weight))
+	if shot_camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		span *= aspect
+	shot_camera.fov = clampf(rad_to_deg(2.0 * atan(span)), 1.0, 179.0)
+
+
+func _restore_camera(completed: bool) -> void:
+	if not completed or not is_instance_valid(_previous_camera) or not _previous_camera.is_inside_tree() or _previous_camera == shot_camera or not shot_camera.current:
+		super._restore_camera(completed)
+		return
+	var duration: float = sequence_data.camera_return
+	var rig: Node = _previous_camera.get_parent()
+	while rig and not rig.has_method(&"adopt_cutscene_view"):
+		rig = rig.get_parent()
+	if rig:
+		rig.call(&"adopt_cutscene_view", _previous_camera, -shot_camera.global_basis.z.normalized(), duration)
+	if duration <= 0.0:
+		super._restore_camera(completed)
+		return
+	_return_target = _previous_camera
+	_return_interpolation = shot_camera.physics_interpolation_mode
+	shot_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_return_tween = create_tween()
+	_return_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_return_tween.tween_method(_blend_camera_return.bind(shot_camera.global_transform, shot_camera.fov), 0.0, 1.0, duration)
+	_return_tween.tween_callback(_end_camera_return)
 
 
 func _finish(completed: bool) -> void:

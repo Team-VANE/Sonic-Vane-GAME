@@ -3797,7 +3797,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "f85edfacfe6d706776c08cdded206fc78609eac8362b4b54300869fe88eb42fb"
+      "source_sha256": "f8bdac9ae9c4ef57d60163959f8eb32e62c386edd05d7e89f819fc745c3d5148"
     },
     {
       "path": "res://LS5Framework/Scripts/Camera/SpeedRadialBlurEffect.gd",
@@ -7733,7 +7733,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "c2eda5cdc59439240d7a66a0116226a7fc8ed59ae319c580de4d8e7638358f68"
+      "source_sha256": "25e8e992fd127e28f1a4cc37c9f62469e49fa70481b81190458fa177d346407d"
     },
     {
       "path": "res://LS5Framework/Scripts/World/LevelDoc.gd",

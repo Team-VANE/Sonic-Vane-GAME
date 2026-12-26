@@ -12,6 +12,7 @@ const COLORS: Array[Color] = [Color("386486"), Color("35685b"), Color("725485"),
 
 signal seek_requested(time: float)
 signal beat_selected(index: int)
+signal easing_changed(index: int, times: Vector2)
 signal beat_changed(index: int, start: float, duration: float)
 
 var sequence: SequenceData
@@ -26,11 +27,15 @@ var _ghost_start: float
 var _ghost_duration: float
 var _trimming: bool
 var _scrubbing: bool
+var _easing_edge: int = -1
+var _ghost_times: Vector2
 
 
 func configure(data: SequenceData, selected: int) -> void:
 	sequence = data
 	selection = selected
+	_easing_edge = -1
+	_scrubbing = false
 	_drag_index = -1
 	_refresh_size()
 
@@ -43,6 +48,20 @@ func set_zoom(value: float) -> void:
 func set_playhead(time: float) -> void:
 	playhead = time
 	queue_redraw()
+
+
+func reveal_selection() -> void:
+	if not sequence or selection < 0 or selection >= sequence.beats.size():
+		return
+	var scroll: ScrollContainer = get_parent() as ScrollContainer
+	if not scroll:
+		return
+	var rect: Rect2 = _beat_rect(selection).grow(5.0)
+	var page: Vector2 = Vector2(scroll.get_h_scroll_bar().page, scroll.get_v_scroll_bar().page)
+	if rect.position.x < scroll.scroll_horizontal or rect.end.x > scroll.scroll_horizontal + page.x:
+		scroll.scroll_horizontal = maxi(0, int(rect.position.x - page.x * 0.15))
+	if rect.position.y < scroll.scroll_vertical or rect.end.y > scroll.scroll_vertical + page.y:
+		scroll.scroll_vertical = maxi(0, int(rect.get_center().y - page.y * 0.5))
 
 
 func _refresh_size() -> void:
@@ -79,16 +98,50 @@ func _draw() -> void:
 		var tint: Color = COLORS[beat.kind]
 		if beat.kind == Beat.Kind.TRAVERSAL:
 			tint.a = 0.64
-		draw_rect(rect, tint)
-		if index == selection:
-			draw_rect(rect, get_theme_color("accent_color", "Editor"), false, 2.0)
+		draw_rect(rect, tint.lightened(0.13) if index == selection else tint)
 		if rect.size.x >= 22.0:
 			var title: String = String(beat.id).replace("_", " ")
+			if beat.kind == Beat.Kind.TRAVERSAL:
+				title = "≈ " + title
+			elif beat.kind in [Beat.Kind.PLAYER_MOVE, Beat.Kind.ACTOR_MOVE] and beat.motion != Beat.Motion.MOVE:
+				title = ["", "Jump · ", "Flight · ", "Drop · "][beat.motion] + title
+			if beat.has_attachment():
+				title = "↳ " + title
 			draw_string(font, rect.position + Vector2(5, 17), title, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10, 12, Color.WHITE)
+		if beat.supports_easing() and beat.duration > 0.0:
+			var times: Vector2 = _ghost_times if index == _drag_index and _easing_edge >= 0 else beat.easing_times()
+			_draw_easing(rect, times, beat.duration)
 		if _can_trim(beat):
 			draw_line(rect.end - Vector2(5, rect.size.y - 6), rect.end - Vector2(5, 6), Color(Color.WHITE, 0.55), 1.0)
+	if selection >= 0 and selection < sequence.beats.size() and sequence.beats[selection]:
+		draw_rect(_beat_rect(selection), Color("ffdb79"), false, 2.0)
 	var cursor: float = _x(playhead)
 	draw_line(Vector2(cursor, 0), Vector2(cursor, custom_minimum_size.y), get_theme_color("accent_color", "Editor"), 2.0)
+	if _easing_edge >= 0:
+		var clip: Rect2 = _beat_rect(_drag_index)
+		var label: String = "Ease %s   %.3f s" % ["in" if _easing_edge == 0 else "out", _ghost_times[_easing_edge]]
+		var width: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16
+		var bounds: Rect2 = Rect2(-position, get_parent_control().size) if get_parent_control() else Rect2(Vector2.ZERO, size)
+		var x: float = clampf(get_local_mouse_position().x - width * 0.5, bounds.position.x, maxf(bounds.position.x, bounds.end.x - width - 16))
+		var y: float = clip.position.y - clip.size.y - 2
+		if y < bounds.position.y:
+			y = clip.end.y + 2
+		draw_rect(Rect2(x, y, width, clip.size.y), Color("182331"))
+		draw_string(font, Vector2(x + 8, y + 17), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffdf8f"))
+
+
+func _draw_easing(rect: Rect2, times: Vector2, duration: float) -> void:
+	if not times:
+		return
+	var left: Vector2 = Vector2(rect.position.x, rect.end.y - 2)
+	var right: Vector2 = Vector2(rect.end.x, left.y)
+	var ramp_in: Vector2 = left + Vector2(rect.size.x * times.x / duration, -5)
+	var ramp_out: Vector2 = right - Vector2(rect.size.x * times.y / duration, 5)
+	if times.x > 0.0:
+		draw_rect(Rect2(rect.position, Vector2(ramp_in.x - left.x, rect.size.y)), Color(0, 0, 0, 0.2))
+	if times.y > 0.0:
+		draw_rect(Rect2(ramp_out.x, rect.position.y, right.x - ramp_out.x, rect.size.y), Color(0, 0, 0, 0.2))
+	draw_polyline([left, ramp_in, ramp_out, right], Color("ffdf8f"), 1.5, true)
 
 
 func _x(time: float) -> float:
@@ -105,10 +158,29 @@ func _beat_rect(index: int) -> Rect2:
 	return Rect2(_x(start), RULER_HEIGHT + beat.kind * ROW_HEIGHT + 5.0, maxf(length * pixels_per_second, 14.0), ROW_HEIGHT - 10.0)
 
 
+func cancel_easing() -> bool:
+	if _easing_edge < 0:
+		return false
+	_drag_index = -1
+	_easing_edge = -1
+	queue_redraw()
+	return true
+
+
 func _gui_input(event: InputEvent) -> void:
 	if not sequence:
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed and _drag_index < 0 and not _scrubbing:
+			grab_focus()
+			_press(event.position, true)
+		elif not event.pressed and _easing_edge >= 0:
+			var index: int = _drag_index
+			cancel_easing()
+			if not _ghost_times.is_equal_approx(sequence.beats[index].easing_times()):
+				easing_changed.emit(index, _ghost_times)
+		accept_event()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and _easing_edge < 0:
 		if event.pressed:
 			grab_focus()
 			_press(event.position)
@@ -134,25 +206,36 @@ func _get_tooltip(at_position: Vector2) -> String:
 		var beat: Beat = sequence.beats[index]
 		if beat and _beat_rect(index).has_point(at_position):
 			if beat.kind == Beat.Kind.TRAVERSAL:
-				return "%s\nTraversal estimate · %.2f s" % [beat.id, traversal_estimates.get(beat.id, beat.duration)]
-			return "%s\n%s · %.3f s" % [beat.id, LABELS[beat.kind], beat.start]
+				return "%s\nGameplay movement · Preview is approximate · %.2f s" % [beat.id, traversal_estimates.get(beat.id, beat.duration)]
+			if beat.supports_easing() and beat.duration > 0.0:
+				var times: Vector2 = beat.easing_times()
+				return "%s · %.3f s\nDuration %.3f s\nEase in %.3f s   ·   Ease out %.3f s\nRight-drag the left or right half to adjust easing." % [beat.id, beat.start, beat.duration, times.x, times.y]
+			return "%s\n%s · %.3f s\nDuration %.3f s" % [beat.id, LABELS[beat.kind], beat.start, beat.duration]
 	return ""
 
 
-func _press(point: Vector2) -> void:
+func _press(point: Vector2, easing: bool = false) -> void:
 	for index: int in range(sequence.beats.size() - 1, -1, -1):
 		var beat: Beat = sequence.beats[index]
 		if not beat:
 			continue
 		var rect: Rect2 = _beat_rect(index)
 		if rect.has_point(point):
+			if easing and (not beat.supports_easing() or beat.duration <= 0.0):
+				return
 			beat_selected.emit(index)
 			_drag_index = index
 			_drag_origin = point.x
 			_ghost_start = beat.start
 			_ghost_duration = beat.duration
+			if easing:
+				_easing_edge = 0 if point.x < rect.get_center().x else 1
+				_ghost_times = beat.easing_times()
+				queue_redraw()
 			_trimming = _can_trim(beat) and rect.end.x - point.x <= 7.0
 			return
+	if easing:
+		return
 	_scrubbing = true
 	_seek_at(point.x)
 
@@ -168,6 +251,13 @@ func _seek_at(x: float) -> void:
 func _update_drag(x: float) -> void:
 	var beat: Beat = sequence.beats[_drag_index]
 	var change: float = (x - _drag_origin) / pixels_per_second
+	if _easing_edge >= 0:
+		var times: Vector2 = beat.easing_times()
+		var limit: float = beat.duration - times[1 - _easing_edge]
+		var delta: float = _snapped(change) if _easing_edge == 0 else -_snapped(change)
+		_ghost_times[_easing_edge] = clampf(times[_easing_edge] + delta, 0.0, maxf(0.0, limit))
+		queue_redraw()
+		return
 	if _trimming:
 		_ghost_duration = clampf(_snapped(beat.duration + change), 0.0, sequence.duration - beat.start)
 	else:

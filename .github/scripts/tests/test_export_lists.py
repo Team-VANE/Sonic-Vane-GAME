@@ -125,3 +125,61 @@ class ExportLists(unittest.TestCase):
                 self.invoke()
         self.assertEqual(self.cfg.read_bytes(), before)
         self.assertEqual(self.manifest.read_bytes(), b"{}")
+
+    def test_manual_assignment_is_staged_and_bound_to_preview(self):
+        path = exports.BASE + "Objects/Beach photo.png"
+        self.write("Objects/Beach photo.png")
+        self.args.assign = [(path, "Beach")]
+        report = self.preview()
+        self.assertNotIn(path, self.cfg.read_text())
+        self.assertIn(dict(preset="Beach", field="export_files", path=path,
+                           reason="manual assignment"), report["additions"])
+        self.args.assign = [(path, "Shared")]
+        with self.assertRaisesRegex(ValueError, "stale"):
+            self.invoke()
+        self.args.assign = [(path, "Beach")]
+        self.assertEqual(self.invoke(), 0)
+        self.assertEqual(self.cfg.read_text().count(path), 1)
+
+    def test_level_without_folder_rule_includes_sidecar_and_survives_rescan(self):
+        doc = exports.LEVELS + "LVL_Seaside.tres"
+        scene = exports.LEVELS + "Sea Wall/Cliffs.tscn"
+        sidecar = scene.replace(".tscn", ".placements.json")
+        self.write("Scenes/Levels/LVL_Seaside.tres", f'level_name = "Seaside"\nlevel_scene = "{scene}"')
+        self.write("Scenes/Levels/Sea Wall/Cliffs.tscn")
+        self.write("Scenes/Levels/Sea Wall/Cliffs.placements.json", "{}")
+        self.write("Scenes/Levels/Sea Wall/music.ogg")
+        self.args.assign = [(doc, "Beach")]
+        report = self.preview()
+        self.assertEqual(report["levels"][doc]["placement"], sidecar)
+        for path in (doc, scene, sidecar):
+            self.assertEqual([e["preset"] for e in report["additions"] if e["path"] == path], ["Beach"])
+        self.assertEqual(self.invoke(), 0)
+        self.args.assign, self.args.apply = [], None
+        self.assertEqual(self.invoke(), 0)
+        with patch.object(exports, "dependencies", return_value={}):
+            info = {}
+            _, errors, warnings, _ = exports.plan(self.root, exports.read_presets(self.cfg.read_text()),
+                                                  self.rules, "godot", review=info)
+            self.assertFalse(errors)
+            self.assertEqual(info["issues"][warnings[0]]["suggested"], ["Beach"])
+
+    def test_disallow_exclusions_nonlevel_destinations_and_unscanned_paths(self):
+        self.write("Docs/Secret.gd")
+        presets = exports.read_presets(self.cfg.read_text())
+        assignments = {exports.LEVELS + "LVL_Beach.tres": "Shared",
+                       exports.BASE + "Docs/Secret.gd": "Shared",
+                       exports.BASE + "../private.cfg": "Shared",
+                       exports.BASE + "Objects/Orb.tscn": "Beach"}
+        presets[-1]["excludes"] = ["res://LS5Framework/Objects/*"]
+        _, errors, _, _ = exports.plan(self.root, presets, self.rules, assignments=assignments)
+        for name in assignments:
+            self.assertTrue(any(name in error for error in errors))
+
+    def test_manual_desktop_assignment_includes_all_platforms(self):
+        path = exports.BASE + "Objects/metadata.json"
+        self.write("Objects/metadata.json", "{}")
+        self.args.assign = [(path, "desktop")]
+        updates = self.preview()["additions"]
+        self.assertEqual({e["preset"] for e in updates if e["path"] == path
+                          and e["field"] == "include_filter"}, exports.PLATFORMS)
