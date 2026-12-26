@@ -3,7 +3,6 @@ class_name PlayerRailController
 
 # Rail discovery, switching, grinding, and detachment physics.
 const RAIL_SCRIPT = preload("res://LS5Framework/Objects/Rail/Rail.gd")
-const BALANCE_SAMPLE_DISTANCE: float = 3.0
 const BALANCE_MAX_LOOKAHEAD: float = 18.0
 
 var _owner: Node = null
@@ -12,6 +11,15 @@ var _switch_duration: float = 0.0
 var _surface_handoff_enabled: bool = true
 var _surface_handoff_search_length: float = 2.0
 var _surface_handoff_max_angle_deg: float = 25.0
+var _balance_grace_elapsed: float = 0.0
+var _balance_sample_distance: float = 0.0
+var _balance_curvature: float = 0.0
+var _balance_raw_error: float = 0.0
+var _balance_effective_error: float = 0.0
+var _balance_grace_side: float = 0.0
+var _crouch_imbalance_side: float = 0.0
+var _crouch_imbalance_peak: float = 0.0
+var _crouch_imbalance_recovery: float = 0.0
 const TARGET_SCAN_INTERVAL_SECONDS: float = 0.05
 var _path_snap_scan_remaining: float = 0.0
 var _path_snap_previous_position: Vector3 = Vector3.ZERO
@@ -651,7 +659,7 @@ func _get_rail_switch_right(world_up: Vector3) -> Vector3:
 	return right.normalized()
 
 
-func _get_rail_lateral_input(rail_right: Vector3, world_up: Vector3) -> float:
+func _get_rail_lateral_input(rail_right: Vector3, world_up: Vector3, for_balance: bool = false) -> float:
 	var p = _owner
 	var input: Vector2 = p._move_input
 	if not input or not rail_right or not _rail_input_allowed():
@@ -667,7 +675,13 @@ func _get_rail_lateral_input(rail_right: Vector3, world_up: Vector3) -> float:
 	# Use up and down for depth when the adjacent rails overlap in the view.
 	var depth_weight: float = 1.0 - smoothstep(0.1, 0.55, screen_side.length())
 	var depth_side: Vector2 = Vector2(0.0, -rail_right.dot(view.z))
-	return clampf(input.dot(screen_side.lerp(depth_side, depth_weight)), -1.0, 1.0)
+	var axis: Vector2 = screen_side.lerp(depth_side, depth_weight)
+	if for_balance:
+		# Opposing screen and depth projections can cancel near a side view.
+		if axis.length_squared() < 0.01:
+			axis = depth_side
+		axis = axis.normalized()
+	return clampf(input.dot(axis), -1.0, 1.0)
 
 
 func _get_rail_switch_side_input(world_up: Vector3) -> float:
@@ -1154,6 +1168,8 @@ func start_rail_grind(params: Dictionary) -> void:
 	if length <= 0.01:
 		return
 
+	# Sample the airborne charge before rail tuning and attack cleanup take over.
+	var drop_dash_speed: float = p._spindash_action.get_release_speed() if p.is_drop_dash_charging() else 0.0
 	p._rail_path = path
 	p._rail_node = params.get("rail_node")
 	_surface_handoff_enabled = bool(params.get("surface_handoff_enabled", true))
@@ -1214,6 +1230,11 @@ func start_rail_grind(params: Dictionary) -> void:
 	p._prev_attached = true
 	p.remove_coyote_jump_eligibility()
 	_clear_attack_state_for_rail_landing()
+	if drop_dash_speed > 0.0:
+		if not p._rail_locked_speed:
+			p.apply_rail_boost(maxf(absf(p._rail_speed), drop_dash_speed), 0, p._rail_travel_sign)
+		p.velocity = p._rail_last_motion_dir * absf(p._rail_speed)
+		p._spindash_action.finish_rail_drop_dash()
 	p.refresh_traversal_actions()
 	p.refresh_airborne_abilities()
 	p.reset_flight_eligibility()
@@ -1264,12 +1285,28 @@ func _reset_rail_balance() -> void:
 	_owner._rail_lean_input = 0.0
 	_owner._rail_lean_required = 0.0
 	_owner._rail_balance_error = 0.0
+	_owner._rail_panic_error = 0.0
+	_balance_sample_distance = 0.0
+	_balance_curvature = 0.0
+	_balance_raw_error = 0.0
+	_balance_effective_error = 0.0
+	_balance_grace_elapsed = 0.0
+	_balance_grace_side = 0.0
+	_crouch_imbalance_side = 0.0
+	_crouch_imbalance_peak = 0.0
+	_crouch_imbalance_recovery = 0.0
 
 
-func _sample_rail_lean(curve: Curve3D, distance: float, rail_up: Vector3, action: RailGrindAction) -> float:
+func _get_balance_sample_distance(speed: float, action: RailGrindAction) -> float:
+	var minimum: float = maxf(action.rail_balance_min_sample_distance, 0.1)
+	var maximum: float = maxf(action.rail_balance_max_sample_distance, minimum)
+	var span: float = clampf(absf(speed) * action.rail_balance_sample_half_window, minimum, maximum)
+	return minf(span, _owner._rail_total_length * 0.5)
+
+
+func _sample_rail_curvature(curve: Curve3D, distance: float, rail_up: Vector3, span: float) -> float:
 	var p = _owner
 	var length: float = p._rail_total_length
-	var span: float = minf(BALANCE_SAMPLE_DISTANCE, length * 0.5)
 	var center: float = clampf(distance, span, length - span)
 	var basis: Basis = p._rail_path.global_basis
 	var center_point: Vector3 = curve.sample_baked(center)
@@ -1281,20 +1318,28 @@ func _sample_rail_lean(curve: Curve3D, distance: float, rail_up: Vector3, action
 		return 0.0
 	# Both chords follow the authored path so the result uses the model's left and right in either travel direction.
 	var turn: float = atan2(-rail_up.dot(incoming.cross(outgoing)), incoming.dot(outgoing))
-	var curvature: float = absf(turn) / (0.5 * (incoming_length + outgoing_length))
-	var full_lean_curve: float = maxf(action.rail_balance_full_lean_curve, action.rail_balance_curve_deadzone + 0.001)
-	return signf(turn) * smoothstep(action.rail_balance_curve_deadzone, full_lean_curve, curvature)
+	return turn / (0.5 * (incoming_length + outgoing_length))
 
 
-func _update_rail_balance(curve: Curve3D, tangent: Vector3, gravity_up: Vector3, travel_sign: float, speed: float, delta: float) -> float:
+func _required_rail_lean(curvature_force: float, deadzone: float, full_lean_curve: float) -> float:
+	return signf(curvature_force) * smoothstep(deadzone, full_lean_curve, absf(curvature_force))
+
+
+func _update_rail_balance(curve: Curve3D, tangent: Vector3, gravity_up: Vector3, travel_sign: float, speed: float, delta: float) -> Vector3:
 	var p = _owner
 	var action: RailGrindAction = p._rail_grind_action
 	var distance: float = p._rail_distance
 	var rail_up: Vector3 = RAIL_SCRIPT.sample_path_up(p._rail_path, distance)
 	var rail_right: Vector3 = tangent.cross(rail_up).normalized()
-	var lean_input: float = _get_rail_lateral_input(rail_right, gravity_up)
+	var lean_input: float = _get_rail_lateral_input(rail_right, gravity_up, true)
 	p._rail_lean_input = lean_input
-	var required: float = _sample_rail_lean(curve, distance, rail_up, action)
+	var speed_ratio: float = speed / maxf(action.rail_crouch_balance_reference_speed, 1.0)
+	var curvature_scale: float = pow(speed_ratio, clampf(action.rail_crouch_balance_speed_exponent, 1.0, 2.0)) if p._rail_crouching else 1.0
+	var full_lean_curve: float = maxf(action.rail_balance_full_lean_curve, action.rail_balance_curve_deadzone + 0.001)
+	_balance_sample_distance = _get_balance_sample_distance(speed, action)
+	_balance_curvature = _sample_rail_curvature(curve, distance, rail_up, _balance_sample_distance)
+	var curvature_force: float = _balance_curvature * curvature_scale
+	var required: float = _required_rail_lean(curvature_force, action.rail_balance_curve_deadzone, full_lean_curve)
 	p._rail_lean_required = required
 	var curve_side: float = signf(required)
 	var input_into_curve: float = lean_input * curve_side
@@ -1303,22 +1348,118 @@ func _update_rail_balance(curve: Curve3D, tangent: Vector3, gravity_up: Vector3,
 	if error > 0.0 and input_into_curve < -0.10 and action.rail_balance_lookahead > 0.0:
 		var lookahead: float = minf(speed * action.rail_balance_lookahead, BALANCE_MAX_LOOKAHEAD)
 		var ahead: float = clampf(distance + travel_sign * lookahead, 0.0, p._rail_total_length)
-		if absf(ahead - distance) > BALANCE_SAMPLE_DISTANCE:
+		if absf(ahead - distance) > _balance_sample_distance:
 			var ahead_up: Vector3 = RAIL_SCRIPT.sample_path_up(p._rail_path, ahead)
-			var upcoming: float = _sample_rail_lean(curve, ahead, ahead_up, action)
+			var upcoming_force: float = _sample_rail_curvature(curve, ahead, ahead_up, _balance_sample_distance) * curvature_scale
+			var upcoming: float = _required_rail_lean(upcoming_force, action.rail_balance_curve_deadzone, full_lean_curve)
 			var early_lean: float = clampf(upcoming * signf(lean_input), 0.0, absf(lean_input))
 			error *= 1.0 - 0.60 * early_lean
 	if p._rail_align_to_path_tilt:
 		var inversion: float = smoothstep(0.0, 0.9, -rail_up.dot(gravity_up))
 		error *= 1.0 - inversion * action.rail_balance_inverted_forgiveness
+	if p._rail_crouching:
+		error *= maxf(action.rail_crouch_balance_penalty_scale, 1.0)
 	error = clampf(error, 0.0, 1.0)
+	var panic_target: float = _update_crouch_imbalance_recovery(error, required, lean_input, delta)
+	var pose_target: float = panic_target
+	if _balance_grace_elapsed and not _crouch_imbalance_side:
+		pose_target = clampf(panic_target, -0.46, 0.46)
+	var panic_rate: float = 3.8 if absf(pose_target) > absf(p._rail_balance_error) else 8.0
+	p._rail_balance_error = move_toward(p._rail_balance_error, pose_target, panic_rate * delta)
+	var balance_error: float = absf(panic_target)
+	_balance_raw_error = error
+	_balance_effective_error = balance_error
+	# Blend into panic only during recovery and follow the penalty as it fades.
+	if p._rail_crouching and _crouch_imbalance_side:
+		p._rail_panic_error = signf(panic_target) * minf(balance_error, absf(p._rail_panic_error) + 10.0 * delta)
+	else:
+		p._rail_panic_error = 0.0
+	var friction_weight: float = balance_error
+	var boost_weight: float = 0.0
+	if p._rail_crouching:
+		var maximum_force: float = maxf(action.rail_crouch_balance_max_force_multiplier, 1.0)
+		var force_ratio: float = absf(curvature_force) / full_lean_curve
+		var force_multiplier: float = minf(force_ratio, maximum_force)
+		var recovery_error: float = maxf(balance_error - error, 0.0)
+		friction_weight = (error * force_multiplier + recovery_error) * speed_ratio
+		var matched_lean: float = clampf(input_into_curve, 0.0, absf(required))
+		var balanced_weight: float = 1.0 - smoothstep(0.0, 0.46, balance_error)
+		boost_weight = matched_lean * force_multiplier * speed_ratio * balanced_weight
+	# X is the grip error, Y is the friction weight, Z is the boost weight.
+	return Vector3(balance_error, friction_weight, boost_weight)
+
+
+func get_balance_debug_text() -> String:
+	var p = _owner
+	var action: RailGrindAction = p._rail_grind_action
+	if not action or not _balance_sample_distance:
+		return "Balance inactive"
+	var state: String = "BALANCED"
+	var recovery: float = 0.0
+	if p._rail_crouching and _crouch_imbalance_side:
+		state = "OFF BALANCE" if _balance_raw_error >= action.rail_crouch_balance_recovery_threshold else "RECOVERING"
+		recovery = _crouch_imbalance_recovery
+	elif _balance_grace_elapsed:
+		state = "GRACE"
+	elif _balance_raw_error:
+		state = "LEAN NEEDED"
+	return "\n".join(PackedStringArray([
+		"%s   %s   %.1f m/s" % [state, "Crouched" if p._rail_crouching else "Upright", absf(p._rail_speed)],
+		"Sample ±%.2f m   Curve %+.4f rad/m" % [_balance_sample_distance, _balance_curvature],
+		"Required %+.2f   Input %+.2f" % [p._rail_lean_required, p._rail_lean_input],
+		"Error %.2f   With recovery %.2f" % [_balance_raw_error, _balance_effective_error],
+		"Grace %.2f / %.2f s   Recovery %.0f%%" % [_balance_grace_elapsed, action.rail_crouch_balance_grace_time, recovery * 100.0],
+	]))
+
+
+func _update_crouch_imbalance_recovery(error: float, required: float, lean_input: float, delta: float) -> float:
+	var p = _owner
+	var action: RailGrindAction = p._rail_grind_action
+	var curve_side: float = signf(required)
+	var threshold: float = clampf(action.rail_crouch_balance_recovery_threshold, 0.46, 1.0)
 	var panic_target: float = -curve_side * error
-	var panic_rate: float = 3.8 if absf(panic_target) > absf(p._rail_balance_error) else 8.0
-	p._rail_balance_error = move_toward(p._rail_balance_error, panic_target, panic_rate * delta)
-	return error
+	if _crouch_imbalance_side and required * _crouch_imbalance_side < -0.1:
+		_crouch_imbalance_side = 0.0
+	if not p._rail_crouching or curve_side != _balance_grace_side or error <= 0.45:
+		_balance_grace_elapsed = 0.0
+		_balance_grace_side = curve_side
+	var trigger: bool = p._rail_crouching and error >= threshold and curve_side != 0.0
+	if trigger and _crouch_imbalance_side != curve_side:
+		_balance_grace_elapsed += delta
+		trigger = _balance_grace_elapsed + 0.000001 >= action.rail_crouch_balance_grace_time
+	elif not trigger:
+		_balance_grace_elapsed = maxf(_balance_grace_elapsed - 2.0 * delta, 0.0)
+	if trigger:
+		_balance_grace_elapsed = 0.0
+		if _crouch_imbalance_side != curve_side:
+			_crouch_imbalance_side = curve_side
+			_crouch_imbalance_peak = 0.0
+			_crouch_imbalance_recovery = 0.0
+		_crouch_imbalance_peak = maxf(_crouch_imbalance_peak, error)
+	if _crouch_imbalance_side == 0.0:
+		return panic_target
+
+	var normal_time: float = maxf(action.rail_crouch_balance_recovery_time, 0.001)
+	var corrected_time: float = clampf(action.rail_crouch_balance_corrected_recovery_time, 0.001, normal_time)
+	var recovery_rate: float
+	if absf(required) <= 0.1:
+		recovery_rate = 1.0 / clampf(action.rail_crouch_balance_straight_recovery_time, 0.001, normal_time)
+	else:
+		var correction_strength: float = smoothstep(0.0, absf(required) - 0.1, lean_input * curve_side)
+		recovery_rate = lerpf(1.0 / normal_time, 1.0 / corrected_time, correction_strength)
+	_crouch_imbalance_recovery = minf(_crouch_imbalance_recovery + maxf(delta, 0.0) * recovery_rate, 1.0)
+	if _crouch_imbalance_recovery >= 1.0 - 0.000001:
+		if not p._rail_crouching or error < threshold:
+			_crouch_imbalance_side = 0.0
+		return panic_target
+	if not p._rail_crouching:
+		return panic_target
+
+	var retained_error: float = _crouch_imbalance_peak * (1.0 - _crouch_imbalance_recovery)
+	return -_crouch_imbalance_side * retained_error if retained_error > error else panic_target
 
 
-func _integrate_balanced_rail_speed(signed_speed: float, travel_sign: float, gravity_accel: float, balance_error: float, delta: float) -> float:
+func _integrate_balanced_rail_speed(signed_speed: float, travel_sign: float, gravity_accel: float, balance_error: float, friction_weight: float, boost_weight: float, delta: float) -> float:
 	var p = _owner
 	var action: RailGrindAction = p._rail_grind_action
 	var speed: float = absf(signed_speed)
@@ -1328,14 +1469,20 @@ func _integrate_balanced_rail_speed(signed_speed: float, travel_sign: float, gra
 	var balance_friction_scale: float = 0.55
 	if p._rail_crouching:
 		friction *= lerpf(1.0, action.rail_crouch_friction_scale, grip)
-		balance_friction_scale = 1.0
+		balance_friction_scale = maxf(action.rail_crouch_balance_penalty_scale, 1.0)
 		if slope_accel < 0.0:
 			slope_accel *= 1.0 - action.rail_crouch_uphill_assist * grip
 		var assist_speed: float = maxf(action.rail_crouch_assist_speed, 1.0)
 		var speed_assist: float = 1.0 - smoothstep(assist_speed * 0.75, assist_speed, speed)
 		slope_accel += action.rail_crouch_acceleration * grip * speed_assist
+		if boost_weight > 0.0 and delta > 0.0:
+			var boost_speed_limit: float = p.max_speed if p.max_speed > 0.0 else assist_speed
+			var boost_taper: float = 1.0 - smoothstep(boost_speed_limit * 0.75, boost_speed_limit, speed)
+			var balance_boost: float = action.rail_balance_friction * balance_friction_scale * boost_weight * maxf(action.rail_crouch_balance_boost_ratio, 0.0) * boost_taper
+			var available_accel: float = maxf((boost_speed_limit - speed) / delta - slope_accel, 0.0)
+			slope_accel += minf(balance_boost, available_accel)
 	var speed_after_accel: float = speed + slope_accel * delta
-	friction += action.rail_balance_friction * balance_error * balance_friction_scale
+	friction += action.rail_balance_friction * friction_weight * balance_friction_scale
 	friction *= smoothstep(0.0, 12.0, absf(speed_after_accel))
 	return move_toward(speed_after_accel, 0.0, friction * delta) * travel_sign
 
@@ -1404,11 +1551,11 @@ func _update_rail_motion(delta: float, world_up: Vector3) -> void:
 	if not gravity_up:
 		gravity_up = p._get_gravity_up()
 	var gravity_accel: float = -p.get_effective_gravity_strength() * p._rail_gravity_scale * rail_dir.dot(gravity_up)
-	var balance_error: float = 0.0
+	var balance: Vector3 = Vector3.ZERO
 	if spindash_on_rail or p._spindash_release_requested:
 		_reset_rail_balance()
 	else:
-		balance_error = _update_rail_balance(curve, rail_dir, gravity_up, travel_sign, absf(signed_speed), delta)
+		balance = _update_rail_balance(curve, rail_dir, gravity_up, travel_sign, absf(signed_speed), delta)
 	if not p._rail_input_reverse_enabled:
 		p._move_input = Vector2.ZERO
 
@@ -1435,7 +1582,7 @@ func _update_rail_motion(delta: float, world_up: Vector3) -> void:
 					sign = 1.0
 				signed_speed = speed_mag * sign
 		else:
-			signed_speed = _integrate_balanced_rail_speed(signed_speed, travel_sign, gravity_accel, balance_error, delta)
+			signed_speed = _integrate_balanced_rail_speed(signed_speed, travel_sign, gravity_accel, balance.x, balance.y, balance.z, delta)
 
 			if p._rail_allow_reverse and p._rail_input_reverse_enabled and prev_travel_sign != travel_sign:
 				if p._rail_reverse_boost_speed > 0.0 and abs(signed_speed) < p._rail_reverse_boost_speed:
@@ -1600,10 +1747,7 @@ func _end_rail(jumped: bool, world_up: Vector3) -> void:
 			jump_dir = world_up.normalized()
 		p.velocity += jump_dir * p.rail_jump_vertical_speed
 		p._activate_jump_action_for_launch(&"rail_jump")
-		p._is_jumping = true
-		p._jump_variable = true
-		p._jump_time = 0.0
-		p._jump_hang_allowed = true
+		p._begin_jump_hold_state(true)
 		p._just_jumped = true
 		p.refresh_airborne_abilities()
 		p._jumped_from_ground = true

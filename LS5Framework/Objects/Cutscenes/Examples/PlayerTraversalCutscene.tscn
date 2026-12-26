@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/LevelCutscene.tscn" id="1_cutscene"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/ResourceCutscene.tscn" id="1_cutscene"]
+[ext_resource type="Resource" path="res://LS5Framework/Objects/Cutscenes/Examples/PlayerTraversalSequence.tres" id="sequence_data"]
 
 [sub_resource type="Curve3D" id="Curve3D_route"]
 _data = {
@@ -9,41 +10,13 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="Animation" id="Animation_traverse"]
-resource_name = "Traverse"
-length = 0.58
-tracks/0/type = "method"
-tracks/0/path = NodePath(".")
-tracks/0/keys = {
-"times": PackedFloat32Array(0.03, 0.1, 0.2, 0.3, 0.5),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
-"values": [{
-"args": [12.0, 2.5],
-"method": &"follow_player_route"
-}, {
-"args": [NodePath("Takeoff"), 1.0, 3.0],
-"method": &"wait_for_player_marker"
-}, {
-"args": [0.18],
-"method": &"jump_player"
-}, {
-"args": [2.5],
-"method": &"wait_for_player_landing"
-}, {
-"args": [NodePath("Finish"), 1.25, 3.0],
-"method": &"wait_for_player_marker"
-}]
-}
-
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_route"]
-_data = {&"Traverse": SubResource("Animation_traverse")}
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_course"]
 albedo_color = Color(0.23, 0.46, 0.52, 1)
 roughness = 0.86
 
 [node name="PlayerTraversalCutscene" node_paths=PackedStringArray("gameplay_route", "gameplay_skip_pose") instance=ExtResource("1_cutscene")]
-sequence = &"Traverse"
+sequence_data = ExtResource("sequence_data")
+marker_paths = {&"takeoff": NodePath("Takeoff"), &"finish": NodePath("Finish")}
 play_once = false
 gameplay_movement = true
 gameplay_route = NodePath("Route")
@@ -53,9 +26,6 @@ gameplay_skip_pose = NodePath("Finish")
 position = Vector3(16, 11, 1)
 rotation = Vector3(-0.31, 0.83, 0)
 fov = 78.0
-
-[node name="AnimationPlayer" parent="." index="4"]
-libraries/ = SubResource("AnimationLibrary_route")
 
 [node name="Route" type="Path3D" parent="."]
 curve = SubResource("Curve3D_route")

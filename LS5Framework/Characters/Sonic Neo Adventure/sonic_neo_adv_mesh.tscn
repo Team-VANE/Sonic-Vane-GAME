@@ -114,7 +114,7 @@ animation_speed_falloff_time = 1.2
 
 [node name="Sonic_NeoAdv_Root" unique_id=1917975666 instance=ExtResource("1_f4e4o")]
 
-[node name="Skeleton3D" parent="Sonic Game Scale/Armature" parent_id_path=PackedInt32Array(629010254) index="0" unique_id=1809621150]
+[node name="Skeleton3D" parent="Sonic Game Scale/Armature" parent_id_path=PackedInt32Array(687941079) index="0" unique_id=1766296661]
 bones/7/rotation = Quaternion(0.8767722, 1.1345704e-13, 4.1807763e-07, -0.48090583)
 bones/17/rotation = Quaternion(-0.13198742, 0.0017788656, 0.017034559, 0.9911034)
 bones/19/rotation = Quaternion(-0.5041621, -0.44965068, -0.47583464, 0.5632195)
@@ -150,10 +150,10 @@ bones/163/rotation = Quaternion(0.07539688, -0.0066151647, 0.00050020654, 0.9971
 bones/168/rotation = Quaternion(0.9906162, -0.0966044, 0.0005044173, 0.09667914)
 bones/169/rotation = Quaternion(0.07539688, 0.006615175, -0.0005002222, 0.9971315)
 
-[node name="Eyeglobe" parent="Sonic Game Scale/Armature/Skeleton3D" index="3" unique_id=1255762533]
+[node name="Eyeglobe" parent="Sonic Game Scale/Armature/Skeleton3D" index="3" unique_id=1874150400]
 surface_material_override/0 = SubResource("ShaderMaterial_wtut0")
 
-[node name="SpinBall" parent="Sonic Game Scale/Armature/Skeleton3D" index="7" unique_id=335000788]
+[node name="SpinBall" parent="Sonic Game Scale/Armature/Skeleton3D" index="7" unique_id=505653424]
 visible = false
 
 [node name="GazeTrackingModifier3D" type="SkeletonModifier3D" parent="Sonic Game Scale/Armature/Skeleton3D" index="10" unique_id=104063011 node_paths=PackedStringArray("facial_animation_player")]
@@ -175,6 +175,7 @@ active = true
 influence = 0.0
 script = ExtResource("13_p1wh3")
 facial_animation_player = NodePath("../../../../AnimationPlayer")
+eye_yaw_limit = 0.6283185307179586
 absolute_eye_bone_prefixes = PackedStringArray("ROT-eye", "CTRL-eyeShine", "MCH-EyeShine", "DEF_eye.", "DEF-eyeShine", "CTRL-Eye")
 additive_face_bone_prefixes = PackedStringArray("DEF-brow")
 
@@ -225,10 +226,10 @@ right_animation = &"CAMMOD_Quills_Right"
 bone_roots = Array[StringName]([&"ROT-quill_top.R", &"ROT-quill_top.L", &"ROT-quill_bottom.R", &"ROT-quill_mid", &"ROT-quill_bottom.L", &"ROT-quill_top"])
 yaw_fade_end = 1.3089969389957472
 
-[node name="WheelRunImage" parent="Sonic Game Scale/Armature/Skeleton3D" index="13" unique_id=705559489]
+[node name="WheelRunImage" parent="Sonic Game Scale/Armature/Skeleton3D" index="13" unique_id=170176370]
 surface_material_override/0 = ExtResource("18_neo_afterimage_material")
 
-[node name="AnimationPlayer" parent="." index="3" unique_id=862720837]
+[node name="AnimationPlayer" parent="." index="3" unique_id=2121898651]
 libraries/ = ExtResource("14_neo_animations")
 script = ExtResource("28_animation_player")
 

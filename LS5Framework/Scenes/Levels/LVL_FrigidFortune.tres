@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LevelDoc" format=3 uid="uid://dpdxie26sr73a"]
+
+[ext_resource type="Script" uid="uid://cheqjqxo0ul20" path="res://LS5Framework/Scripts/World/LevelDoc.gd" id="1_ak08k"]
+
+[resource]
+script = ExtResource("1_ak08k")
+level_name = "Frigid Fortune"
+level_id = "frigidfortune"
+order = 40
+scene = "res://LS5Framework/Scenes/Main.tscn"
+level_scene = "res://LS5Framework/Scenes/Levels/_STORY/FrigidFortune/frigid_fortune.tscn"
+placements_file = "res://LS5Framework/Scenes/Levels/_STORY/FrigidFortune/frigidfortune.placements.json"

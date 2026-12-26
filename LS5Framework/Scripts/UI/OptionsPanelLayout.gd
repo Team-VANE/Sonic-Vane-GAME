@@ -34,6 +34,7 @@ const SETTINGS_CONTROLS: Dictionary = {
 		"CheckWaterDepthFx",
 		"CheckSeparateHomingTargeting",
 		"CheckCameraDolly",
+		"CheckTerrainCutaway",
 		"CheckCameraTargetLookahead",
 		"CheckAutoFollowCamera",
 		"CheckAutoFollowControllerOnly",

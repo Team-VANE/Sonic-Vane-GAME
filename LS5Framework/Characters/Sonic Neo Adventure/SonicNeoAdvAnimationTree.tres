@@ -1603,6 +1603,14 @@ stretch_time_scale = true
 start_offset = 0.0
 loop_mode = 0
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_brake_reverse"]
+animation = &"BrakeStop_End_Reverse"
+use_custom_timeline = true
+timeline_length = 0.45
+stretch_time_scale = true
+start_offset = 0.0
+loop_mode = 0
+
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_607nk"]
 animation = &"BrakeStop_Enter"
 use_custom_timeline = true
@@ -1656,6 +1664,21 @@ animation = &"Move4_TopRun_Right"
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_ku3eg"]
 animation = &"Move2_Jog"
 
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_jog"]
+resource_name = "Uphill Struggle (Placeholder)"
+animation = &"Move2_Jog"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_jog"]
+min_space = 0.0
+value_label = "Jog to Uphill Struggle"
+sync_mode = 1
+blend_point_0/node = SubResource("AnimationNodeAnimation_ku3eg")
+blend_point_0/pos = 0.0
+blend_point_0/name = &"Regular"
+blend_point_1/node = SubResource("AnimationNodeAnimation_jog")
+blend_point_1/pos = 1.0
+blend_point_1/name = &"UphillStruggle"
+
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_okwma"]
 animation = &"Move2_Jog_Left"
 
@@ -1669,6 +1692,8 @@ animation = &"Move3_Run_Left"
 resource_name = "_afterimage-speed=true;min_speed=50;max_speed=142;min_alpha=0;max_alpha=0.765;_gaze-enabled=true"
 min_space = Vector2(0, -1)
 max_space = Vector2(300, 1)
+x_label = "Speed"
+y_label = "Turn"
 sync_mode = 1
 blend_point_0/node = SubResource("AnimationNodeAnimation_i2uua")
 blend_point_0/pos = Vector2(0, 0)
@@ -1679,9 +1704,9 @@ blend_point_1/name = &"1"
 blend_point_2/node = SubResource("AnimationNodeAnimation_yo6c7")
 blend_point_2/pos = Vector2(0, -1)
 blend_point_2/name = &"2"
-blend_point_3/node = SubResource("AnimationNodeAnimation_ku3eg")
+blend_point_3/node = SubResource("AnimationNodeBlendSpace1D_jog")
 blend_point_3/pos = Vector2(23.4, 0)
-blend_point_3/name = &"3"
+blend_point_3/name = &"Jog"
 blend_point_4/node = SubResource("AnimationNodeAnimation_okwma")
 blend_point_4/pos = Vector2(23.4, 1)
 blend_point_4/name = &"4"
@@ -1698,45 +1723,60 @@ blend_point_8/node = SubResource("AnimationNodeAnimation_yo6c7")
 blend_point_8/pos = Vector2(20.25, -1)
 blend_point_8/name = &"8"
 blend_point_9/node = SubResource("AnimationNodeAnimation_ci221")
-blend_point_9/pos = Vector2(100, 1)
+blend_point_9/pos = Vector2(128, 1)
 blend_point_9/name = &"9"
 blend_point_10/node = SubResource("AnimationNodeAnimation_7x720")
-blend_point_10/pos = Vector2(100, -1)
+blend_point_10/pos = Vector2(128, -1)
 blend_point_10/name = &"11"
 blend_point_11/node = SubResource("AnimationNodeAnimation_mh11x")
-blend_point_11/pos = Vector2(101, 1)
+blend_point_11/pos = Vector2(129, 1)
 blend_point_11/name = &"12"
 blend_point_12/node = SubResource("AnimationNodeAnimation_lv4ws")
-blend_point_12/pos = Vector2(100, 0)
+blend_point_12/pos = Vector2(128, 0)
 blend_point_12/name = &"13"
 blend_point_13/node = SubResource("AnimationNodeAnimation_c3vf4")
-blend_point_13/pos = Vector2(101, 0)
+blend_point_13/pos = Vector2(129, 0)
 blend_point_13/name = &"10"
 blend_point_14/node = SubResource("AnimationNodeAnimation_op05h")
-blend_point_14/pos = Vector2(101, -1)
+blend_point_14/pos = Vector2(129, -1)
 blend_point_14/name = &"14"
 blend_point_15/node = SubResource("AnimationNodeAnimation_x0wvq")
-blend_point_15/pos = Vector2(141, 1)
+blend_point_15/pos = Vector2(152, 1)
 blend_point_15/name = &"15"
 blend_point_16/node = SubResource("AnimationNodeAnimation_uggpx")
-blend_point_16/pos = Vector2(141, 0)
+blend_point_16/pos = Vector2(152, 0)
 blend_point_16/name = &"16"
 blend_point_17/node = SubResource("AnimationNodeAnimation_c8n4f")
-blend_point_17/pos = Vector2(141, -1)
+blend_point_17/pos = Vector2(152, -1)
 blend_point_17/name = &"17"
 blend_point_18/node = SubResource("AnimationNodeAnimation_rrpiy")
-blend_point_18/pos = Vector2(140, 1)
+blend_point_18/pos = Vector2(151, 1)
 blend_point_18/name = &"18"
 blend_point_19/node = SubResource("AnimationNodeAnimation_o6coe")
-blend_point_19/pos = Vector2(140, 0)
+blend_point_19/pos = Vector2(151, 0)
 blend_point_19/name = &"19"
 blend_point_20/node = SubResource("AnimationNodeAnimation_l6vxe")
-blend_point_20/pos = Vector2(140, -1)
+blend_point_20/pos = Vector2(151, -1)
 blend_point_20/name = &"20"
 
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_n7hpl"]
 resource_name = "_gaze-enabled=true"
 animation = &"Idle_To_Walk"
+
+[sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_start_gait"]
+animation = &"Idle_To_Jog"
+
+[sub_resource type="AnimationNodeBlendSpace1D" id="AnimationNodeBlendSpace1D_start_gait"]
+resource_name = "_gaze-enabled=true"
+min_space = 0.0
+value_label = "Walk to Jog"
+sync_mode = 1
+blend_point_0/node = SubResource("AnimationNodeAnimation_n7hpl")
+blend_point_0/pos = 0.0
+blend_point_0/name = &"Walk"
+blend_point_1/node = SubResource("AnimationNodeAnimation_start_gait")
+blend_point_1/pos = 1.0
+blend_point_1/name = &"Jog"
 
 [sub_resource type="AnimationNodeAnimation" id="AnimationNodeAnimation_cxb2r"]
 resource_name = "_gaze-enabled=true;_camera-overlay-enabled=true"
@@ -1755,7 +1795,7 @@ blend_point_1/name = &"1"
 resource_name = "_gaze-enabled=true;_camera-overlay-enabled=true"
 animation = &"Land_Moving"
 use_custom_timeline = true
-timeline_length = 0.3
+timeline_length = 0.45
 stretch_time_scale = true
 start_offset = 0.0
 loop_mode = 0
@@ -1848,6 +1888,10 @@ break_loop_at_end = true
 switch_mode = 2
 advance_mode = 2
 
+[sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_brake_reverse_end"]
+switch_mode = 2
+advance_mode = 2
+
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_tih1h"]
 advance_mode = 2
 advance_condition = &"Skidding"
@@ -1868,7 +1912,6 @@ advance_mode = 2
 advance_condition = &"LandingIdle"
 
 [sub_resource type="AnimationNodeStateMachineTransition" id="AnimationNodeStateMachineTransition_hgyf8"]
-xfade_time = 0.35
 advance_mode = 2
 advance_condition = &"LandingMoving"
 
@@ -1888,6 +1931,8 @@ states/BrakeStop/node = SubResource("AnimationNodeAnimation_k4na2")
 states/BrakeStop/position = Vector2(1179, 328)
 states/BrakeStop_End/node = SubResource("AnimationNodeAnimation_wuhji")
 states/BrakeStop_End/position = Vector2(1179, 406)
+states/BrakeStop_End_Reverse/node = SubResource("AnimationNodeAnimation_brake_reverse")
+states/BrakeStop_End_Reverse/position = Vector2(1002, 496)
 states/BrakeStop_Enter/node = SubResource("AnimationNodeAnimation_607nk")
 states/BrakeStop_Enter/position = Vector2(1002, 328)
 states/End/position = Vector2(1348, 88)
@@ -1895,8 +1940,8 @@ states/GroundMove/node = SubResource("AnimationNodeBlendSpace2D_0kt08")
 states/GroundMove/position = Vector2(432, 454)
 states/IDLE_ANIMATION/node = ExtResource("idle_animation_tree")
 states/IDLE_ANIMATION/position = Vector2(432, 100)
-states/IDLE_TO_WALK/node = SubResource("AnimationNodeAnimation_n7hpl")
-states/IDLE_TO_WALK/position = Vector2(432, 234)
+states/IDLE_TO_MOVE/node = SubResource("AnimationNodeBlendSpace1D_start_gait")
+states/IDLE_TO_MOVE/position = Vector2(432, 234)
 states/Land/node = SubResource("AnimationNodeAnimation_cxb2r")
 states/Land/position = Vector2(-125, 234)
 states/LandHard/node = SubResource("AnimationNodeBlendSpace1D_7rvrv")
@@ -1908,8 +1953,8 @@ states/WALK_LEFT_TO_IDLE/node = SubResource("AnimationNodeAnimation_r1t51")
 states/WALK_LEFT_TO_IDLE/position = Vector2(607, 327)
 states/WALK_RIGHT_TO_IDLE/node = SubResource("AnimationNodeAnimation_l8n38")
 states/WALK_RIGHT_TO_IDLE/position = Vector2(264, 327)
-transitions = ["Start", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_vck7e"), "IDLE_ANIMATION", "IDLE_TO_WALK", SubResource("AnimationNodeStateMachineTransition_hsm4b"), "WALK_LEFT_TO_IDLE", "IDLE_TO_WALK", SubResource("AnimationNodeStateMachineTransition_ioypk"), "WALK_RIGHT_TO_IDLE", "IDLE_TO_WALK", SubResource("AnimationNodeStateMachineTransition_0yx7d"), "WALK_LEFT_TO_IDLE", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_3gbab"), "WALK_RIGHT_TO_IDLE", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_cufwb"), "IDLE_TO_WALK", "GroundMove", SubResource("AnimationNodeStateMachineTransition_mff4p"), "GroundMove", "WALK_LEFT_TO_IDLE", SubResource("AnimationNodeStateMachineTransition_lywlp"), "GroundMove", "WALK_RIGHT_TO_IDLE", SubResource("AnimationNodeStateMachineTransition_s7buy"), "Start", "GroundMove", SubResource("AnimationNodeStateMachineTransition_8q32v"), "GroundMove", "BrakeStop_Enter", SubResource("AnimationNodeStateMachineTransition_xvr34"), "BrakeStop_Enter", "BrakeStop", SubResource("AnimationNodeStateMachineTransition_hwsfy"), "BrakeStop", "BrakeStop_End", SubResource("AnimationNodeStateMachineTransition_odtud"), "BrakeStop_End", "GroundMove", SubResource("AnimationNodeStateMachineTransition_kwa6r"), "BrakeStop_End", "BrakeStop_Enter", SubResource("AnimationNodeStateMachineTransition_tih1h"), "Land", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_60fi3"), "Land", "GroundMove", SubResource("AnimationNodeStateMachineTransition_a6jag"), "LandMoving", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_4uy6r"), "LandMoving", "GroundMove", SubResource("AnimationNodeStateMachineTransition_hgyf8"), "LandHard", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_35l5j"), "LandHard", "GroundMove", SubResource("AnimationNodeStateMachineTransition_h8id1")]
-graph_offset = Vector2(-460, -12)
+transitions = ["Start", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_vck7e"), "IDLE_ANIMATION", "IDLE_TO_MOVE", SubResource("AnimationNodeStateMachineTransition_hsm4b"), "WALK_LEFT_TO_IDLE", "IDLE_TO_MOVE", SubResource("AnimationNodeStateMachineTransition_ioypk"), "WALK_RIGHT_TO_IDLE", "IDLE_TO_MOVE", SubResource("AnimationNodeStateMachineTransition_0yx7d"), "WALK_LEFT_TO_IDLE", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_3gbab"), "WALK_RIGHT_TO_IDLE", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_cufwb"), "IDLE_TO_MOVE", "GroundMove", SubResource("AnimationNodeStateMachineTransition_mff4p"), "GroundMove", "WALK_LEFT_TO_IDLE", SubResource("AnimationNodeStateMachineTransition_lywlp"), "GroundMove", "WALK_RIGHT_TO_IDLE", SubResource("AnimationNodeStateMachineTransition_s7buy"), "Start", "GroundMove", SubResource("AnimationNodeStateMachineTransition_8q32v"), "GroundMove", "BrakeStop_Enter", SubResource("AnimationNodeStateMachineTransition_xvr34"), "BrakeStop_Enter", "BrakeStop", SubResource("AnimationNodeStateMachineTransition_hwsfy"), "BrakeStop", "BrakeStop_End", SubResource("AnimationNodeStateMachineTransition_odtud"), "BrakeStop_End", "GroundMove", SubResource("AnimationNodeStateMachineTransition_kwa6r"), "BrakeStop_End_Reverse", "GroundMove", SubResource("AnimationNodeStateMachineTransition_brake_reverse_end"), "BrakeStop_End", "BrakeStop_Enter", SubResource("AnimationNodeStateMachineTransition_tih1h"), "Land", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_60fi3"), "Land", "GroundMove", SubResource("AnimationNodeStateMachineTransition_a6jag"), "LandMoving", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_4uy6r"), "LandMoving", "GroundMove", SubResource("AnimationNodeStateMachineTransition_hgyf8"), "LandHard", "IDLE_ANIMATION", SubResource("AnimationNodeStateMachineTransition_35l5j"), "LandHard", "GroundMove", SubResource("AnimationNodeStateMachineTransition_h8id1")]
+graph_offset = Vector2(-423, 58)
 
 [sub_resource type="AnimationNodeTimeSeek" id="AnimationNodeTimeSeek_fwowf"]
 
@@ -1930,7 +1975,7 @@ input_2/reset = false
 
 [sub_resource type="AnimationNodeBlendTree" id="AnimationNodeBlendTree_k18am"]
 resource_name = "Movement families"
-graph_offset = Vector2(-1139.3333, -221.63245)
+graph_offset = Vector2(-1345.3333, -467.63245)
 nodes/output/position = Vector2(300, 0)
 nodes/Ground/node = SubResource("AnimationNodeStateMachine_weaeo")
 nodes/Ground/position = Vector2(-840, -500)

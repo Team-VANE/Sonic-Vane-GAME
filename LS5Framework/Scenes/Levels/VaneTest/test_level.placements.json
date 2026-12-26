@@ -3,6 +3,27 @@
   "level_id": "vanetest",
   "placements": [
     {
+      "id": "06b521f1-eaaf-49ca-b957-0bf53aee6cce",
+      "type": "dash_panel",
+      "label": "Dash Panel.006",
+      "position": [
+        -30.501327514648438,
+        20.7542781829834,
+        99.06246185302734
+      ],
+      "rotation": [
+        -0.7071068286895752,
+        -1.5454311608209537e-08,
+        1.5454311608209537e-08,
+        0.7071068286895752
+      ],
+      "properties": {
+        "dash_strength": 190.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
+      }
+    },
+    {
       "id": "0d1465ff-4b21-4600-8f4f-b1fde3fe59b6",
       "type": "dash_panel",
       "label": "Dash Panel.002",
@@ -198,6 +219,71 @@
           100.0,
           3500.0
         ]
+      }
+    },
+    {
+      "id": "262e3ae1-87ef-4525-aded-d4fe2a21e36d",
+      "type": "dash_panel",
+      "label": "Dash Panel.008",
+      "position": [
+        63.4619255065918,
+        0.055611751973629,
+        -228.45436096191406
+      ],
+      "rotation": [
+        -0.0,
+        -1.0,
+        -0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "dash_strength": 144.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
+      }
+    },
+    {
+      "id": "2639b3f3-1651-491e-8939-9151bd0148fd",
+      "type": "dash_panel",
+      "label": "Dash Panel.004",
+      "position": [
+        -450.44830322265625,
+        0.05561938136816025,
+        -286.202880859375
+      ],
+      "rotation": [
+        0.0,
+        -0.7071068286895752,
+        0.0,
+        0.7071068286895752
+      ],
+      "properties": {
+        "size": 2.5,
+        "dash_strength": 190.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
+      }
+    },
+    {
+      "id": "296b82b7-f8f4-4307-a7df-4405348eae76",
+      "type": "dash_panel",
+      "label": "Dash Panel.005",
+      "position": [
+        -23.501327514648438,
+        20.7542781829834,
+        99.06246185302734
+      ],
+      "rotation": [
+        -0.7071068286895752,
+        -1.5454311608209537e-08,
+        1.5454311608209537e-08,
+        0.7071068286895752
+      ],
+      "properties": {
+        "dash_strength": 132.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
       }
     },
     {
@@ -428,6 +514,28 @@
       },
       "race_links": {
         "goal": "cb410268-7969-4527-b942-6e8f2a22280e"
+      }
+    },
+    {
+      "id": "42949377-5c25-4a40-90f0-dad70877de50",
+      "type": "dash_panel",
+      "label": "Dash Panel.010",
+      "position": [
+        87.46192932128906,
+        0.055611751973629,
+        -228.45436096191406
+      ],
+      "rotation": [
+        -0.0,
+        -1.0,
+        -0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "dash_strength": 190.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
       }
     },
     {
@@ -1530,6 +1638,50 @@
       ]
     },
     {
+      "id": "b4a96474-176c-46f8-be2f-e95f7bcdc618",
+      "type": "dash_panel",
+      "label": "Dash Panel.012",
+      "position": [
+        -450.44830322265625,
+        0.05561938136816025,
+        -718.202880859375
+      ],
+      "rotation": [
+        0.0,
+        -0.7071068286895752,
+        0.0,
+        0.7071068286895752
+      ],
+      "properties": {
+        "size": 2.5,
+        "dash_strength": 190.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
+      }
+    },
+    {
+      "id": "bed4aa61-2560-4798-a79e-4c6a0cee8d8f",
+      "type": "dash_panel",
+      "label": "Dash Panel.007",
+      "position": [
+        51.4619255065918,
+        0.055611751973629,
+        -228.45436096191406
+      ],
+      "rotation": [
+        -0.0,
+        -1.0,
+        -0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "dash_strength": 132.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
+      }
+    },
+    {
       "id": "bf6f3e3b-c48a-45c8-9aa7-cb4eb09b7826",
       "type": "item_monitor",
       "label": "Item Balloon",
@@ -1574,6 +1726,28 @@
       "attachment": {
         "rail_id": "4cfcc972-7786-45d8-84f3-6431f1de01da",
         "fraction": 0.08146965026855468
+      }
+    },
+    {
+      "id": "c56b3c8c-d38a-405e-853e-56535eb8c643",
+      "type": "dash_panel",
+      "label": "Dash Panel.003",
+      "position": [
+        -450.44830322265625,
+        0.05561938136816025,
+        -271.202880859375
+      ],
+      "rotation": [
+        0.0,
+        -0.7071068286895752,
+        0.0,
+        0.7071068286895752
+      ],
+      "properties": {
+        "size": 2.5,
+        "dash_strength": 132.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
       }
     },
     {
@@ -1973,6 +2147,28 @@
       ],
       "properties": {
         "movement_mode": "crash_down"
+      }
+    },
+    {
+      "id": "e9835e6e-ab42-49e7-ad07-9443826dfcd3",
+      "type": "dash_panel",
+      "label": "Dash Panel.009",
+      "position": [
+        75.46192932128906,
+        0.055611751973629,
+        -228.45436096191406
+      ],
+      "rotation": [
+        -0.0,
+        -1.0,
+        -0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "dash_strength": 160.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224
       }
     },
     {

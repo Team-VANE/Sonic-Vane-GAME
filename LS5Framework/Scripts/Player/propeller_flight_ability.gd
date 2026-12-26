@@ -48,8 +48,10 @@ extends CharacterAbility
 @export_subgroup("Movement/Horizontal")
 ## Lateral top speed while propeller flying. Set <= 0 to disable.
 @export var flight_top_speed: float = 105.0
-## Deceleration used when propeller flight exceeds its lateral top speed.
-@export var flight_top_speed_slowdown: float = 14.0
+## Decay rate of lateral speed above the flight limit.
+@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var flight_damping_rate: float = 0.25
+## Optional damping multiplier by excess flight speed in m/s.
+@export var flight_damping_curve: Curve
 ## Lateral acceleration while propeller flying when no curve is assigned.
 @export var flight_accel: float = 23.0
 ## Speed used to normalize the flight acceleration curve to 0..1. Set <= 0 to sample by current speed.
@@ -763,14 +765,14 @@ func _lerp_current_fall_speed_limit(target_speed: float, delta: float) -> float:
 
 
 func _apply_flight_top_speed(lateral: Vector3, delta: float) -> Vector3:
-	if flight_top_speed <= 0.0 or flight_top_speed_slowdown <= 0.0:
+	if flight_top_speed <= 0.0 or flight_damping_rate <= 0.0:
 		return lateral
 	var speed: float = lateral.length()
-	var top_speed: float = max(flight_top_speed, 0.0)
-	if speed <= top_speed or speed <= 0.001:
+	var excess: float = speed - flight_top_speed
+	if excess <= 0.0:
 		return lateral
-	var new_speed: float = move_toward(speed, top_speed, max(flight_top_speed_slowdown, 0.0) * delta)
-	return lateral.normalized() * new_speed
+	var retained: float = PlayerMath.damping_retention(excess, flight_damping_rate, flight_damping_curve, 1.0, delta)
+	return lateral * ((flight_top_speed + excess * retained) / speed)
 
 
 func _get_ascend_max_speed(lateral_speed: float) -> float:

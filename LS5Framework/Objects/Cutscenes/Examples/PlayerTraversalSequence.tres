@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="VaneCutsceneSequence" format=3 uid="uid://dnhf0an4eicbk"]
+
+[ext_resource type="Script" uid="uid://cbbjs8mhd3eec" path="res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://c55oihl34gekc" path="res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd" id="2"]
+
+[sub_resource type="Resource" id="Beat_0"]
+script = ExtResource("2")
+id = &"run_to_takeoff"
+kind = 3
+start = 0.03
+marker = &"takeoff"
+traversal_mode = 1
+traversal_speed = 12.0
+arrival_radius = 1.0
+traversal_timeout = 3.0
+timeout_policy = 1
+route_lookahead = 2.5
+route_arrival_planar = true
+
+[sub_resource type="Resource" id="Beat_1"]
+script = ExtResource("2")
+id = &"jump_and_clear_course"
+kind = 3
+start = 0.2
+marker = &"finish"
+traversal_mode = 3
+traversal_speed = 12.0
+arrival_radius = 1.25
+traversal_timeout = 5.5
+timeout_policy = 1
+jump_hold = 0.18
+route_lookahead = 2.5
+route_arrival_planar = true
+
+[resource]
+script = ExtResource("1")
+duration = 0.58
+dialogue_flags = PackedStringArray()
+beats = Array[ExtResource("2")]([SubResource("Beat_0"), SubResource("Beat_1")])

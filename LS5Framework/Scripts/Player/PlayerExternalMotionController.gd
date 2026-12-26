@@ -72,6 +72,7 @@ func apply_fan_airflow(delta: float, gravity_up: Vector3) -> AirflowFan:
 		p.remove_coyote_jump_eligibility()
 	if p._jump_variable or p._jump_hang_allowed:
 		p._begin_jump_hold_state(false)
+	p.register_momentum_gain(incoming.slide(gravity_up).length(), adjusted.slide(gravity_up).length(), p.max_speed)
 	p.velocity = adjusted
 	if selected.refresh_on_entry and not _airflow_fans[selected] and (adjusted - incoming).dot(axis) > 0.001:
 		_airflow_fans[selected] = true
@@ -86,7 +87,9 @@ func apply_fan_exit_kick(fan: AirflowFan, start_position: Vector3, gravity_up: V
 	if not p.attached and fan.crossed_top(start_position, p.global_position):
 		var axis: Vector3 = fan.get_airflow_axis(gravity_up)
 		if p.velocity.dot(axis) > 0.0:
+			var entry_speed: float = p.velocity.slide(gravity_up).length()
 			p.velocity += axis * fan.exit_kick_speed
+			p.register_momentum_gain(entry_speed, p.velocity.slide(gravity_up).length(), p.max_speed)
 
 
 func begin_launch_damping_protection(
@@ -114,7 +117,7 @@ func clear_launch_damping_protection() -> void:
 func advance_launch_damping_protection(delta: float) -> void:
 	if _launch_damping_remaining <= 0.0:
 		return
-	var protected_time: float = LAUNCH_DAMPING_RECOVERY_TIME if _has_launch_damping_influence() else 0.0
+	var protected_time: float = LAUNCH_DAMPING_RECOVERY_TIME if has_launch_damping_influence() else 0.0
 	_launch_damping_remaining = maxf(_launch_damping_remaining - delta, protected_time)
 
 
@@ -122,7 +125,7 @@ func get_air_damping_effectiveness() -> float:
 	return 1.0 - clampf(_launch_damping_remaining / LAUNCH_DAMPING_RECOVERY_TIME, 0.0, 1.0)
 
 
-func _has_launch_damping_influence() -> bool:
+func has_launch_damping_influence() -> bool:
 	var p = _owner
 	match _launch_damping_influence:
 		LaunchDampingInfluence.SPRING, LaunchDampingInfluence.SPLINE:
@@ -143,6 +146,9 @@ func apply_teleport(
 	var p = _owner
 	clear_launch_damping_protection()
 	p._air_damping_entry_elapsed = 0.0
+	p._damping_reduction = 0.0
+	p._turn_effort = 0.0
+	p._air_damping_gravity_velocity = Vector3.ZERO
 	p._consume_attack_magnetism_bounce_compensation()
 	p.cancel_homing_attack(false)
 	cancel_spline_spring()
@@ -437,6 +443,8 @@ func launch_from_vault_bar(
 		)
 	else:
 		cancel_spline_spring()
+		var launch_up: Vector3 = p._get_gravity_up()
+		p.register_momentum_gain(p.velocity.slide(launch_up).length(), launch_velocity.slide(launch_up).length(), p.max_speed)
 		p.velocity = launch_velocity
 
 	if movement_lock_time > 0.0:
@@ -786,6 +794,8 @@ func apply_spring_impulse(
 	) -> void:
 	var p = _owner
 	var preserve_flight: bool = preserve_active_flight and p.is_current_action_flight()
+	var launch_up: Vector3 = p._get_gravity_up()
+	var entry_speed: float = p.velocity.slide(launch_up).length()
 	_prepare_spring_launch(preserve_flight)
 	if p._dbg_tp_trace > 0:
 		print("[TP] SPRING_IMPULSE called: dir=%v strength=%s vel=%v" % [spring_direction, spring_strength, p.velocity])
@@ -824,6 +834,7 @@ func apply_spring_impulse(
 			downward_trajectory_landing_forward_pitch_enabled
 		)
 		p._sync_spring_state_from_action()
+		p.register_momentum_gain(entry_speed, p.velocity.slide(launch_up).length(), p.max_speed)
 		begin_launch_damping_protection(DEFAULT_LAUNCH_DAMPING_GRACE, LaunchDampingInfluence.SPRING)
 		return
 	var effective_align_time: float = align_time
@@ -910,6 +921,7 @@ func apply_spring_impulse(
 	if max_additive_launch_speed > 0.0:
 		along_speed = min(along_speed, max_additive_launch_speed)
 	p.velocity += dir * (along_speed - p.velocity.dot(dir))
+	p.register_momentum_gain(entry_speed, p.velocity.slide(launch_up).length(), p.max_speed)
 	# --- Apply locks / alignment timers ---
 	if movement_lock_time > 0.0:
 		p._spring_movement_lock_timer = max(p._spring_movement_lock_timer, movement_lock_time)
@@ -1267,6 +1279,7 @@ func apply_dash_panel_impulse(
 	var vertical: float = v.dot(up)
 	var lateral: Vector3 = v - up * vertical
 
+	var entry_speed: float = lateral.length()
 	var dash_dir: Vector3 = panel_dir - up * panel_dir.dot(up)
 	if dash_dir.length() < 0.001:
 		if lateral.length() > 0.001:
@@ -1319,6 +1332,9 @@ func apply_dash_panel_impulse(
 	if override_max_speed:
 		set_timed_max_speed_override(max_speed_override, max_speed_override_duration)
 	p.reset_flight_timer_to_max()
+	var exit_speed: float = p._dash_speed_lock_speed if p._dash_speed_lock_timer > 0.0 else lateral.length()
+	var limit: float = p._timed_max_speed_override if p._timed_max_speed_override_timer > 0.0 else p.max_speed
+	p.register_momentum_gain(entry_speed, exit_speed, limit)
 	p.end_active_flight_for_external_impulse({"reason": &"dash_panel_impulse"})
 	p._sync_spring_state_to_action()
 
@@ -1424,6 +1440,8 @@ func apply_ramp_impulse(
 		fwd = Vector3.FORWARD
 	fwd = fwd.normalized()
 
+	var launch_up: Vector3 = p._get_gravity_up()
+	var entry_speed: float = p.velocity.slide(launch_up).length()
 	var forward_speed_used: float = max(forward_speed, 0.0)
 	var up_speed_used: float = up_speed
 
@@ -1441,6 +1459,8 @@ func apply_ramp_impulse(
 	else:
 		# Absolute impulse (not additive).
 		p.velocity = fwd * forward_speed_used + up * up_speed_used
+
+	p.register_momentum_gain(entry_speed, p.velocity.slide(launch_up).length(), p.max_speed)
 
 	# Encourage immediate facing toward the ramp direction.
 	p._model_forward = fwd
@@ -1499,6 +1519,7 @@ func start_spline_spring(
 	var length: float = curve.get_baked_length()
 	if length <= 0.001:
 		return
+	p.register_momentum_gain(p.velocity.length(), speed, p.max_speed)
 	_prepare_spring_launch(false)
 
 	p._spline_path = spline_path

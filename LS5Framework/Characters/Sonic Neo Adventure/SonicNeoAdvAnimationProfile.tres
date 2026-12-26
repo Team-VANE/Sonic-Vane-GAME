@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_profile")
+input_based_gait = true
 hierarchical_motion = true
 motion_commands = Dictionary[StringName, StringName]({
 &"CMD_JUMP": &"Air/PreJump",

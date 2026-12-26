@@ -31,7 +31,7 @@ class_name LevelDoc
 ## Level content scene (the actual playable level).
 @export var level_scene: String = ""
 
-## Placement JSON for the playable level scene.
+## Placement JSON override. An empty path uses the playable scene's same-name .placements.json.
 @export_file("*.json") var placements_file: String = ""
 
 @export_group("Attributes")

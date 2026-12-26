@@ -3,6 +3,7 @@
 [ext_resource type="Animation" uid="uid://crjl60afovi42" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/BrakeStop.res" id="1_02h5a"]
 [ext_resource type="Animation" uid="uid://twg8cv8qaaw3" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/BrakeStop_End.res" id="2_cgcax"]
 [ext_resource type="Animation" uid="uid://bjptk64l1xd1i" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/BrakeStop_Enter.res" id="3_k1yeb"]
+[ext_resource type="Animation" uid="uid://b672gwh3mpxug" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/BrakeStop_End_Reverse.res" id="3_uhw87"]
 [ext_resource type="Animation" uid="uid://g6s5tvwwfltd" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/CAMMOD_Quills_Left.res" id="4_887fa"]
 [ext_resource type="Animation" uid="uid://b8sjwr5iiix5s" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/CAMMOD_Quills_Right.res" id="5_62pqb"]
 [ext_resource type="Animation" uid="uid://brej48lq6v7j7" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Carry_Hold.res" id="6_pk118"]
@@ -19,26 +20,12 @@
 [ext_resource type="Animation" uid="uid://baci62c8s0u6e" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/EYES_Up.res" id="16_sc6ol"]
 [ext_resource type="Animation" uid="uid://do2gdg1l0foyt" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Fall.res" id="17_5he1n"]
 [ext_resource type="Animation" uid="uid://8v5ij7e42efs" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Fall_Forward.res" id="18_87m08"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards.res" id="Grind_Forwards"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Crouch.res" id="Grind_Forwards_Crouch"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Lean_L.res" id="Grind_Forwards_Lean_L"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Lean_R.res" id="Grind_Forwards_Lean_R"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Crouch_Lean_L.res" id="Grind_Forwards_Crouch_Lean_L"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Crouch_Lean_R.res" id="Grind_Forwards_Crouch_Lean_R"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards.res" id="Grind_Backwards"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Crouch.res" id="Grind_Backwards_Crouch"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Lean_L.res" id="Grind_Backwards_Lean_L"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Lean_R.res" id="Grind_Backwards_Lean_R"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Crouch_Lean_L.res" id="Grind_Backwards_Crouch_Lean_L"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Crouch_Lean_R.res" id="Grind_Backwards_Crouch_Lean_R"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Panic_L.res" id="Grind_Panic_L"]
-[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Panic_R.res" id="Grind_Panic_R"]
 [ext_resource type="Animation" uid="uid://bdel68etr8anc" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Fast.res" id="19_s7x7m"]
 [ext_resource type="Animation" uid="uid://cxbyc33blvcn4" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Med.res" id="20_lubst"]
-[ext_resource type="Animation" uid="uid://754eppqj88yl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Goal_Victory_1.res" id="20_pk118"]
-[ext_resource type="Animation" uid="uid://0uhabx4ho8nl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Goal_Victory_1_Loop.res" id="21_ryel2"]
+[ext_resource type="Animation" uid="uid://cv5enjvn2hf7w" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Goal_Victory_1.res" id="20_pk118"]
+[ext_resource type="Animation" uid="uid://brvmedfsmtn7i" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Goal_Victory_1_Loop.res" id="21_ryel2"]
 [ext_resource type="Animation" uid="uid://cvmgbrevvikc6" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Slow.res" id="21_uhw87"]
-[ext_resource type="Animation" uid="uid://bs1pdxtjr6s7e" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Goal_Victory_1_ToIdle.res" id="22_5adve"]
+[ext_resource type="Animation" uid="uid://drug7kcxgjepw" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Goal_Victory_1_ToIdle.res" id="22_5adve"]
 [ext_resource type="Animation" uid="uid://ccgjdo0ijb8ww" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Fast.res" id="22_tpq67"]
 [ext_resource type="Animation" uid="uid://cqjnufuxm107h" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Med.res" id="23_4e8aa"]
 [ext_resource type="Animation" uid="uid://bdishkojhbhyt" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Slow.res" id="24_yert7"]
@@ -70,6 +57,7 @@
 [ext_resource type="Animation" uid="uid://b112r0upkal77" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move4_TopRun_Left.res" id="50_cw8oc"]
 [ext_resource type="Animation" uid="uid://d2itg3b4mos4v" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move4_TopRun_Right.res" id="51_wewgf"]
 [ext_resource type="Animation" uid="uid://bh7ljq7080leh" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move5_MaxRun.res" id="52_hh6f3"]
+[ext_resource type="Animation" uid="uid://07cq32br1uvl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle_To_Jog.res" id="52_tpq67"]
 [ext_resource type="Animation" uid="uid://dnee3o4122lbi" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move5_MaxRun_Left.res" id="53_qtqml"]
 [ext_resource type="Animation" uid="uid://bihhno0ht1jna" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move5_MaxRun_Right.res" id="54_kjkoy"]
 [ext_resource type="Animation" uid="uid://blgoscqwfv7n" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/PHYSICS_Ears_Additive.res" id="55_ng4f0"]
@@ -101,7 +89,7 @@
 [ext_resource type="Animation" uid="uid://cn061la3ddmw3" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Walk_Left_To_Idle.res" id="81_00c4v"]
 [ext_resource type="Animation" uid="uid://t13g1lu3au2m" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Walk_Right_To_Idle.res" id="82_jnqo0"]
 [ext_resource type="Animation" uid="uid://wq7t6l2ypuhr" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallCling_Enter.res" id="83_tev37"]
-[ext_resource type="Animation" uid="uid://cshradaw4n113" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallBonk.res" id="84_k1yeb"]
+[ext_resource type="Animation" uid="uid://chf1ebf44jsjv" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallBonk.res" id="84_k1yeb"]
 [ext_resource type="Animation" uid="uid://xq8mionyg24j" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallCling_Loop.res" id="84_me3yv"]
 [ext_resource type="Animation" uid="uid://du6h3krlqvmx4" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallKick_Cling.res" id="85_8tsdp"]
 [ext_resource type="Animation" uid="uid://du3lkupynf63e" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallKick_Left.res" id="86_ve4lw"]
@@ -109,11 +97,26 @@
 [ext_resource type="Animation" uid="uid://551v5t04f466" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallRun_Left.res" id="88_2kyaf"]
 [ext_resource type="Animation" uid="uid://b4lk72i2rd1ip" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/WallRun_Right.res" id="89_0pl0n"]
 [ext_resource type="Animation" uid="uid://b6q4m7jquk2tb" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/_POSES_VictoryPoseRender.res" id="90_stbfs"]
+[ext_resource type="Animation" uid="uid://ttlpihomi805" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards.res" id="Grind_Backwards"]
+[ext_resource type="Animation" uid="uid://be138v0dd1tnl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Crouch.res" id="Grind_Backwards_Crouch"]
+[ext_resource type="Animation" uid="uid://cv2fq5an6qrjy" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Crouch_Lean_L.res" id="Grind_Backwards_Crouch_Lean_L"]
+[ext_resource type="Animation" uid="uid://woangsebto0d" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Crouch_Lean_R.res" id="Grind_Backwards_Crouch_Lean_R"]
+[ext_resource type="Animation" uid="uid://cjyse37qn0ti8" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Lean_L.res" id="Grind_Backwards_Lean_L"]
+[ext_resource type="Animation" uid="uid://dls8u2dh2rb2d" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Backwards_Lean_R.res" id="Grind_Backwards_Lean_R"]
+[ext_resource type="Animation" uid="uid://1s0k0h5wotvl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards.res" id="Grind_Forwards"]
+[ext_resource type="Animation" uid="uid://bdbvlklchg45e" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Crouch.res" id="Grind_Forwards_Crouch"]
+[ext_resource type="Animation" uid="uid://2x5sgpyhe6s8" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Crouch_Lean_L.res" id="Grind_Forwards_Crouch_Lean_L"]
+[ext_resource type="Animation" uid="uid://biibvmuyyacrh" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Crouch_Lean_R.res" id="Grind_Forwards_Crouch_Lean_R"]
+[ext_resource type="Animation" uid="uid://7x6oy8ygpbep" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Lean_L.res" id="Grind_Forwards_Lean_L"]
+[ext_resource type="Animation" uid="uid://cgw1qd64p1a7a" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Lean_R.res" id="Grind_Forwards_Lean_R"]
+[ext_resource type="Animation" uid="uid://bbdddbslj3l8a" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Panic_L.res" id="Grind_Panic_L"]
+[ext_resource type="Animation" uid="uid://cmn5ef0jpq7se" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Panic_R.res" id="Grind_Panic_R"]
 
 [resource]
 _data = {
 &"BrakeStop": ExtResource("1_02h5a"),
 &"BrakeStop_End": ExtResource("2_cgcax"),
+&"BrakeStop_End_Reverse": ExtResource("3_uhw87"),
 &"BrakeStop_Enter": ExtResource("3_k1yeb"),
 &"CAMMOD_Quills_Left": ExtResource("4_887fa"),
 &"CAMMOD_Quills_Right": ExtResource("5_62pqb"),
@@ -134,26 +137,26 @@ _data = {
 &"Goal_Victory_1": ExtResource("20_pk118"),
 &"Goal_Victory_1_Loop": ExtResource("21_ryel2"),
 &"Goal_Victory_1_ToIdle": ExtResource("22_5adve"),
-&"Grind_Forwards": ExtResource("Grind_Forwards"),
-&"Grind_Forwards_Crouch": ExtResource("Grind_Forwards_Crouch"),
-&"Grind_Forwards_Lean_L": ExtResource("Grind_Forwards_Lean_L"),
-&"Grind_Forwards_Lean_R": ExtResource("Grind_Forwards_Lean_R"),
-&"Grind_Forwards_Crouch_Lean_L": ExtResource("Grind_Forwards_Crouch_Lean_L"),
-&"Grind_Forwards_Crouch_Lean_R": ExtResource("Grind_Forwards_Crouch_Lean_R"),
 &"Grind_Backwards": ExtResource("Grind_Backwards"),
 &"Grind_Backwards_Crouch": ExtResource("Grind_Backwards_Crouch"),
-&"Grind_Backwards_Lean_L": ExtResource("Grind_Backwards_Lean_L"),
-&"Grind_Backwards_Lean_R": ExtResource("Grind_Backwards_Lean_R"),
 &"Grind_Backwards_Crouch_Lean_L": ExtResource("Grind_Backwards_Crouch_Lean_L"),
 &"Grind_Backwards_Crouch_Lean_R": ExtResource("Grind_Backwards_Crouch_Lean_R"),
-&"Grind_Panic_L": ExtResource("Grind_Panic_L"),
-&"Grind_Panic_R": ExtResource("Grind_Panic_R"),
 &"Grind_Backwards_Fast": ExtResource("19_s7x7m"),
+&"Grind_Backwards_Lean_L": ExtResource("Grind_Backwards_Lean_L"),
+&"Grind_Backwards_Lean_R": ExtResource("Grind_Backwards_Lean_R"),
 &"Grind_Backwards_Med": ExtResource("20_lubst"),
 &"Grind_Backwards_Slow": ExtResource("21_uhw87"),
+&"Grind_Forwards": ExtResource("Grind_Forwards"),
+&"Grind_Forwards_Crouch": ExtResource("Grind_Forwards_Crouch"),
+&"Grind_Forwards_Crouch_Lean_L": ExtResource("Grind_Forwards_Crouch_Lean_L"),
+&"Grind_Forwards_Crouch_Lean_R": ExtResource("Grind_Forwards_Crouch_Lean_R"),
 &"Grind_Forwards_Fast": ExtResource("22_tpq67"),
+&"Grind_Forwards_Lean_L": ExtResource("Grind_Forwards_Lean_L"),
+&"Grind_Forwards_Lean_R": ExtResource("Grind_Forwards_Lean_R"),
 &"Grind_Forwards_Med": ExtResource("23_4e8aa"),
 &"Grind_Forwards_Slow": ExtResource("24_yert7"),
+&"Grind_Panic_L": ExtResource("Grind_Panic_L"),
+&"Grind_Panic_R": ExtResource("Grind_Panic_R"),
 &"Grind_Switch_Land": ExtResource("25_52kb7"),
 &"Grind_Switch_Left": ExtResource("26_8g4fd"),
 &"Grind_Switch_Right": ExtResource("27_cfac5"),
@@ -162,6 +165,7 @@ _data = {
 &"Hurt_DeadFall": ExtResource("30_a6akx"),
 &"Hurt_Forwards": ExtResource("31_4omip"),
 &"Idle": ExtResource("32_pbcky"),
+&"Idle_To_Jog": ExtResource("52_tpq67"),
 &"Idle_To_Walk": ExtResource("33_wlnys"),
 &"Idle_Wait_1": ExtResource("34_cyg6b"),
 &"Jump": ExtResource("35_u7il8"),

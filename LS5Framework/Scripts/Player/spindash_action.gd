@@ -51,12 +51,18 @@ enum AirSpindashMode { LEGACY, DROP_DASH }
 @export var spindash_rail_max_launch_speed: float = 95.0
 ## Preserves entry speed above the charge result for Drop-Dash, or above the maximum launch speed for ground and rail spindashes.
 @export var spindash_preserve_entry_speed_above_max: bool = true
+## Outward speed added along the wall normal when an uphill spindash release detaches.
+@export_range(0.0, 40.0, 0.5, "or_greater", "suffix:m/s") var spindash_wall_release_outward_speed: float = 30.0
+## Initial front-flip speed on uphill wall release when airborne torque is enabled.
+@export_range(0.0, 720.0, 5.0, "or_greater", "suffix:°/s") var spindash_wall_release_flip_speed_deg: float = 480.0
 
 @export_subgroup("Movement/Charge")
 @export var spindash_charge_decel: float = 18.0
 @export var spindash_charge_decel_unheld: float = 110.0
 ## Surface-relative speed at or below which grounded charge movement stops completely.
 @export var spindash_charge_stop_speed: float = 1.0
+## Time a charging player can stay below the adhesion speed on a wall or ceiling.
+@export_range(0.0, 5.0, 0.01, "or_greater", "suffix:s") var spindash_charge_adhesion_grace_time: float = 2.5
 @export var spindash_turn_penalty_disable_time: float = 0.5
 @export var spindash_jump_speed: float = 30.0
 
@@ -559,10 +565,21 @@ func _trigger_release(with_jump: bool) -> void:
 		pending_release_speed = speed
 	ground_action1_press_valid = false
 	if not with_jump:
-		emit_profile_route_event(
-			CharacterProfileManager.ROUTE_EVENT_COMPLETED,
-			{"reason": &"spindash_completed", "source_action": action_id}
-		)
+		_emit_release_completed()
+
+
+func finish_rail_drop_dash() -> void:
+	turn_free_timer = maxf(spindash_turn_penalty_disable_time, 0.0)
+	owner_player._sync_spindash_state_from_action()
+	owner_player._play_spindash_release_sfx()
+	_emit_release_completed()
+
+
+func _emit_release_completed() -> void:
+	emit_profile_route_event(
+		CharacterProfileManager.ROUTE_EVENT_COMPLETED,
+		{"reason": &"spindash_completed", "source_action": action_id}
+	)
 
 
 func _perform_spindash_jump(world_up: Vector3) -> void:
@@ -621,10 +638,7 @@ func _apply_air_release(world_up: Vector3) -> void:
 	ground_action1_press_valid = false
 	turn_free_timer = max(spindash_turn_penalty_disable_time, 0.0)
 	owner_player._play_spindash_release_sfx()
-	emit_profile_route_event(
-		CharacterProfileManager.ROUTE_EVENT_COMPLETED,
-		{"reason": &"spindash_completed", "source_action": action_id}
-	)
+	_emit_release_completed()
 
 
 func get_input_prompt_stage() -> InputPromptStage:

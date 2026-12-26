@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VaneDialogueSequence" format=3 uid="uid://ftlh4dtpi0c8"]
+
+[ext_resource type="Script" uid="uid://bwhm38cncbs7u" path="res://LS5Framework/Objects/Dialogue/DialogueSequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://dbbbl2ytmves0" path="res://LS5Framework/Objects/Dialogue/DialogueLine.gd" id="2"]
+
+[sub_resource type="Resource" id="Welcome"]
+script = ExtResource("2")
+speaker_name = "Lookout"
+localization_key = &"DIALOGUE_SAMPLE_LOOKOUT_WELCOME"
+fallback_text = "Wanna be a high-roller?  Take those big ramps at high speed!"
+requires_speaker = true
+
+[sub_resource type="Resource" id="Advice"]
+script = ExtResource("2")
+speaker_name = "Lookout"
+localization_key = &"DIALOGUE_SAMPLE_LOOKOUT_ADVICE"
+fallback_text = "The faster you enter, the further you launch!"
+advance_mode = 1
+duration = 3.5
+contexts = 3
+
+[sub_resource type="Resource" id="Farewell"]
+script = ExtResource("2")
+speaker_name = "Lookout"
+localization_key = &"DIALOGUE_SAMPLE_LOOKOUT_FAREWELL"
+fallback_text = "Once you're up there, it's going to be tough to keep your footing. Keep your reflexes sharp!"
+
+[resource]
+script = ExtResource("1")
+lines = Array[ExtResource("2")]([SubResource("Welcome"), SubResource("Advice"), SubResource("Farewell")])

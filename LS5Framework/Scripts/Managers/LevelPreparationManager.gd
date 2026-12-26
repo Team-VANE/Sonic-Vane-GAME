@@ -49,14 +49,15 @@ func _check_direct_level_start() -> void:
 	if tree.get_first_node_in_group(&"LevelManager") or tree.get_first_node_in_group(&"NetworkSession"):
 		return
 	var placements: Script = load("res://LS5Framework/Scripts/World/LevelPlacements.gd")
-	var sidecar: String = placements.sidecar_for_scene(level.scene_file_path)
+	var explicit_sidecar: String = ""
 	for entry: Dictionary in LevelCatalog.load_level_entries("res://LS5Framework/Scenes/Levels"):
 		var entry_path: String = entry.get("level_scene", entry.get("scene", ""))
 		if entry_path.begins_with("uid://"):
 			entry_path = ResourceUID.ensure_path(entry_path)
 		if entry_path == level.scene_file_path:
-			sidecar = entry.get("placements_file", "")
+			explicit_sidecar = entry.get("placements_file", "")
 			break
+	var sidecar: String = placements.sidecar_for_scene(level.scene_file_path, explicit_sidecar)
 	if placements.has_spawn_record(sidecar):
 		SpawnPoint.start_direct_level(tree, level)
 

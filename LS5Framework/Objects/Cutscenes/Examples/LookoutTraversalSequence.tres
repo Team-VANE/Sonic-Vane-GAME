@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="VaneCutsceneSequence" format=3 uid="uid://ckbei3tytkqw4"]
+
+[ext_resource type="Script" uid="uid://cbbjs8mhd3eec" path="res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://c55oihl34gekc" path="res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd" id="2"]
+[ext_resource type="Script" uid="uid://bwhm38cncbs7u" path="res://LS5Framework/Objects/Dialogue/DialogueSequence.gd" id="3"]
+[ext_resource type="Script" uid="uid://dbbbl2ytmves0" path="res://LS5Framework/Objects/Dialogue/DialogueLine.gd" id="4"]
+
+[sub_resource type="Resource" id="Approach"]
+script = ExtResource("2")
+id = &"walk_to_lookout"
+kind = 3
+start = 0.2
+marker = &"player_mark"
+traversal_speed = 4.0
+
+[sub_resource type="Resource" id="Shot"]
+script = ExtResource("2")
+id = &"arrival_shot"
+start = 0.25
+duration = 1.0
+marker = &"close_shot"
+
+[sub_resource type="Resource" id="Buddy"]
+script = ExtResource("4")
+speaker_role = &"buddy"
+fallback_text = "We're here!"
+duration = 1.4
+requires_speaker = true
+
+[sub_resource type="Resource" id="Guide"]
+script = ExtResource("4")
+speaker_role = &"guide"
+speaker_name = "Lookout"
+fallback_text = "You made it. The way ahead is clear."
+duration = 2.4
+requires_absent_role = &"buddy"
+
+[sub_resource type="Resource" id="ArrivalDialogue"]
+script = ExtResource("3")
+lines = Array[ExtResource("4")]([SubResource("Buddy"), SubResource("Guide")])
+
+[sub_resource type="Resource" id="Arrival"]
+script = ExtResource("2")
+id = &"arrival_dialogue"
+kind = 2
+start = 0.25
+duration = 2.5
+dialogue = SubResource("ArrivalDialogue")
+dialogue_timing = 1
+
+[resource]
+script = ExtResource("1")
+duration = 3.0
+required_roles = Array[StringName]([&"player", &"guide"])
+dialogue_flags = PackedStringArray()
+beats = Array[ExtResource("2")]([SubResource("Approach"), SubResource("Shot"), SubResource("Arrival")])

@@ -211,7 +211,7 @@ func _process_collisions_for_attachment(v_before: Vector3, p_before: Vector3, de
 
 		# Check for water surface landing (classic water running).
 		var is_water: bool = p._is_water_collider(collider)
-		var can_land_water: bool = p._can_land_on_water_surface(v_before, hit_normal)
+		var can_land_water: bool = is_water and p._can_land_on_water_surface(v_before, hit_normal)
 		can_land_water = can_land_water and p._water_module.can_run_on_collider(collider, hit_normal)
 		if _is_low_speed_detach_reattach_blocked(hit_normal, world_up):
 			can_land_water = false
@@ -227,14 +227,9 @@ func _process_collisions_for_attachment(v_before: Vector3, p_before: Vector3, de
 			p._dbg_radial_result = "water_landing"
 			p._loop_forward_dir = Vector3.ZERO
 
-			p._pending_landing_velocity = p._apply_water_surface_landing_speed_penalty(
-				v_before,
-				p.surface_normal
-			)
-			p._pending_landing_has_velocity = true
+			_queue_surface_landing(v_before, p.world_to_movement_velocity(hit_velocity), true)
 
 			p._bounce_state = p.BounceState.NONE
-			p.reset_flight_timer_to_max()
 			break
 		elif is_water and p.debug_mode_enabled:
 			var metrics: Dictionary = PlayerMath.compute_radial_landing_metrics(v_before, hit_normal)
@@ -281,7 +276,6 @@ func _process_collisions_for_attachment(v_before: Vector3, p_before: Vector3, de
 			p._radial_attach_this_frame = p._dbg_radial_result == "accepted"
 			p._dbg_radial_result = "attached" if p._radial_attach_this_frame else "floor_landing"
 			p._loop_forward_dir = Vector3.ZERO
-			p.reset_flight_timer_to_max()
 
 			var landing_velocity: Vector3 = v_before
 			if was_stomp:
@@ -298,8 +292,9 @@ func _process_collisions_for_attachment(v_before: Vector3, p_before: Vector3, de
 					p.stomp_land_horizontal_subtract
 				)
 
-			p._pending_landing_velocity = landing_velocity
-			p._pending_landing_has_velocity = true
+			if collider == p._platform_collider_last and p._platform_velocity_last:
+				collider_velocity = p._platform_velocity_last
+			_queue_surface_landing(landing_velocity, collider_velocity)
 			_set_collision_follow_candidate(
 				hit_normal,
 				hit_point,
@@ -409,6 +404,34 @@ func _collision_follow_has_surface_metadata() -> bool:
 	return false
 
 
+func _queue_surface_landing(incoming: Vector3, support: Vector3, water: bool = false) -> void:
+	var p = _owner
+	if water:
+		incoming = p._apply_water_surface_landing_speed_penalty(incoming - support, p.surface_normal) + support
+	p._pending_landing_velocity = incoming
+	p._pending_landing_support_velocity = support
+	p._pending_landing_has_velocity = true
+	p.reset_flight_timer_to_max()
+
+
+func _attach_snap(normal: Vector3, point: Vector3, world_up: Vector3, incoming: Vector3, support: Vector3, water: bool = false) -> void:
+	var p = _owner
+	p.attached = true
+	p.surface_normal = normal
+	p.surface_point = point
+	p._prev_surface_normal = normal
+	if water:
+		p._start_water_surface_running(normal)
+	p._finish_spring_landing_state()
+	p._attachment_immunity = 0.0
+	p._airborne_time = 0.0
+	p._record_attach_state(normal, world_up)
+	p._ground_snap_attached_this_frame = true
+	_queue_surface_landing(incoming, support, water)
+	if water:
+		p.velocity = p._pending_landing_velocity
+
+
 func _try_ground_snap_attach(world_up: Vector3, v_before: Vector3 = Vector3.ZERO, p_before: Vector3 = Vector3.ZERO) -> void:
 	var p = _owner
 	if p.current_action_blocks_surface_attachment():
@@ -435,7 +458,8 @@ func _try_ground_snap_attach(world_up: Vector3, v_before: Vector3 = Vector3.ZERO
 	var up: Vector3 = world_up.normalized()
 	if up.length() < 0.001:
 		up = p._get_gravity_up()
-	if _try_oriented_water_snap(up):
+	var incoming: Vector3 = v_before if v_before else p.velocity
+	if _try_oriented_water_snap(up, incoming):
 		return
 
 	# Only snap if we're close and not moving upward (prevents breaking launches).
@@ -489,19 +513,10 @@ func _try_ground_snap_attach(world_up: Vector3, v_before: Vector3 = Vector3.ZERO
 	var is_water: bool = p._is_water_collider(hit_collider_for_water)
 	if p.debug_mode_enabled and hit_collider_for_water != null:
 		print("[WATER DEBUG] Ground ray hit: %s (is_water=%s)" % [hit_collider_for_water.name, is_water])
-	var can_land: bool = p._can_land_on_water_surface(p.velocity, hit_normal)
+	var can_land: bool = is_water and p._can_land_on_water_surface(incoming, hit_normal)
 	can_land = can_land and p._water_module.can_run_on_collider(hit_collider_for_water, hit_normal)
 	if is_water and can_land:
-		p.velocity = p._apply_water_surface_landing_speed_penalty(p.velocity, hit_normal)
-		p.attached = true
-		p.surface_normal = hit_normal
-		p._prev_surface_normal = hit_normal
-		p._start_water_surface_running(hit_normal)
-		p._finish_spring_landing_state()
-		p._attachment_immunity = 0.0
-		p._airborne_time = 0.0
-		p._record_attach_state(p.surface_normal, world_up)
-		p._ground_snap_attached_this_frame = true
+		_attach_snap(hit_normal, hit_point, up, incoming, p.get_surface_launch_velocity(hit_collider_for_water, hit_point), true)
 		return
 	elif is_water and p.debug_mode_enabled:
 		var metrics: Dictionary = PlayerMath.compute_radial_landing_metrics(p.velocity, hit_normal)
@@ -537,17 +552,7 @@ func _try_ground_snap_attach(world_up: Vector3, v_before: Vector3 = Vector3.ZERO
 	if dist > p.ground_snap_max_distance:
 		return
 
-	p.attached = true
-	p.surface_normal = hit_normal
-	p._prev_surface_normal = hit_normal
-	p._finish_spring_landing_state()
-	p._attachment_immunity = 0.0
-	p._airborne_time = 0.0
-	p._record_attach_state(p.surface_normal, world_up)
-	p._ground_snap_attached_this_frame = true
-	var snap_landing_velocity: Vector3 = v_before if v_before.length() > 0.001 else p.velocity
-	if p._should_land_stationary(hit_normal, snap_landing_velocity):
-		p.velocity = Vector3.ZERO
+	_attach_snap(hit_normal, hit_point, up, incoming, p.get_surface_launch_velocity(hit_collider, hit_point))
 
 
 func _reconcile_grounded_state_after_move(world_up: Vector3) -> void:
@@ -581,6 +586,7 @@ func _reconcile_grounded_state_after_move(world_up: Vector3) -> void:
 
 	var best_normal: Vector3 = Vector3.ZERO
 	var best_point: Vector3 = Vector3.ZERO
+	var best_support: Vector3 = Vector3.ZERO
 	var best_dot: float = -1.0
 	var max_angle: float = max(p.grounded_state_reconcile_max_angle_deg, 0.0)
 	if p.surface_preview_enabled:
@@ -615,27 +621,18 @@ func _reconcile_grounded_state_after_move(world_up: Vector3) -> void:
 			best_dot = dot_up
 			best_normal = n
 			best_point = col.get_position()
+			best_support = p.world_to_movement_velocity(col.get_collider_velocity())
 
 	if best_normal.length() < 0.001:
 		return
 	if _is_low_speed_detach_reattach_blocked(best_normal, up):
 		return
 
-	p.attached = true
-	p.surface_normal = best_normal
-	p.surface_point = best_point
-	p._prev_surface_normal = best_normal
-	p._finish_spring_landing_state()
-	p._attachment_immunity = 0.0
-	p._airborne_time = 0.0
+	_attach_snap(best_normal, best_point, up, p._pre_slide_velocity, best_support)
 	p._is_falling = false
 	p._falling_without_jump = false
 	p._jumped_from_ground = false
 	p._loop_forward_dir = Vector3.ZERO
-	p._ground_snap_attached_this_frame = true
-	p._record_attach_state(p.surface_normal, up)
-	if p._should_land_stationary(best_normal, p._pre_slide_velocity):
-		p.velocity = Vector3.ZERO
 	p._clear_coyote_jump_window()
 	p._reset_fall_air_decel_ramp()
 	p._reset_air_top_speed_ramp()
@@ -1721,6 +1718,7 @@ func _update_attachment_state_after_move(delta: float) -> void:
 	p._collision_support_normal = p.surface_normal if p.attached else Vector3.ZERO
 
 	if not p.attached:
+		p._low_speed_adhesion_elapsed = 0.0
 		return
 
 	if p._follow_hit:
@@ -1748,6 +1746,7 @@ func _update_attachment_state_after_move(delta: float) -> void:
 					p._follow_normal = Vector3.ZERO
 
 		if not p._follow_hit:
+			p._low_speed_adhesion_elapsed = 0.0
 			if not p._surface_launch_adhesion_active() and not p._radial_attach_this_frame:
 				_start_detach(p.surface_normal, world_up)
 			if p.attached:
@@ -1760,20 +1759,22 @@ func _update_attachment_state_after_move(delta: float) -> void:
 			p.surface_point,
 			p._follow_point
 		)
-		var can_attach: bool = _can_stay_attached(
-			raw_n,
-			world_up,
-			p._follow_collider_last,
-			p._follow_collider_shape_last
-		)
 		var follow_is_water: bool = p._is_water_collider(p._follow_collider_last)
 		if follow_is_water and not p._water_module.can_run_on_collider(p._follow_collider_last, raw_n):
 			p._drop_from_water_surface(raw_n)
 			return
-
+		var can_attach: bool = _can_stay_attached(
+			raw_n,
+			world_up,
+			p._follow_collider_last,
+			p._follow_collider_shape_last,
+			delta
+		)
 		if not can_attach:
+			if p._pending_low_speed_detach_block:
+				_start_detach(p.surface_normal, world_up)
+				return
 			if p._radial_attach_this_frame:
-				p._pending_low_speed_detach_block = false
 				p._record_attach_state(p.surface_normal, world_up)
 				return
 
@@ -1851,6 +1852,7 @@ func _update_attachment_state_after_move(delta: float) -> void:
 		var dot_nd2: float = clamp(prev_n.dot(final_n), -1.0, 1.0)
 		p._normal_delta_angle_deg = rad_to_deg(acos(dot_nd2))
 	else:
+		p._low_speed_adhesion_elapsed = 0.0
 		if p._surface_launch_adhesion_active():
 			# Forced adhesion keeps attachment when the follow ray misses.
 			pass
@@ -1863,7 +1865,7 @@ func _update_attachment_state_after_move(delta: float) -> void:
 		p._record_attach_state(p.surface_normal, world_up)
 
 
-func _try_oriented_water_snap(world_up: Vector3) -> bool:
+func _try_oriented_water_snap(world_up: Vector3, incoming: Vector3) -> bool:
 	var p = _owner
 	var player_up: Vector3 = p.get_up_vector().normalized()
 	if player_up.length_squared() < 0.001 or player_up.dot(world_up) > 0.999:
@@ -1884,23 +1886,13 @@ func _try_oriented_water_snap(world_up: Vector3) -> bool:
 	var normal: Vector3 = hit.normal.normalized()
 	if p.velocity.dot(normal) > 1.0:
 		return false
-	if not p._can_land_on_water_surface(p.velocity, normal) or not p._water_module.can_run_on_collider(collider, normal):
+	if not p._can_land_on_water_surface(incoming, normal) or not p._water_module.can_run_on_collider(collider, normal):
 		return false
 	if p._is_surface_alignment_rejected(collider, normal, world_up, int(hit.get("shape", -1))):
 		return false
 	if _is_low_speed_detach_reattach_blocked(normal, player_up):
 		return false
-	p.velocity = p._apply_water_surface_landing_speed_penalty(p.velocity, normal)
-	p.attached = true
-	p.surface_normal = normal
-	p.surface_point = hit.position
-	p._prev_surface_normal = normal
-	p._start_water_surface_running(normal)
-	p._finish_spring_landing_state()
-	p._attachment_immunity = 0.0
-	p._airborne_time = 0.0
-	p._record_attach_state(normal, world_up)
-	p._ground_snap_attached_this_frame = true
+	_attach_snap(normal, hit.position, world_up, incoming, p.get_surface_launch_velocity(collider, hit.position), true)
 	return true
 
 
@@ -1982,10 +1974,17 @@ func _can_stay_attached(
 	smoothed_normal: Vector3,
 	world_up: Vector3,
 	collider: Object = null,
-	collider_shape_index: int = -1
+	collider_shape_index: int = -1,
+	retention_delta: float = -1.0
 ) -> bool:
 	var p = _owner
-	p._pending_low_speed_detach_block = false
+	var previous_low_speed_time: float = p._low_speed_adhesion_elapsed
+	if retention_delta >= 0.0:
+		if p._low_speed_adhesion_charging != p._spindash_charging:
+			previous_low_speed_time = 0.0
+		p._low_speed_adhesion_charging = p._spindash_charging
+		p._low_speed_adhesion_elapsed = 0.0
+		p._pending_low_speed_detach_block = false
 	if smoothed_normal.length() < 0.001:
 		return false
 	if p._is_surface_alignment_rejected(
@@ -2088,6 +2087,13 @@ func _can_stay_attached(
 	p._dbg_required_adhesion_speed = required_tan_speed
 
 	if v_tan_speed < required_tan_speed:
+		# Only the selected follow contact advances the grace period.
+		if retention_delta < 0.0:
+			return p.attached
+		p._low_speed_adhesion_elapsed = previous_low_speed_time + retention_delta
+		var grace_time: float = p.spindash_charge_adhesion_grace_time if p._spindash_charging else p.low_speed_adhesion_grace_time
+		if p._low_speed_adhesion_elapsed + 0.000001 < grace_time:
+			return true
 		p._pending_low_speed_detach_block = true
 		p._pending_low_speed_detach_block_angle_deg = surf_angle_deg
 		return false

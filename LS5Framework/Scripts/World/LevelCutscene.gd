@@ -78,6 +78,7 @@ var _hidden_hud: CanvasLayer
 var _skip_layer: CanvasLayer
 var _skip_prompt: HeldButtonPrompt
 var _skip_hold_time: float = 0.0
+var _skip_trigger_player: Node3D
 var _skip_visible_time: float = 0.0
 var _skip_uses_controller: bool = false
 var _skip_device: int = -1
@@ -161,6 +162,7 @@ func play_for(player: PlayerController) -> bool:
 func skip() -> void:
 	if not _running or not skippable:
 		return
+	_skip_trigger_player = _player
 	# Apply the final frame and its keys without replaying intervening cues.
 	timeline.seek(timeline.current_animation_length, true)
 	if _gameplay_active and gameplay_skip_pose and is_instance_valid(_player):
@@ -429,6 +431,10 @@ func _notification(what: int) -> void:
 
 func _on_body_entered(body: Node3D) -> void:
 	if body is PlayerController and body.is_in_group(&"Player"):
+		if body == _skip_trigger_player:
+			if Input.is_action_pressed(SKIP_ACTION):
+				return
+			_skip_trigger_player = null
 		play_for.call_deferred(body)
 
 

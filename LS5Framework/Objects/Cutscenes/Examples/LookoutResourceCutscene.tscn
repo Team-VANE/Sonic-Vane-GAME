@@ -1,0 +1,65 @@
+[gd_scene format=3 uid="uid://cjowxxde53x4u"]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/LevelCutscene.tscn" id="1"]
+[ext_resource type="Script" uid="uid://7vgnr3pwphjw" path="res://LS5Framework/Objects/Cutscenes/ResourceCutscene.gd" id="2"]
+[ext_resource type="Resource" uid="uid://rv8ub7gfn4yb" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutSequence.tres" id="3"]
+[ext_resource type="PackedScene" uid="uid://drslkudo7io6d" path="res://LS5Framework/Objects/Dialogue/Examples/LookoutNPC.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Dialogue/DialogueRunner.tscn" id="5"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_3ast2"]
+resource_local_to_scene = true
+size = Vector3(4, 3, 2.4)
+
+[sub_resource type="Animation" id="Animation_cvqme"]
+resource_local_to_scene = true
+resource_name = "Cutscene"
+length = 1.5
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_h6urp"]
+resource_local_to_scene = true
+_data = {
+&"Cutscene": SubResource("Animation_cvqme")
+}
+
+[node name="LookoutResourceCutscene" unique_id=142164079 node_paths=PackedStringArray("dialogue_runner") instance=ExtResource("1")]
+script = ExtResource("2")
+sequence_data = ExtResource("3")
+marker_paths = Dictionary[StringName, NodePath]({
+&"close_shot": NodePath("CloseShot"),
+&"player_mark": NodePath("PlayerMark"),
+&"wide_shot": NodePath("WideShot")
+})
+dialogue_runner = NodePath("DialogueRunner")
+actor_paths = Dictionary[StringName, NodePath]({
+&"guide": NodePath("Lookout")
+})
+
+[node name="Trigger" parent="." index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="CollisionShape3D" parent="Trigger" index="0"]
+shape = SubResource("BoxShape3D_3ast2")
+
+[node name="PlayerPose" parent="." index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="ShotCamera" parent="." index="3"]
+transform = Transform3D(0.79304796, -0.1507084, 0.59022194, 0, 0.9689124, 0.24740396, -0.60915923, -0.19620322, 0.76839405, 4, 2.7, 5.2)
+
+[node name="AnimationPlayer" parent="." index="4"]
+libraries/ = SubResource("AnimationLibrary_h6urp")
+
+[node name="Lookout" parent="." index="5" unique_id=1664127495 instance=ExtResource("4")]
+transform = Transform3D(-1, 0, -3.2584137e-07, 0, 1, 0, 3.2584137e-07, 0, -1, 0, 0, -3.5)
+dialogue = null
+
+[node name="DialogueRunner" parent="." index="6" unique_id=393201154 instance=ExtResource("5")]
+
+[node name="PlayerMark" type="Marker3D" parent="." index="7" unique_id=860862071]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -2)
+
+[node name="WideShot" type="Marker3D" parent="." index="8" unique_id=287517303]
+transform = Transform3D(0.7960838, -0.14972551, 0.5863726, 0, 0.9689124, 0.24740396, -0.6051864, -0.1969543, 0.7713355, 4, 2.7, 3.5)
+
+[node name="CloseShot" type="Marker3D" parent="." index="9" unique_id=1907363830]
+transform = Transform3D(0.6371511, -0.1455609, 0.75686884, 0, 0.9820042, 0.1888589, -0.7707389, -0.12033166, 0.6256851, 2.8, 2.1, -0.6)

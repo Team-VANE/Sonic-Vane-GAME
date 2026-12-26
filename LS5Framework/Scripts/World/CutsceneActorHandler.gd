@@ -5,6 +5,8 @@ class_name CutsceneActorHandler
 const ActorProfile = preload("res://LS5Framework/Scripts/World/CutsceneActorProfile.gd")
 const CUTSCENE_LIBRARY: StringName = &"CutscenePose"
 
+signal dialogue_context_ended
+
 ## Scene-specific cue overrides for roles such as player or guide.
 @export var role_profiles: Dictionary[StringName, ActorProfile] = {}
 ## Scene-specific cue overrides keyed by character settings ID.
@@ -30,6 +32,7 @@ func begin(actors: Dictionary[StringName, Node3D], player_motion: Dictionary[Str
 
 
 func end() -> void:
+	var was_active: bool = _active
 	_active = false
 	set_gameplay_player(null, [])
 	for actor: Node3D in _action_actors:
@@ -50,6 +53,8 @@ func end() -> void:
 	_mixers.clear()
 	_actors = {}
 	_player_motion = {}
+	if was_active:
+		dialogue_context_ended.emit()
 
 
 func set_gameplay_player(player: PlayerController, filter: Array[NodePath]) -> void:
@@ -167,6 +172,19 @@ func play_dialogue_clip(role: StringName, clip: AudioStream) -> bool:
 	state["stream"] = clip
 	_voices[voice] = state
 	return true
+
+
+func stop_dialogue_clip(role: StringName, clip: AudioStream) -> void:
+	var voice: Node = _dialogue_player(role)
+	if not voice or not _voices.has(voice):
+		return
+	var state: Dictionary = _voices[voice]
+	if state.stream != clip:
+		return
+	if voice.stream == clip:
+		voice.stop()
+	voice.process_mode = state.process_mode
+	_voices.erase(voice)
 
 
 func supports_action(role: StringName, cue: StringName) -> bool:

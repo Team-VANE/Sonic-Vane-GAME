@@ -15,13 +15,27 @@
 [ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/PlayerTraversalCutscene.tscn" id="12_traversal"]
 [ext_resource type="PackedScene" uid="uid://tv0po3o5gntd" path="res://LS5Framework/Objects/Switch/SwitchBall.tscn" id="12_wd6wu"]
 [ext_resource type="PackedScene" path="res://LS5Framework/Objects/FloorButton/FloorButton.tscn" id="13_j5hr3"]
+[ext_resource type="PackedScene" uid="uid://drslkudo7io6d" path="res://LS5Framework/Objects/Dialogue/Examples/LookoutNPC.tscn" id="16_w2w0n"]
+[ext_resource type="PackedScene" uid="uid://37gsk4ovqoao" path="res://LS5Framework/Objects/Dialogue/Examples/ConversationNPC.tscn" id="17_l1edh"]
+[ext_resource type="PackedScene" uid="uid://cjowxxde53x4u" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutResourceCutscene.tscn" id="18_ussg3"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_p60sg"]
 size = Vector3(29, 17, 2)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_j5hr3"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_ussg3"]
 resource_local_to_scene = true
 size = Vector3(4, 3, 2.4)
+
+[sub_resource type="Animation" id="Animation_abohs"]
+resource_local_to_scene = true
+resource_name = "Cutscene"
+length = 1.5
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_abohs"]
+resource_local_to_scene = true
+_data = {
+&"Cutscene": SubResource("Animation_abohs")
+}
 
 [node name="TestLevel" type="Node3D" unique_id=8420253]
 
@@ -91,21 +105,33 @@ activation_target_paths = Array[NodePath]([NodePath("../SlidingGate")])
 
 [node name="Cutscenes" type="Node3D" parent="." unique_id=1484069131]
 
+[node name="Label Cutscene Test" type="Label3D" parent="Cutscenes" unique_id=169244264]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 76.18559, 8.405531, 99.274086)
+pixel_size = 0.05
+text = "Cutscene Test
+(playbackmodel)
+		v"
+
 [node name="RhinoEncounter" parent="Cutscenes" unique_id=624970742 node_paths=PackedStringArray("gameplay_skip_pose") instance=ExtResource("11_cutscene")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.1, 0, 17.5)
+dialogue_advance_action = &"interact"
 gameplay_skip_pose = NodePath("PlayerPose")
 
 [node name="Trigger" parent="Cutscenes/RhinoEncounter" index="1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.2, 81)
 
 [node name="CollisionShape3D" parent="Cutscenes/RhinoEncounter/Trigger" index="0"]
-shape = SubResource("BoxShape3D_j5hr3")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.999998, 0, 0)
+shape = SubResource("BoxShape3D_ussg3")
 
 [node name="PlayerPose" parent="Cutscenes/RhinoEncounter" index="2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 
 [node name="ShotCamera" parent="Cutscenes/RhinoEncounter" index="3"]
 transform = Transform3D(0.927863, -0.086938806, 0.3626456, 0, 0.9724457, 0.23312926, -0.37292108, -0.21631199, 0.90229666, 6.8, 4, 8.2)
+
+[node name="AnimationPlayer" parent="Cutscenes/RhinoEncounter" index="4"]
+libraries/ = SubResource("AnimationLibrary_abohs")
 
 [node name="CollisionShape3D" parent="Cutscenes/RhinoEncounter/RhinoMotion/RhinoTank" parent_id_path=PackedInt32Array(624970742, 845003512) index="0" unique_id=2095941330]
 metadata/_enemy_size_base_scale = Vector3(1, 1, 1)
@@ -114,13 +140,17 @@ metadata/_enemy_size_base_scale = Vector3(1, 1, 1)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -4.3)
 
 [node name="Label3D" type="Label3D" parent="Cutscenes/RhinoEncounter" unique_id=900436313]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 15.085592, 8.405531, 81.774086)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 25.085592, 8.405531, 81.774086)
 pixel_size = 0.05
 text = "Cutscene Test
+(Rhino Encounter)
 		v"
 
 [node name="PlayerTraversalCutscene" parent="Cutscenes" unique_id=38180637 instance=ExtResource("12_traversal")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0, 22)
+actor_motion_paths = Dictionary[StringName, NodePath]({})
+stage_player_on_entry = false
+dialogue_advance_action = &"interact"
 
 [node name="JSON Import Label" type="Node3D" parent="." unique_id=676195109]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 388, 34, 57)
@@ -128,6 +158,18 @@ transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 388,
 [node name="Label3D" type="Label3D" parent="JSON Import Label" unique_id=880854949]
 pixel_size = 0.15
 text = ".JSON Import Test"
+
+[node name="LookoutNPC" parent="." unique_id=298045626 instance=ExtResource("16_w2w0n")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 54, 0, 98)
+
+[node name="ConversationNPC" parent="." unique_id=1489185553 instance=ExtResource("17_l1edh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 58, 0, 98)
+
+[node name="LookoutResourceCutscene" parent="." unique_id=1060833959 instance=ExtResource("18_ussg3")]
+transform = Transform3D(1.3113416e-07, 0, 1, 0, 1, 0, -1, 0, 1.3113416e-07, 72, 0, 95)
+actor_motion_paths = Dictionary[StringName, NodePath]({})
+stage_player_on_entry = false
+dialogue_advance_action = &"interact"
 
 [editable path="OBJECTS/IceTest"]
 [editable path="OBJECTS/Checkpoint"]

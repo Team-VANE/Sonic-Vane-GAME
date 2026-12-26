@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://dnsfns6ucd7k3" path="res://LS5Framework/Scripts/Player/SonicPlayer.gd" id="1_sn0px"]
 [ext_resource type="Resource" uid="uid://bh8o6ahl51l7t" path="res://LS5Framework/Characters/Sonic Neo Adventure/SonicNeoAdvAnimationProfile.tres" id="2_animation_profile"]
 [ext_resource type="Resource" uid="uid://vmwfoh52r2oe" path="res://LS5Framework/Characters/Sonic Neo Adventure/SonicNeoAdvCharacterSettingsProfile.tres" id="2_maoer"]
-[ext_resource type="Curve" uid="uid://dnbvh6eivhp0g" path="res://LS5Framework/Characters/Sonic Neo Adventure/Curves/Slowdown_Strength.tres" id="3_77kbs"]
+[ext_resource type="Curve" path="res://LS5Framework/Curves/Water_Surface_Damping.tres" id="3_77kbs"]
 [ext_resource type="Curve" uid="uid://ck313irufwh20" path="res://LS5Framework/Characters/Sonic Neo Adventure/Curves/Accel_Air.tres" id="4_2x12c"]
 [ext_resource type="Resource" uid="uid://cvxe1u503isqj" path="res://LS5Framework/Characters/Sonic Neo Adventure/SonicNeoAdvVisualProfile.tres" id="5_iatkf"]
 [ext_resource type="Curve" uid="uid://bovlusueif8rj" path="res://LS5Framework/Characters/Sonic Neo Adventure/Curves/TurnAngle_Ground.tres" id="7_qs6n6"]
@@ -142,7 +142,7 @@
 [ext_resource type="Curve" uid="uid://cq3jkri17gcsh" path="res://LS5Framework/Characters/Tails/Curves/Slope_Downhill.tres" id="98_i20ek"]
 [ext_resource type="Curve" uid="uid://xfl0xasvkuth" path="res://LS5Framework/Characters/Tails/Curves/Slope_Uphill.tres" id="99_qqlw0"]
 [ext_resource type="Curve" uid="uid://hqybtwuqi7oo" path="res://LS5Framework/Curves/Slope_Gravity_Common.tres" id="100_n7qph"]
-[ext_resource type="Curve" uid="uid://cvidhdhevidth" path="res://LS5Framework/Characters/Tails/Curves/Uphill_Control_Ratio.tres" id="101_xg20j"]
+[ext_resource type="Curve" uid="uid://c2jx567w8o0na" path="res://LS5Framework/Curves/Slope_Propulsion.tres" id="101_xg20j"]
 [ext_resource type="Script" uid="uid://djwj3k1pmt4vy" path="res://LS5Framework/Scripts/Player/fall_action.gd" id="102_j6l7o"]
 [ext_resource type="Script" uid="uid://bn7h5ps2fnql0" path="res://LS5Framework/Scripts/Player/ability_route.gd" id="103_gr7o4"]
 [ext_resource type="Script" uid="uid://dnxmso4vdksfw" path="res://LS5Framework/Scripts/Player/ledge_mantle_ability.gd" id="104_t4l8r"]
@@ -200,10 +200,9 @@
 [ext_resource type="Script" uid="uid://cakdmdepnpccg" path="res://LS5Framework/Characters/Sonic Neo Adventure/Wait02LipSyncTest.gd" id="wait02_lipsync_test"]
 [ext_resource type="Script" uid="uid://wgygkpxv2yyp" path="res://LS5Framework/Scripts/Player/wall_bonk_action.gd" id="wall_bonk_script"]
 
-[sub_resource type="Curve" id="Curve_air_top_speed_slowdown"]
-_limits = [0.0, 1.0, 70.0, 265.0]
-_data = [Vector2(80, 0), 0.0, 0.0, 0, 1, Vector2(221.608, 0), 0.0, 0.012090087, 1, 0]
-point_count = 2
+[sub_resource type="Curve" id="Curve_turn_resistance"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.5, 0), 0.0, 0.0, 0, 0, Vector2(0.72, 0.12), 1.5, 1.5, 0, 0, Vector2(1, 1), 3.5, 0.0, 0, 0]
+point_count = 4
 
 [sub_resource type="Curve" id="Curve_hmwv2"]
 _limits = [0.0, 1.0, 0.0, 190.0]
@@ -308,6 +307,11 @@ _limits = [0.0, 2.0, 0.0, 180.0]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 1, Vector2(15, 1), 0.00092953106, 0.00092953106, 0, 0, Vector2(45.066, 1.05), 0.0042206575, 0.0042206575, 0, 0, Vector2(90, 1.25), 8.251927e-05, 8.251927e-05, 0, 0, Vector2(135, 1.1), -0.0063949577, -0.0063949577, 0, 0, Vector2(180, 1), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="Curve_roll_turn_rate"]
+_limits = [0.0, 1.5, 0.0, 200.0]
+_data = [Vector2(20, 1.4), 0.0, 0.0, 0, 0, Vector2(90, 1), 0.0, 0.0, 0, 0, Vector2(110, 1), 0.0, 0.0, 0, 0, Vector2(180, 0.88), 0.0, 0.0, 0, 0]
+point_count = 4
+
 [sub_resource type="Resource" id="AbilityRoute_sonic_roll_jump"]
 script = ExtResource("103_gr7o4")
 route_id = &"jump"
@@ -326,6 +330,11 @@ target_action = NodePath("../Jump")
 priority = 10
 reason = &"spindash_jump"
 allowed_source_actions = Array[StringName]([&"spindash"])
+
+[sub_resource type="Curve" id="Curve_jump_ascent_speed"]
+_limits = [0.0, 1.5, 0.0, 220.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(35, 1), 0.0, 0.0, 0, 0, Vector2(65, 1.06), 0.0023, 0.0023, 0, 0, Vector2(100, 1.15), 0.0024, 0.0024, 0, 0, Vector2(144, 1.25), 0.0021, 0.0021, 0, 0, Vector2(180, 1.32), 0.0011, 0.0011, 0, 0, Vector2(220, 1.35), 0.0, 0.0, 0, 0]
+point_count = 7
 
 [sub_resource type="Resource" id="AbilityRoute_sonic_jump_homing"]
 script = ExtResource("103_gr7o4")
@@ -463,10 +472,11 @@ movement_correction_drift_multiplier = 2.0
 movement_correction_roll_multiplier = 0.1
 movement_correction_input_away_multiplier = 1.4
 movement_correction_max_combined_strength = 2.0
-top_speed_slowdown_strength = 0.4
-air_top_speed_slowdown_strength = 0.0
-top_speed_slowdown_strength_curve = ExtResource("3_77kbs")
-air_top_speed_slowdown_strength_curve = SubResource("Curve_air_top_speed_slowdown")
+turn_resistance_curve = SubResource("Curve_turn_resistance")
+airborne_velocity_damping_rate = 0.57
+launch_damping_rate = 0.57
+airborne_velocity_damping_curve = SubResource("Curve_hmwv2")
+airborne_velocity_damping_entry_ramp_time = 0.5
 air_accel_curve = ExtResource("4_2x12c")
 air_decel = 25.0
 air_decel_curve = ExtResource("decel_air")
@@ -474,9 +484,6 @@ fast_fall_horizontal_drag_enabled = false
 fast_fall_horizontal_drag_start_speed = 50.0
 fast_fall_horizontal_drag_full_speed = 150.0
 fast_fall_horizontal_drag_max_decel = 10.0
-airborne_velocity_damping_rate = 0.59
-airborne_velocity_damping_curve = SubResource("Curve_hmwv2")
-airborne_velocity_damping_entry_ramp_time = 0.5
 launch_momentum_full_speed = 140.0
 launch_momentum_min_control = 0.05
 launch_momentum_recovery_time = 1.5
@@ -521,7 +528,7 @@ carry_put_down_anim_command = &"Carry_PutDown"
 carry_throw_anim_command = &"Carry_Throw"
 air_turn_angle_curve = ExtResource("9_q3o7c")
 air_turn_sharp_rate_multiplier = 1.1
-air_turn_speed_preservation = 0.0
+air_turn_speed_preservation = 0.25
 air_brake_decel = 85.0
 air_pullback_start_angle_deg = 95.0
 air_pullback_turn_rate_multiplier = 0.25
@@ -603,7 +610,7 @@ water_logic_speed_enabled = true
 water_logic_speed_multiplier = 0.75
 water_logic_speed_preserve_airborne_exit_speed = true
 water_top_speed_multiplier = 0.65
-water_surface_slowdown_strength = 1.0
+water_surface_damping_curve = ExtResource("3_77kbs")
 footstep_player_water = NodePath("ModelRoot/VisualDeformation/Sonic_NeoAdv_Root/PlayerAudio/Footstep_Player_Water")
 water_sounds_player = NodePath("ModelRoot/VisualDeformation/Sonic_NeoAdv_Root/PlayerAudio/Water_Sounds")
 drowning_sounds_player = NodePath("ModelRoot/VisualDeformation/Sonic_NeoAdv_Root/PlayerAudio/Drowning_Player")
@@ -749,6 +756,7 @@ wall_cling_kick_entry_upward_multiplier = 1.45
 [node name="Grounded" type="Node" parent="Abilities" unique_id=2051000001]
 script = ExtResource("92_eyj1t")
 run_top_speed = 144.0
+decel = 30.0
 ground_decel_curve = ExtResource("decel_ground")
 ground_accel_curve = ExtResource("93_ows6n")
 walk_ground_accel_curve = ExtResource("94_hlsp5")
@@ -770,14 +778,14 @@ slope_downhill_accel_curve = ExtResource("98_i20ek")
 slope_uphill_decel = 28.0
 slope_uphill_decel_curve = ExtResource("99_qqlw0")
 slope_gravity_angle_curve = ExtResource("100_n7qph")
-slope_reversal_guard_enabled = false
-slope_reversal_guard_recovery_distance = 150.0
-slope_reversal_guard_momentum_preserve_speed = 200.0
-slope_uphill_control_ratio_curve = ExtResource("101_xg20j")
+slope_propulsion_curve = ExtResource("101_xg20j")
+wall_gravity = 60.0
+low_speed_pull_strength = 1.0
+low_speed_pull_fade_speed = 45.0
 slope_slide_start_angle_deg = 45.0
 skid_enter_min_speed = 15.0
 skid_enter_angle_deg = 148.0
-skid_exit_angle_deg = 158.0
+skid_exit_angle_deg = 135.0
 skid_exit_min_speed = 3.0
 skid_decel = 145.0
 engine_sound_volume_min_db = -55.0
@@ -802,8 +810,9 @@ script = ExtResource("105_hk2ok")
 roll_decel = 4.0
 roll_air_decel = 3.0
 roll_turn_deg_per_sec = 130.0
-roll_top_speed_slowdown_scale = 0.45
-roll_downhill_accel_multiplier = 1.0
+roll_turn_rate_curve = SubResource("Curve_roll_turn_rate")
+roll_air_damping_scale = 0.45
+spindash_roll_gravity_angle_deg = 85.0
 roll_downhill_accel_multiplier_curve = ExtResource("106_rlora")
 roll_uphill_decel_multiplier = 1.0
 roll_uphill_decel_multiplier_curve = ExtResource("107_81ihn")
@@ -826,9 +835,11 @@ drop_dash_air_release_forward_boost = 35.0
 drop_dash_air_release_forward_speed_cap = 165.0
 drop_dash_loop_pitch_range = Vector2(0.8, 1.2)
 spindash_min_launch_speed = 75.0
-spindash_max_launch_speed = 136.0
+spindash_max_launch_speed = 132.0
 drop_dash_max_launch_speed = 148.0
-spindash_rail_max_launch_speed = 125.0
+spindash_rail_max_launch_speed = 132.0
+spindash_wall_release_outward_speed = 60.0
+spindash_wall_release_flip_speed_deg = 800.0
 spindash_charge_decel = 15.0
 spindash_barrier_blast_overcharge_enabled = false
 spindash_barrier_blast_overcharge_cap = 0.5
@@ -888,6 +899,7 @@ rail_balance_lookahead = 0.3
 [node name="Jump" type="Node" parent="Abilities" unique_id=1792721473]
 script = ExtResource("113_yjqh0")
 jump_speed = 38.0
+jump_ascent_speed_curve = SubResource("Curve_jump_ascent_speed")
 coyote_jump_duration = 0.18
 jump_damp_curve = ExtResource("114_71ntx")
 on_air_jump_pressed_homing_action = NodePath("../Homing")

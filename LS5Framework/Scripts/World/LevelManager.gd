@@ -365,7 +365,7 @@ func load_level_by_scene_path(
 	var placements: Array[Dictionary] = []
 	var placement_environment: Dictionary = {}
 	var entry: Dictionary = _get_loading_level_entry(scene_path, &"")
-	var placements_file: String = LevelPlacementsScript.sidecar_for_scene(scene_path) if entry.is_empty() else entry.get("placements_file", "")
+	var placements_file: String = LevelPlacementsScript.sidecar_for_scene(scene_path, entry.get("placements_file", ""))
 	if not placements_file.is_empty():
 		var placements_level_id: String = entry.get("id", "")
 		var placement_result: Dictionary = LevelPlacementsScript.read(placements_file, placements_level_id)

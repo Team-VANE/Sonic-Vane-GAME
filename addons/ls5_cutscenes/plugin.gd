@@ -1,7 +1,7 @@
 @tool
 extends EditorPlugin
 
-const WORKSPACE_NAME: String = "Cutscenes"
+const WORKSPACE_NAME: String = "Cutscene Director"
 
 var _screen: Control
 
@@ -35,6 +35,7 @@ func _make_visible(visible: bool) -> void:
 		_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if _screen:
 		_screen.visible = visible
+		_screen.set_workspace_active(visible)
 
 
 func _on_main_screen_changed(screen_name: String) -> void:

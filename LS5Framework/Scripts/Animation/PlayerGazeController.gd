@@ -42,6 +42,10 @@ const PresentationRoutes = preload("res://LS5Framework/Scripts/Animation/Animati
 @export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m") var debug_forward_line_length: float = 2.0
 
 var _current_target: GazeTarget3D = null
+var _dialogue_gaze_owner: Node
+var _dialogue_gaze_target: Node3D
+var _dialogue_gaze_offset: Vector3 = Vector3.ZERO
+var _dialogue_respect_animation: bool = false
 var animation_tree: AnimationTree = null
 var animation_player: AnimationPlayer = null
 var gaze_modifier: GazeTrackingModifier3D = null
@@ -83,6 +87,13 @@ func _process(delta: float) -> void:
 	if target_available:
 		_last_target_position = _current_target.get_gaze_position()
 	var animation_allowed: bool = _is_current_animation_allowed()
+	if is_instance_valid(_dialogue_gaze_owner) and is_instance_valid(_dialogue_gaze_target) and _dialogue_gaze_target.is_inside_tree():
+		target_available = true
+		var anchor: Vector3 = _dialogue_gaze_target.global_position
+		if _dialogue_gaze_target is GazeTarget3D:
+			anchor = _dialogue_gaze_target.get_gaze_position()
+		_last_target_position = anchor + _dialogue_gaze_target.global_basis * _dialogue_gaze_offset
+		animation_allowed = animation_allowed or not _dialogue_respect_animation
 	_debug_animation_allowed = animation_allowed
 	var desired_weight: float = 1.0 if target_available and animation_allowed else 0.0
 	var blend_speed: float = acquire_speed if desired_weight > _tracking_weight else release_speed
@@ -116,6 +127,17 @@ func set_gaze_target(target: GazeTarget3D) -> void:
 func clear_gaze_target() -> void:
 	_current_target = null
 	_target_hold_remaining = 0.0
+
+
+func set_dialogue_gaze(source: Node, target: Node3D, offset: Vector3, respect_animation: bool) -> void:
+	if target:
+		_dialogue_gaze_owner = source
+		_dialogue_gaze_target = target
+		_dialogue_gaze_offset = offset
+		_dialogue_respect_animation = respect_animation
+	elif _dialogue_gaze_owner == source:
+		_dialogue_gaze_owner = null
+		_dialogue_gaze_target = null
 
 
 func _resolve_references() -> void:

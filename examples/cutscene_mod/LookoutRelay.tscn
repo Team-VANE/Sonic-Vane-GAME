@@ -1,0 +1,46 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutTraversalCutscene.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Gameplay/SpawnPoint.tscn" id="2"]
+[ext_resource type="Resource" path="res://examples/cutscene_mod/LookoutRelaySequence.tres" id="3"]
+
+[sub_resource type="StandardMaterial3D" id="FloorMaterial"]
+albedo_color = Color(0.17, 0.27, 0.32, 1)
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+material = SubResource("FloorMaterial")
+size = Vector3(24, 1, 24)
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(24, 1, 24)
+
+[sub_resource type="Environment" id="Sky"]
+background_mode = 1
+background_color = Color(0.28, 0.42, 0.56, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.75, 0.84, 0.94, 1)
+ambient_light_energy = 0.6
+
+[node name="LookoutRelay" type="Node3D"]
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("Sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, -0.6, 0)
+shadow_enabled = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("FloorShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("FloorMesh")
+
+[node name="PlayerSpawn" parent="." instance=ExtResource("2")]
+position = Vector3(0, 1, 4)
+
+[node name="RelayCutscene" parent="." instance=ExtResource("1")]
+sequence_data = ExtResource("3")

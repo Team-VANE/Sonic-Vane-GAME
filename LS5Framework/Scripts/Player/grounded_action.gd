@@ -96,41 +96,16 @@ extends CharacterAction
 ## Fraction of uphill motor acceleration retained during low-speed starting traction.
 @export_range(0.0, 1.0, 0.01) var slope_uphill_start_accel_ratio: float = 0.25
 
-@export_subgroup("Slope/Uphill Reversal Guard")
-## Restricts low-speed uphill restarts until enough downhill travel has been earned.
-@export var slope_reversal_guard_enabled: bool = true
-## Minimum surface angle where the uphill reversal guard can arm.
-@export var slope_reversal_guard_min_angle_deg: float = 45.0
-## Uphill speed required to arm a run-up before a reversal.
-@export var slope_reversal_guard_arm_uphill_speed: float = 12
-## Downhill distance required to fully recover from an armed reversal.
-@export var slope_reversal_guard_recovery_distance: float = 120
-## Additional tangential-gravity multiplier at full reversal debt.
-@export var slope_reversal_guard_pull_multiplier: float = 2.5
-## Uphill speed where reversal restrictions fade out to preserve earned momentum.
-@export var slope_reversal_guard_momentum_preserve_speed: float = 160
-## Multiplier applied to sharp-turn speed preservation at full reversal debt.
-## 0.0 applies the full turn penalty. 1.0 uses normal turn speed preservation.
-@export_range(0.0, 1.0, 0.01) var slope_reversal_guard_turn_preservation: float = 0.0
-## Input alignment with downhill required to arm a deliberate reversal.
-@export_range(0.0, 1.0, 0.01) var slope_reversal_guard_turn_alignment: float = 0.4
-## Airborne time before reversal debt is cleared.
-@export var slope_reversal_guard_air_reset_time: float = 1.25
-
-@export_subgroup("Slope/Uphill Control Limit")
-## Surface angle where low-speed uphill control starts being limited.
-@export var slope_uphill_control_ratio_min_angle_deg: float = 70.0
-## Surface angle where the uphill control ratio reaches its full effect.
-@export var slope_uphill_control_ratio_full_angle_deg: float = 85.0
-## Uphill motor acceleration retained relative to downhill slope acceleration by angle fraction.
-## X: 0 at the minimum angle and 1 at the full angle. Y: retained ratio.
-@export var slope_uphill_control_ratio_curve: Curve
-## Strength of excess-acceleration adaptation during the angle transition. Zero uses the base angle blend; one increases its response by up to four times as uphill motor acceleration exceeds slope pull.
-@export_range(0.0, 1.0, 0.01) var slope_uphill_control_accel_adaptation: float = 1.0
-## Surface-tangential speed at or below which the steep-slope control limit has full effect.
-@export var slope_uphill_control_limit_full_speed: float = 20.0
-## Surface-tangential speed at or above which earned momentum releases the control limit.
-@export var slope_uphill_control_limit_release_speed: float = 65.0
+@export_subgroup("Slope/Propulsion")
+## X is the surface angle from gravity-up in degrees. Y scales running acceleration in all directions.
+## As propulsion falls to zero, running and rolling gravity converge to Wall Gravity.
+@export var slope_propulsion_curve: Curve
+## Running and rolling acceleration down a vertical wall at baseline gravity.
+@export_range(0.0, 150.0, 0.5, "or_greater", "suffix:m/s²") var wall_gravity: float = 37.0
+## Fraction of the angle toward downhill applied to running and rolling input at rest on a wall.
+@export_range(0.0, 1.0, 0.01) var low_speed_pull_strength: float = 0.8
+## Surface speed where downhill steering assistance fades out. Set to zero to disable it.
+@export_range(0.0, 150.0, 1.0, "or_greater", "suffix:m/s") var low_speed_pull_fade_speed: float = 30.0
 
 @export_subgroup("Slope/Walkable Limit and Sliding")
 ## Non-rolling ground speed below which static slope traction can hold the player at rest.
@@ -146,10 +121,6 @@ extends CharacterAction
 @export var slope_slide_linear_drag: float = 0.0
 ## Squared-speed resistance applied while passively sliding without input.
 @export var slope_slide_quadratic_drag: float = 0.0015
-## Prevents the normal grounded soft cap from removing speed earned from downhill gravity.
-@export var slope_downhill_soft_cap_bypass: bool = true
-## Minimum downhill velocity alignment that activates the downhill soft-cap bypass.
-@export_range(0.0, 1.0, 0.01) var slope_downhill_soft_cap_min_alignment: float = 0.05
 @export_storage var slope_slide_accel: float = 50.0
 @export_storage var slope_max_effect_angle_deg: float = 90.0
 
@@ -163,6 +134,7 @@ extends CharacterAction
 ## 130° keeps the skid active through a wider range of input than 150°.
 @export var skid_exit_angle_deg: float = 150.0
 ## Ends the skid at or below this speed. Turn in Place Max Speed supplies the minimum while enabled.
+## Continued opposing input triggers a brake reversal when the character has a reverse animation state.
 @export var skid_exit_min_speed: float = 0.0
 ## Full-strength skid deceleration, scaled by input from the stick deadzone to near-full tilt.
 ## 65 m/s² gives a longer skid than 130 m/s² at the same input strength.
@@ -199,6 +171,18 @@ extends CharacterAction
 ## Volume where the faded-out engine loop stops playing.
 @export var engine_sound_stop_volume_db: float = -60.0
 
+
+func get_slope_input(direction: Vector3, downhill: Vector3, up: Vector3, velocity: Vector3, propulsion: float) -> Vector3:
+	var speed: float = velocity.length()
+	if speed >= low_speed_pull_fade_speed or not low_speed_pull_strength:
+		return direction
+	var weight: float = 1.0 - smoothstep(0.0, low_speed_pull_fade_speed, speed)
+	var bias: float = low_speed_pull_strength * weight * (1.0 - propulsion)
+	var angle: float = direction.signed_angle_to(downhill, up)
+	# Carry the current turn side through directly opposing input.
+	if absf(angle) > PI - 0.01:
+		angle = -PI if velocity.cross(downhill).dot(up) < 0.0 else PI
+	return direction.rotated(up, angle * bias)
 
 func get_low_speed_turn_slowdown_scale(speed: float) -> float:
 	var fade_start: float = maxf(low_speed_turn_slowdown_range.x, 0.0)

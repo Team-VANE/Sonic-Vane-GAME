@@ -24,8 +24,10 @@ extends CharacterAction
 @export var rail_crouch_enabled: bool = true
 ## Forward acceleration added by a balanced crouch.
 @export_range(0.0, 40.0, 0.1, "or_greater") var rail_crouch_acceleration: float = 8.0
-## Speed at which the crouch stops adding acceleration.
+## Speed at which the base crouch acceleration fades to zero.
 @export_range(1.0, 250.0, 1.0, "or_greater") var rail_crouch_assist_speed: float = 105.0
+## Share of the curvature and speed-based imbalance penalty granted as additional acceleration for a balanced lean. Tapers at the player's maximum speed.
+@export_range(0.0, 1.0, 0.01) var rail_crouch_balance_boost_ratio: float = 0.12
 ## Fraction of uphill gravity offset by a balanced crouch.
 @export_range(0.0, 1.0, 0.01) var rail_crouch_uphill_assist: float = 0.18
 ## Fraction of normal grind friction when crouching in balance.
@@ -38,12 +40,36 @@ extends CharacterAction
 @export_subgroup("Movement/Balance")
 ## Speed lost per second on an upright grind with no balance error.
 @export_range(0.0, 20.0, 0.1, "or_greater") var rail_grind_friction: float = 1.8
-## Additional speed lost per second at full balance error while crouching.
+## Base speed lost per second at full balance error while crouching at the reference force and speed.
 @export_range(0.0, 80.0, 0.1, "or_greater") var rail_balance_friction: float = 18.0
-## Turn per world unit below which the player can grind without leaning.
+## Multiplier for curvature balance error and base imbalance friction while crouching.
+@export_range(1.0, 3.0, 0.01) var rail_crouch_balance_penalty_scale: float = 1.10
+## Maximum curvature force multiplier for crouched imbalance friction. Friction also scales with current grind speed.
+@export_range(1.0, 10.0, 0.1, "or_greater", "suffix:x") var rail_crouch_balance_max_force_multiplier: float = 2.0
+## Minimum balance error that starts the crouched imbalance grace period.
+@export_range(0.46, 1.0, 0.01) var rail_crouch_balance_recovery_threshold: float = 0.60
+## Movement seconds above the threshold before crouched imbalance triggers recovery. Zero triggers immediately.
+@export_range(0.0, 1.0, 0.01, "suffix:s") var rail_crouch_balance_grace_time: float = 0.20
+## Movement seconds to shed the retained penalty without correcting the lean.
+@export_range(0.01, 5.0, 0.01, "suffix:s") var rail_crouch_balance_recovery_time: float = 0.8
+## Recovery duration in movement seconds with a fully corrected lean.
+@export_range(0.01, 5.0, 0.01, "suffix:s") var rail_crouch_balance_corrected_recovery_time: float = 0.2
+## Recovery duration in movement seconds when the rail needs no lean.
+@export_range(0.01, 5.0, 0.01, "suffix:s") var rail_crouch_balance_straight_recovery_time: float = 0.15
+## Grind speed at which crouched balance uses the authored curvature thresholds.
+@export_range(1.0, 250.0, 1.0, "or_greater", "suffix:m/s") var rail_crouch_balance_reference_speed: float = 60.0
+## Exponent of the speed ratio applied to curvature for crouched balance. One gives linear scaling; two gives lateral-acceleration scaling.
+@export_range(1.0, 2.0, 0.05) var rail_crouch_balance_speed_exponent: float = 1.0
+## Turn per world unit below which the player can grind without leaning, measured at the reference speed when crouching.
 @export_range(0.0, 0.2, 0.001, "suffix:rad/m") var rail_balance_curve_deadzone: float = 0.007
-## Turn per world unit that calls for a full lean.
+## Turn per world unit that calls for a full lean, measured at the reference speed when crouching.
 @export_range(0.001, 0.3, 0.001, "suffix:rad/m") var rail_balance_full_lean_curve: float = 0.036
+## Minimum distance on each side of the curvature sample, limited to half the rail length.
+@export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m") var rail_balance_min_sample_distance: float = 3.0
+## Maximum distance on each side of the curvature sample. Values below the minimum use the minimum.
+@export_range(0.1, 20.0, 0.1, "or_greater", "suffix:m") var rail_balance_max_sample_distance: float = 8.0
+## Travel time on each side of the curvature sample. Zero uses the minimum distance at all speeds.
+@export_range(0.0, 0.5, 0.005, "suffix:s") var rail_balance_sample_half_window: float = 0.05
 ## Time ahead of the player in which a lean into the upcoming curve is credited.
 @export_range(0.0, 0.5, 0.01, "suffix:s") var rail_balance_lookahead: float = 0.14
 ## Balance error forgiven when the player is fully upside down relative to gravity.

@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://c2ea2dnkmq4uv"]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Environment/WeatherSystem/EnvironmentWeatherSystem.tscn" id="1_xl5rg"]
+[ext_resource type="PackedScene" uid="uid://c5g7snthrst3h" path="res://LS5Framework/Scenes/Levels/_STORY/FrigidFortune/FrigidFortune.glb" id="2_qk0qy"]
+
+[node name="FrigidFortune" type="Node3D" unique_id=1246803756]
+
+[node name="OBJECTS" type="Node3D" parent="." unique_id=691834696]
+
+[node name="ENVIRONMENT" type="Node3D" parent="." unique_id=1282526945]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 257.2858, 0)
+
+[node name="EnvironmentWeatherSystem" parent="ENVIRONMENT" unique_id=227752289 instance=ExtResource("1_xl5rg")]
+
+[node name="FrigidFortune" parent="." unique_id=540698050 instance=ExtResource("2_qk0qy")]

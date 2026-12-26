@@ -2040,7 +2040,7 @@
           "type": "enum", "default": "standard",
           "options": {
             "standard": {
-              "label": "Spring", "value": 0, "asset": "Spring.blend", "preview_mesh": "Spring Adventure Preview",
+              "label": "Spring", "value": 0, "asset": "Spring.blend", "preview_mesh": "Spring Adventure Preview", "preview_revision": 1,
               "scene": "res://LS5Framework/Objects/Spring/Spring.tscn"
             },
             "dash_ring": {

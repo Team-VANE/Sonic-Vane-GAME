@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutResourceCutscene.tscn" id="1"]
+[ext_resource type="Resource" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutTraversalSequence.tres" id="2"]
+
+[node name="LookoutTraversalCutscene" node_paths=PackedStringArray("gameplay_skip_pose") instance=ExtResource("1")]
+sequence_data = ExtResource("2")
+gameplay_movement = true
+gameplay_skip_pose = NodePath("PlayerMark")

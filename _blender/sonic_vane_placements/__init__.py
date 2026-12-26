@@ -240,6 +240,8 @@ def sync_loaded_markers(*_):
                 booster_preview.sync_preview(placement)
             if placement.kind == "dash_panel":
                 dash_preview.sync_model(placement)
+            if placement.kind == "spring":
+                sync_spring_style(placement, None)
             if placement.kind == "rail":
                 modifier = obj.modifiers.get("Rail Preview")
                 group = modifier.node_group if modifier and modifier.type == "NODES" else None
@@ -761,10 +763,31 @@ def sync_monitor_preview(placement, _context):
     obj.delta_scale = (placement.size,) * 3
 
 
+def load_standard_spring_preview():
+    definition = SPRING_STYLES["standard"]
+    return model_preview.load_mesh(
+        ASSET_DIRECTORY, definition["preview_mesh"], {**definition, "preview_file": definition["asset"]},
+    )
+
+
+def refresh_standard_spring_preview(placement):
+    definition = SPRING_STYLES["standard"]
+    name = definition["preview_mesh"]
+    revision = definition["preview_revision"]
+    for owner, member in ((placement.id_data, "data"), (placement, "spring_original_mesh")):
+        mesh = getattr(owner, member)
+        if not mesh or mesh.name.partition(".")[0] != name or mesh.get(model_preview.PREVIEW_REVISION) == revision:
+            continue
+        latest = load_standard_spring_preview()
+        if latest:
+            setattr(owner, member, latest)
+
+
 def sync_spring_preview(placement, _context):
     obj = placement.id_data
     if placement.kind != "spring" or obj.type != "MESH" or not obj.is_editable:
         return
+    refresh_standard_spring_preview(placement)
     style = placement.spring_style
     current_style = obj.data.get(SPRING_STYLE_KEY, "standard")
     if current_style == style:
@@ -772,6 +795,11 @@ def sync_spring_preview(placement, _context):
     if style == "standard" and placement.spring_original_mesh:
         obj.data = placement.spring_original_mesh
         placement.spring_original_mesh = None
+        return
+    if style == "standard":
+        mesh = load_standard_spring_preview()
+        if mesh:
+            obj.data = mesh
         return
     if current_style == "standard":
         placement.spring_original_mesh = obj.data

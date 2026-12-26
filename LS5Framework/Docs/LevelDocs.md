@@ -25,7 +25,7 @@ Each `LVL_*.tres` sets these properties:
 - `is_test`: Marks a test entry.
 - `scene`: Main scene (usually `res://LS5Framework/Scenes/Main.tscn`).
 - `level_scene`: Playable level scene path.
-- `placements_file`: Optional path to the Blender placement JSON. The JSON `level_id` must match this document's `level_id`.
+- `placements_file`: Optional path to the Blender placement JSON. An empty field uses `<level scene basename>.placements.json` beside the playable level scene. The JSON `level_id` must match this document's `level_id`. See the [Blender placement guide](BlenderPlacementGuide.md) for authoring and export steps.
 - `attributes`: Optional key/value metadata.
 
 ## XML Files

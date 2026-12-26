@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://drslkudo7io6d"]
+
+[ext_resource type="Script" uid="uid://cy2nsvj3xx2lk" path="res://LS5Framework/Objects/Dialogue/DialogueNPC.gd" id="1"]
+[ext_resource type="Resource" uid="uid://ftlh4dtpi0c8" path="res://LS5Framework/Objects/Dialogue/Examples/LookoutDialogue.tres" id="2"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Dialogue/DialogueRunner.tscn" id="3"]
+
+[sub_resource type="StandardMaterial3D" id="Jacket"]
+albedo_color = Color(0.09, 0.35, 0.48, 1)
+roughness = 0.78
+
+[sub_resource type="CapsuleMesh" id="Body"]
+material = SubResource("Jacket")
+radius = 0.36
+height = 1.22
+radial_segments = 12
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="HeadMaterial"]
+albedo_color = Color(0.91, 0.73, 0.48, 1)
+roughness = 0.85
+
+[sub_resource type="SphereMesh" id="Head"]
+material = SubResource("HeadMaterial")
+radius = 0.34
+height = 0.68
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="Visor"]
+material = SubResource("Jacket")
+size = Vector3(0.55, 0.15, 0.19)
+
+[sub_resource type="CylinderShape3D" id="InteractRange"]
+resource_local_to_scene = true
+height = 3.0
+radius = 3.0
+
+[node name="LookoutNPC" type="Node3D" unique_id=1090931172 node_paths=PackedStringArray("interaction_area", "dialogue_runner", "interaction_prompt", "voice_player")]
+script = ExtResource("1")
+dialogue = ExtResource("2")
+interaction_area = NodePath("InteractionArea")
+dialogue_runner = NodePath("DialogueRunner")
+interaction_prompt = NodePath("TalkPrompt")
+voice_player = NodePath("Voice")
+
+[node name="Model" type="Node3D" parent="." unique_id=1276455509]
+
+[node name="Body" type="MeshInstance3D" parent="Model" unique_id=216401369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.61, 0)
+mesh = SubResource("Body")
+
+[node name="Head" type="MeshInstance3D" parent="Model" unique_id=1702000279]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.42, 0)
+mesh = SubResource("Head")
+
+[node name="Visor" type="MeshInstance3D" parent="Model" unique_id=1983051325]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.49, -0.24)
+mesh = SubResource("Visor")
+
+[node name="InteractionArea" type="Area3D" parent="." unique_id=1935053184]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+collision_layer = 0
+collision_mask = 4
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractionArea" unique_id=533062104]
+shape = SubResource("InteractRange")
+
+[node name="TalkPrompt" type="Marker3D" parent="." unique_id=2030606805]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.12, 0)
+
+[node name="Voice" type="AudioStreamPlayer3D" parent="." unique_id=470115687]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+bus = &"Voice"
+
+[node name="DialogueRunner" parent="." unique_id=1626080744 node_paths=PackedStringArray("gaze_anchor") instance=ExtResource("3")]
+gaze_anchor = NodePath("../DialogueGazeAnchor")
+
+[node name="DialogueGazeAnchor" type="Marker3D" parent="." unique_id=1624736967]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, 0)

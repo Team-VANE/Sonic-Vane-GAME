@@ -1669,8 +1669,7 @@ func _apply_wall_run_damping(parallel_speed: float, delta: float) -> float:
 		return parallel_speed
 	if _dash_panel_run_lock_remaining > 0.0 or owner_player.is_speed_shoes_active():
 		return parallel_speed
-	var curve_multiplier: float = maxf(PlayerMath.sample_curve_by_speed(wall_run_damping_curve, absf(parallel_speed), 1.0), 0.0)
-	return parallel_speed * exp(-wall_run_damping_rate * curve_multiplier * delta)
+	return parallel_speed * PlayerMath.damping_retention(absf(parallel_speed), wall_run_damping_rate, wall_run_damping_curve, 1.0, delta)
 
 
 func _update_wall_lift(delta: float, vertical: float, parallel_speed: float) -> float:

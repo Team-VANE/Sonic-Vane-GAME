@@ -74,6 +74,8 @@ func _apply_respawn_transform(
 	p.velocity = Vector3.ZERO
 	p._air_damping_gravity_velocity = Vector3.ZERO
 	p._air_damping_entry_elapsed = 0.0
+	p._damping_reduction = 0.0
+	p._turn_effort = 0.0
 	var has_checkpoint_vel: bool = false
 	if use_checkpoint_velocity and p._checkpoint_respawn_speed > 0.0 and p._checkpoint_respawn_dir.length() > 0.001:
 		var d: Vector3 = p._checkpoint_respawn_dir.normalized()
@@ -82,6 +84,7 @@ func _apply_respawn_transform(
 
 	# Reset floor/adhesion state to avoid snapping back to stale surface normals.
 	p._airborne_time = 0.0
+	p._low_speed_adhesion_elapsed = 0.0
 	var respawn_up: Vector3 = p._get_gravity_up()
 	p._physics_up_last = respawn_up
 	p.up_direction = respawn_up
@@ -459,6 +462,8 @@ func _perform_unstuck_nudge() -> void:
 
 func stop_all_momentum_and_special_movement() -> void:
 	var p = _owner
+	p._damping_reduction = 0.0
+	p._turn_effort = 0.0
 	p.clear_air_trick_bank()
 	# Used by cutscenes (goal, race start, etc.) to ensure no leftover impulses/states.
 	p._stop_lightspeed_dash_if_active(false)

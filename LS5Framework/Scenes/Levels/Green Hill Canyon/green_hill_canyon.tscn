@@ -127,7 +127,7 @@ shader_parameter/tex_flat = ExtResource("11_mun4f")
 shader_parameter/tex_glow = ExtResource("12_ai0xw")
 shader_parameter/swap_interval = 1.0
 shader_parameter/use_emission = true
-shader_parameter/swap_time = 170.642
+shader_parameter/swap_time = 6152.793000000001
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_llis5"]
 resource_local_to_scene = true
@@ -140,7 +140,7 @@ shader_parameter/ground_color = Color(0.30360106, 0.45174468, 0.71891415, 1)
 shader_parameter/ground_visibility = 0.6
 shader_parameter/sun_color = Color(1, 0.8066667, 0.57, 1)
 shader_parameter/moon_color = Color(0.55, 0.63, 0.78, 1)
-shader_parameter/cloud_light_color = Color(1, 0.8466667, 0.7066667, 1)
+shader_parameter/cloud_light_color = Color(1, 0.8318876, 0.8245775, 1)
 shader_parameter/cloud_shadow_color = Color(0.29625002, 0.3375, 0.42499998, 1)
 shader_parameter/rayleigh_strength = 2.0
 shader_parameter/mie_strength = 0.08
@@ -222,7 +222,7 @@ fog_sky_affect = 0.35
 fog_depth_begin = 0.0
 fog_depth_end = 4000.0
 adjustment_enabled = true
-adjustment_saturation = 1.3310001
+adjustment_saturation = 1.27776
 
 [sub_resource type="Resource" id="Resource_d8jkd"]
 resource_local_to_scene = true
@@ -923,6 +923,7 @@ spline_path = NodePath("SplinePath")
 spline_speed = 120.0
 
 [node name="CollisionShape3D" parent="Spring27" index="0" unique_id=594366491]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 shape = SubResource("CylinderShape3D_n4vbm")
 
 [node name="SplinePath" parent="Spring27" index="4" unique_id=1818114504]
@@ -939,6 +940,7 @@ spline_path = NodePath("SplinePath")
 spline_speed = 100.0
 
 [node name="CollisionShape3D" parent="Spring28" index="0" unique_id=594366491]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 shape = SubResource("CylinderShape3D_luxnm")
 
 [node name="SplinePath" parent="Spring28" index="4" unique_id=1818114504]
@@ -955,6 +957,7 @@ spline_path = NodePath("SplinePath")
 spline_speed = 100.0
 
 [node name="CollisionShape3D" parent="Spring29" index="0" unique_id=594366491]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 shape = SubResource("CylinderShape3D_nqjbc")
 
 [node name="SplinePath" parent="Spring29" index="4" unique_id=1818114504]
@@ -1113,6 +1116,7 @@ movement_lock_time = 1.0
 action_lock_time = 1.0
 
 [node name="CollisionShape3D" parent="Spring19" index="0" unique_id=594366491]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 shape = SubResource("CylinderShape3D_f0y43")
 
 [node name="TrajectorySolver" parent="Spring19" index="1" unique_id=1153799601]
@@ -1263,6 +1267,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1638.4855, 40.25183, -2732.20
 transform = Transform3D(-2, -5.0048676e-08, 2.615324e-07, 8.742278e-08, 1.7320508, 1, -2.5151803e-07, 1, -1.7320508, 1638.7437, 81.8372, -2491.0784)
 forward_speed = 90.0
 up_speed = 30.0
+
+[node name="CollisionShape3D" parent="JumpPanelRamp" index="0" unique_id=641640871]
+metadata/_uniform_size_base_box = Vector3(4.3, 2.3579102, 5.2)
+
+[node name="Ramp" parent="JumpPanelRamp" index="3" unique_id=1843192953]
+metadata/_uniform_size_base_position = Vector3(1.1718614e-08, -0.3324864, -0.2680906)
+metadata/_uniform_size_base_scale = Vector3(1.0699345, 1.0699345, 1.0699345)
 
 [node name="Checkpoint3" parent="." unique_id=1052155355 instance=ExtResource("8_5nk7t")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1626.7302, 88.63237, -1511.8743)

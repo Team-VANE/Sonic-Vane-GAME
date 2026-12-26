@@ -3375,7 +3375,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "f678c9a40af4356180ef4391b7863ae2f33a06a55b838569ea9185decfdb0513"
+      "source_sha256": "e82583617c7086167a0129463bf1b35d18a91b23cd4a7d8cf67c4e132313ddbd"
     },
     {
       "path": "res://LS5Framework/Scripts/Audio/AudioClipSelector.gd",
@@ -3559,7 +3559,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "d22abb6c28a2e7756c6e9dc517194d16eb0d93e6d1329672c845da556a60e4ea"
+      "source_sha256": "6993f295643a738822dc416512eae45ad5cef5b497b3e5fbae622a4438eca7b9"
     },
     {
       "path": "res://LS5Framework/Scripts/Camera/Constraints/CameraConstraintLiveEdit.gd",
@@ -3749,6 +3749,10 @@
           "kind": "Script class"
         },
         {
+          "path": "res://LS5Framework/Scripts/Camera/SonicCameraRig.gd",
+          "kind": "Script class"
+        },
+        {
           "path": "res://LS5Framework/Scripts/Player/Automation/AutomationCameraBinding.gd",
           "kind": "Script class"
         },
@@ -3793,7 +3797,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "bbf44f1488a930ddbb175f8974151af4dd142c2dcdd6f7661410e706f3b9af69"
+      "source_sha256": "f361eb83a71fd2c2c02213a0c7abdbd5f7ba72133a08ed514e658e905f912018"
     },
     {
       "path": "res://LS5Framework/Scripts/Camera/SpeedRadialBlurEffect.gd",
@@ -4032,7 +4036,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "ec8cd09f5394ca656c789b66015b0edf317129a7378987a1790b814720da0e41"
+      "source_sha256": "065ff263f5bdc109d04c36b9b2bff1a9880e4baeadb4caf58c62bff938a5e5b7"
     },
     {
       "path": "res://LS5Framework/Scripts/Managers/ObjectDistanceManager.gd",
@@ -4786,7 +4790,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "6302c43692eca0c270ef565e78db2f4ed93aab74d856efc03c6f4347b21d6c2f"
+      "source_sha256": "c2a1499c68a8d9b91bf11b433658b30a25406257ec9c1f9f1367ab0e8e922de5"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerActionPromptResolver.gd",
@@ -4838,7 +4842,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "749a0cc83aa6477efcf89cc3f2bc0c4133716d53dcf87da3aa63caf82ba3975c"
+      "source_sha256": "76f6654e61520747f21f1682a3f9ba5702d7252f009cb164aed5109ad6c1a095"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerAnimationActionBackend.gd",
@@ -4922,7 +4926,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "20523094c249f741dfe639ca4b4887d4c01c3e60eea9019e6cc6e77a08c57672"
+      "source_sha256": "c84151fdfa1fe36d5827b97c4ef1c4f1bdc0307ab7debd2647b6a73fb791e3ef"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerAnimationOverlayBackend.gd",
@@ -5132,7 +5136,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "06a63ec1ac8a22c1a42a035e6a515dabe98e9b149439a1ed6a062b1420e4915b"
+      "source_sha256": "a27f596660a1d6acc4d3e83374b8d971914a4598462306b2ec04405b5beef05a"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerControllerState.gd",
@@ -5154,7 +5158,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "1ea4be71e32381c0fa6795ad1f4d714ea80e3fc2f848354c8716807b6f5fa478"
+      "source_sha256": "848e8cc7a5f56b5acc040742088cbe1fc3cbfeb5a60b6cbedfd59af5234dfb9d"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerDebugController.gd",
@@ -5316,7 +5320,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "c10c6e2c6ad89ccbee6aba03b19d6cb79b0d1f540bd5e1cfa85b76f1ed1f03cd"
+      "source_sha256": "995776e4535e95a3a0418c03b1bd5cb935edc84f82d9c4b069f8d60754252416"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerMovementCorrection.gd",
@@ -5396,7 +5400,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "5ead6a16af95b4430e2f663445d407672cd292af7e901bfb38a9345382782a78"
+      "source_sha256": "d236019c39b4bd50bfe60d99729fb0c97f70534b10349d05b535f53401ca9b85"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerRespawnController.gd",
@@ -5414,7 +5418,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "dcf68b5eaa6fafda9aab374b4dd20f148a042fce039a27720a20a83b167020a1"
+      "source_sha256": "c035f816ef656b10110a5c68851eb55ee60053398d34e64ba7df991f3ed34e14"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerSurfaceController.gd",
@@ -5432,7 +5436,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "aa4f8910c715d51a971bce21db1977aae8ab68cf640cd32c0f47a6b2072c7fff"
+      "source_sha256": "7e9c022b751ab8c45274397dfca1614f9cc4df6212a449869ce907abb32de5f8"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/PlayerTargetingController.gd",
@@ -5952,7 +5956,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "e15c88fa66b8f7e5eefe798b29092299582b347995ee40c489aa9d059ee039e9"
+      "source_sha256": "437dea544875e4cc810f8f1db90f8fbfd99be7bc244bad259245762b5c075709"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/homing_ability.gd",
@@ -6193,7 +6197,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "33211e1f0e3016c3e62db52949f89635f3aa092f584a3f3ebdacd76b4ad4e2a9"
+      "source_sha256": "dd72e5b0f0b74127f1248d8d89ad1ff44a7c1c0fcae0a0cb5b9d2f1f43b8603f"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/roll_action.gd",
@@ -6243,7 +6247,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "0cc2a387729a519391f7ebb1fb690b664d3cf3fbccc1b989ddb548db0b533be8"
+      "source_sha256": "6e90ad7abc33553c1ae6f3db4bb9be389ef99ffa6c0d168428a3518b8c36b367"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/skydive_action.gd",
@@ -6325,7 +6329,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "3a34dad9960a2ed89b0ee08d3693f53ebc1fecca2441864c62af8a3ea3574abf"
+      "source_sha256": "6d20044d44872febf483b133621316a899f8823ab456341b387d9dfeaf7def28"
     },
     {
       "path": "res://LS5Framework/Scripts/Player/spring_action.gd",
@@ -7541,7 +7545,7 @@
           "kind": "Preload"
         }
       ],
-      "source_sha256": "b7c5c971566c46d45a4cee8e8ac37dfc8fadfabb30279a3cc9487d65c27a697e"
+      "source_sha256": "1b3b5d9125ad259beea17ce730acae9933749f08b7be5c8f0c3847146643ede1"
     },
     {
       "path": "res://LS5Framework/Scripts/World/CutsceneActorProfile.gd",
@@ -7711,7 +7715,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "fa855b2e8a259b042a0065b630ee0bdf868d3ccdc694a55db39773e72a0fc1b7"
+      "source_sha256": "c2eda5cdc59439240d7a66a0116226a7fc8ed59ae319c580de4d8e7638358f68"
     },
     {
       "path": "res://LS5Framework/Scripts/World/LevelDoc.gd",
@@ -7737,7 +7741,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "944919355cebe93e0df8d442038e81b00992bc497ec3887fad9c389ec52ae46c"
+      "source_sha256": "ebce09959a1aabbaf78b38ef7d8a4957da09b2ce5e8a172a71287996979beefc"
     },
     {
       "path": "res://LS5Framework/Scripts/World/LevelManager.gd",
@@ -7759,7 +7763,7 @@
           "kind": "Script class"
         }
       ],
-      "source_sha256": "000257159b2d595749b1aa4b9d59c912a2f4fa6d3e8644c5c2a548f0aa505705"
+      "source_sha256": "50f52d65fa01f47909194c26afad3090ca321020d93f3de63cc3abf6183207d2"
     },
     {
       "path": "res://LS5Framework/Scripts/World/LevelObjectProxy.gd",
@@ -7839,7 +7843,7 @@
           "kind": "Preload"
         }
       ],
-      "source_sha256": "a9282246df7e205fe80e1ccca4cfbde9e694b9a7f98f837e4764364bc7e0873c"
+      "source_sha256": "a567aeba1f70814b90e078cef97574da7ad62a8431226f474b170044ba15f76d"
     },
     {
       "path": "res://LS5Framework/Scripts/World/ObjectDistanceCull3D.gd",
@@ -9641,7 +9645,7 @@
           "kind": "Root"
         }
       ],
-      "source_sha256": "8850ce34c6cabd2e25330dfa0968323e9ca61768910cd08990c5f0638a0871f7"
+      "source_sha256": "a1b81790bc5ee801e39f0a0330c320aa9cc0960d38a1ce29e9c460108532804a"
     },
     {
       "path": "res://addons/ls5_lipsync/editor/lip_sync_timeline.gd",

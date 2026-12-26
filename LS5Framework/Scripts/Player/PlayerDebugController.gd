@@ -11,6 +11,7 @@ const DEBUG_HUD_SCENE: PackedScene = preload("res://LS5Framework/Scenes/Debug/Pl
 
 # Debug input, free flight, runtime diagnostics, and debug rendering.
 var _owner: Node = null
+var _rail_debug_text: String = ""
 var _dummy_animation_player: AnimationPlayer = null
 var _dummy_animation_names: PackedStringArray = PackedStringArray()
 var _dummy_animation_index: int = 0
@@ -789,9 +790,12 @@ func _debug_draw() -> void:
 		_debug_draw_surface_preview()
 		_debug_draw_surface_seam_bridge()
 		_debug_draw_ledge_mantle_probes(up)
+	if p._rail_active and is_instance_valid(p._debug_hud):
+		p._debug_hud.update_rail_guide(p._rail_lean_required, p._rail_lean_input)
 	var now_usec: int = Time.get_ticks_usec()
-	if now_usec < _debug_text_next_update_usec and _debug_text_extended == p.debug_show_extended_details:
+	if now_usec < _debug_text_next_update_usec and _debug_text_extended == p.debug_show_extended_details and p._rail_active == (not _rail_debug_text.is_empty()):
 		return
+	_rail_debug_text = p._rail_module.get_balance_debug_text() if p._rail_active and p._rail_module else ""
 	_debug_text_next_update_usec = now_usec + DEBUG_TEXT_REFRESH_USEC
 	_debug_text_extended = p.debug_show_extended_details
 	_update_debug_hud(up)
@@ -1026,9 +1030,8 @@ func _debug_draw() -> void:
 			]
 			if p.anim_tree != null:
 				legacy_text += "ANIM SCALE:%s\n" % str(p.anim_tree.get("parameters/MoveTimeScale/scale"))
-				if p._rail_active:
-					legacy_text += "RAIL SPEED: %.1f  CROUCH: %s\n" % [p._rail_speed, p._rail_crouching]
-					legacy_text += "RAIL LEAN: %.2f / %.2f  IMBALANCE: %.2f\n" % [p._rail_lean_input, p._rail_lean_required, p._rail_balance_error]
+		if _rail_debug_text:
+			legacy_text += "\n--- RAIL BALANCE ---\n" + _rail_debug_text + "\n"
 		var formatted_text: String = _format_debug_columns(legacy_text + _build_online_debug_text())
 		if p._debug_label.text != formatted_text:
 			p._debug_label.text = formatted_text
@@ -1069,6 +1072,7 @@ func _update_debug_hud(gravity_up: Vector3) -> void:
 		"movement": _build_movement_debug_text(gravity_up, parkour_snapshot),
 		"surface": _build_surface_debug_text(),
 		"ledge": _build_ledge_debug_text(ledge_snapshot),
+		"rail": _rail_debug_text,
 		"show_extended": p.debug_show_extended_details,
 	}
 	p._debug_hud.call("update_sections", data)

@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="VaneCutsceneSequence" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd" id="1"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd" id="2"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Dialogue/DialogueSequence.gd" id="3"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Dialogue/DialogueLine.gd" id="4"]
+
+[sub_resource type="Resource" id="Greeting"]
+script = ExtResource("4")
+speaker_role = &"guide"
+speaker_name = "Lookout"
+fallback_text = "Welcome to Lookout Relay. Ready to take the next leg?"
+requires_speaker = true
+
+[sub_resource type="Resource" id="BuddyReply"]
+script = ExtResource("4")
+speaker_role = &"buddy"
+fallback_text = "Lead the way!"
+requires_speaker = true
+advance_mode = 1
+duration = 1.2
+
+[sub_resource type="Resource" id="RelayExchange"]
+script = ExtResource("3")
+lines = Array[ExtResource("4")]([SubResource("Greeting"), SubResource("BuddyReply")])
+
+[sub_resource type="Resource" id="SoloSendoff"]
+script = ExtResource("4")
+speaker_role = &"guide"
+speaker_name = "Lookout"
+fallback_text = "Safe travels. The route is clear."
+requires_absent_role = &"buddy"
+
+[sub_resource type="Resource" id="Farewell"]
+script = ExtResource("3")
+lines = Array[ExtResource("4")]([SubResource("SoloSendoff")])
+
+[sub_resource type="Resource" id="Walk"]
+script = ExtResource("2")
+id = &"relay_walk"
+kind = 3
+start = 0.15
+marker = &"player_mark"
+traversal_speed = 4.0
+
+[sub_resource type="Resource" id="Talk"]
+script = ExtResource("2")
+id = &"relay_exchange"
+kind = 2
+start = 0.25
+dialogue = SubResource("RelayExchange")
+
+[sub_resource type="Resource" id="Sendoff"]
+script = ExtResource("2")
+id = &"relay_sendoff"
+kind = 2
+start = 0.5
+duration = 1.8
+dialogue_timing = 1
+dialogue = SubResource("Farewell")
+
+[resource]
+script = ExtResource("1")
+duration = 2.45
+required_roles = Array[StringName]([&"player", &"guide"])
+beats = Array[ExtResource("2")]([SubResource("Walk"), SubResource("Talk"), SubResource("Sendoff")])

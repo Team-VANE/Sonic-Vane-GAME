@@ -14,14 +14,18 @@ extends CharacterAction
 ## Squared-speed resistance applied while rolling on a surface.
 @export var roll_quadratic_drag: float = 0.0005
 @export var roll_air_decel: float = 2.5
-## Maximum normal roll steering rate. 0 disables steering and 70°/s turns more gradually than 140°/s.
+## Full-stick roll steering rate in degrees per second. Zero disables roll steering.
 @export var roll_turn_deg_per_sec: float = 140.0
+## Optional steering multiplier by lateral speed in m/s. 1 keeps the full rate and 0.5 halves it.
+@export var roll_turn_rate_curve: Curve
 ## Applies airborne top-speed soft-cap rules while rolling in air.
-@export var roll_air_top_speed_slowdown_enabled: bool = false
-## Fraction of airborne top-speed slowdown applied while rolling.
-@export var roll_top_speed_slowdown_scale: float = 0.2
+@export var roll_air_damping_enabled: bool = false
+## Fraction of airborne damping applied while rolling.
+@export var roll_air_damping_scale: float = 0.2
 
 @export_subgroup("Movement/Slope")
+## Surface angle where uphill gravity resumes during the initial spindash roll.
+@export_range(0.0, 180.0, 1.0, "degrees") var spindash_roll_gravity_angle_deg: float = 180.0
 ## Overall rolling downhill tangential gravity scale, applied in addition to roll response curves.
 @export_range(0.0, 5.0, 0.01, "or_greater", "suffix:x") var roll_slope_downhill_gravity_multiplier: float = 1.0
 ## Overall rolling uphill tangential gravity scale, applied in addition to roll response curves.
@@ -380,6 +384,10 @@ func _end_roll_if_active() -> void:
 
 
 func clear_for_rail() -> void:
+	clear_for_movement_transition()
+
+
+func clear_for_movement_transition() -> void:
 	routed_toggle_active = false
 	_set_rolling(false, true)
 	_clear_active_roll()

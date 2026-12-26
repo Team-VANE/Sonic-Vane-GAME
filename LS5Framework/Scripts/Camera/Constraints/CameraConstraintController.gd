@@ -416,6 +416,20 @@ func _begin_transition(next: CameraConstraint) -> void:
 	rig.call("_sync_camera_orientation_hud", true)
 
 
+func reframe(constraint: CameraConstraint, transition: CameraTransitionTrait) -> void:
+	if selected != constraint:
+		return
+	var camera: Camera3D = rig.get("camera") as Camera3D
+	if not camera:
+		return
+	_from_transform = camera.global_transform.orthonormalized()
+	_from_pivot = rig.global_position
+	_from_fov = camera.fov
+	_transitions.assign([transition])
+	_elapsed = 0.0
+	_first_frame = true
+
+
 func is_transitioning() -> bool:
 	for component: CameraTransitionTrait in _transitions:
 		if component.get_weight(_elapsed) < 1.0:

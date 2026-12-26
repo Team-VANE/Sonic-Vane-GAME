@@ -4,6 +4,7 @@ signal activated(player: Node3D)
 signal deactivated(player: Node3D)
 
 const ActivationLight = preload("res://LS5Framework/Objects/Switch/ActivationLight.gd")
+const ActivationSourceScript = preload("res://LS5Framework/Objects/Switch/ActivationSource.gd")
 
 const SPRING_STRENGTH: float = 96.0
 const SPRING_DAMPING: float = 10.0
@@ -23,7 +24,7 @@ const SETTLE_DISTANCE_SQUARED: float = 0.000004
 @export_range(0.1, 4.0, 0.05, "or_greater", "suffix:m") var loose_ball_capture_radius: float = 1.35
 @export_group("Activation")
 ## Latch permanently, expire after a countdown, or toggle on each press.
-@export var activation_mode: ActivationSource.Mode = ActivationSource.Mode.LATCHED
+@export var activation_mode: ActivationSourceScript.Mode = ActivationSourceScript.Mode.LATCHED
 ## Objects controlled by this switch. Paths are relative to the switch root.
 @export var activation_target_paths: Array[NodePath] = []
 ## Duration of a timed activation.
@@ -61,7 +62,7 @@ const SETTLE_DISTANCE_SQUARED: float = 0.000004
 @onready var _feedback: AudioStreamPlayer = $ActivationFeedback
 
 ## Owns activation state and target claims.
-@onready var _activation: ActivationSource = $ActivationSource
+@onready var _activation: ActivationSourceScript = $ActivationSource
 ## Restores the ball light after a countdown flash.
 @onready var _flash_timer: Timer = $LightFlash
 ## Mesh containing the ball's status light surface.

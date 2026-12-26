@@ -6,7 +6,9 @@ const ROOT_NAME: StringName = &"LevelPlacements"
 const ID_META: StringName = &"placement_id"
 
 
-static func sidecar_for_scene(scene_path: String) -> String:
+static func sidecar_for_scene(scene_path: String, explicit_path: String = "") -> String:
+	if not explicit_path.is_empty():
+		return explicit_path
 	var path: String = ResourceUID.ensure_path(scene_path) if scene_path.begins_with("uid://") else scene_path
 	var sidecar: String = path.get_basename() + ".placements.json"
 	return sidecar if not path.is_empty() and FileAccess.file_exists(sidecar) else ""

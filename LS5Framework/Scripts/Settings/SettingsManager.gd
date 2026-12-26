@@ -134,6 +134,7 @@ var camera_far_cutoff: float = 4560.0
 var camera_default_fov: float = 66.0
 var camera_follow_smoothing: float = 39.0
 var camera_dolly_enabled: bool = true
+var camera_terrain_cutaway_enabled: bool = true
 var camera_player_up_enabled: bool = false
 var camera_target_lookahead_enabled: bool = true
 var camera_target_lookahead_amount: float = 100.0
@@ -155,7 +156,7 @@ var right_stick_invert_y: bool = false
 const DEFAULT_STICK_DEADZONE_PERCENT: float = 15.0
 const DEFAULT_STICK_MAX_PERCENT: float = 100.0
 const DEFAULT_RIGHT_STICK_SENSITIVITY_PERCENT: float = 2550.0
-const DEFAULT_WALK_STICK_ZONE_PERCENT: float = 35.0
+const DEFAULT_WALK_STICK_ZONE_PERCENT: float = 45.0
 const TRICK_CONTROL_STICK_LEFT: int = 0
 const TRICK_CONTROL_STICK_RIGHT: int = 1
 const DEFAULT_TRICK_CONTROL_STICK: int = TRICK_CONTROL_STICK_LEFT
@@ -748,6 +749,8 @@ func _apply_camera_to_scene() -> void:
 			rig.call("set_follow_smoothing", camera_follow_smoothing)
 		if rig.has_method("set_dolly_follow_enabled"):
 			rig.call("set_dolly_follow_enabled", camera_dolly_enabled)
+		if rig.has_method("set_terrain_cutaway_enabled"):
+			rig.call("set_terrain_cutaway_enabled", camera_terrain_cutaway_enabled)
 		if rig.has_method("restore_camera_orientation_preference"):
 			rig.call("restore_camera_orientation_preference")
 		if rig.has_method("set_target_lookahead_enabled"):
@@ -1328,6 +1331,11 @@ func set_camera_default_fov(value: float) -> void:
 
 func set_camera_follow_smoothing(value: float) -> void:
 	camera_follow_smoothing = max(value, 0.0)
+	_apply_camera_to_scene()
+
+
+func set_camera_terrain_cutaway_enabled(value: bool) -> void:
+	camera_terrain_cutaway_enabled = value
 	_apply_camera_to_scene()
 
 
@@ -2390,6 +2398,7 @@ func _write_settings_config(cfg: ConfigFile) -> void:
 	cfg.set_value("camera", "far_cutoff", camera_far_cutoff)
 	cfg.set_value("camera", "default_fov", camera_default_fov)
 	cfg.set_value("camera", "dolly_enabled", camera_dolly_enabled)
+	cfg.set_value("camera", "terrain_cutaway_enabled", camera_terrain_cutaway_enabled)
 	cfg.set_value("camera", "player_up_enabled", camera_player_up_enabled)
 	cfg.set_value("camera", "target_lookahead_enabled", camera_target_lookahead_enabled)
 	cfg.set_value("camera", "target_lookahead_amount", camera_target_lookahead_amount)
@@ -2661,6 +2670,7 @@ func _load() -> void:
 	camera_far_cutoff = max(camera_far_cutoff, 1.0)
 	camera_default_fov = clamp(float(cfg.get_value("camera", "default_fov", camera_default_fov)), CAMERA_FOV_MIN, CAMERA_FOV_MAX)
 	camera_dolly_enabled = bool(cfg.get_value("camera", "dolly_enabled", camera_dolly_enabled))
+	camera_terrain_cutaway_enabled = bool(cfg.get_value("camera", "terrain_cutaway_enabled", true))
 	camera_player_up_enabled = bool(cfg.get_value("camera", "player_up_enabled", camera_player_up_enabled))
 	camera_target_lookahead_enabled = bool(cfg.get_value("camera", "target_lookahead_enabled", camera_target_lookahead_enabled))
 	camera_target_lookahead_amount = float(cfg.get_value("camera", "target_lookahead_amount", camera_target_lookahead_amount))
@@ -2746,6 +2756,7 @@ func _load() -> void:
 	homing_camera_radius = max(homing_camera_radius, 0.0)
 	camera_follow_smoothing = max(camera_follow_smoothing, 0.0)
 	camera_dolly_enabled = bool(camera_dolly_enabled)
+	camera_terrain_cutaway_enabled = bool(camera_terrain_cutaway_enabled)
 	camera_target_lookahead_enabled = bool(camera_target_lookahead_enabled)
 	camera_target_lookahead_amount = clamp(camera_target_lookahead_amount, 0.0, 100.0)
 	camera_auto_follow_enabled = bool(camera_auto_follow_enabled)

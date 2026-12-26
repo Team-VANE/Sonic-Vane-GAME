@@ -87,9 +87,9 @@ var _auto_target_timer: float = 0.0
 @export_range(0.1, 2.0, 0.05) var dolly_damping_ratio: float = 1.0
 ## Smoothing rate applied to measured target velocity.
 @export var dolly_velocity_smoothing: float = 12.0
-## Maximum distance the dolly may trail the target along its travel heading.
+## Maximum distance the dolly may trail the predicted pivot along the travel heading.
 @export var dolly_max_lag_distance: float = 1.5
-## Maximum distance the dolly may lead the target while lookahead is inactive.
+## Maximum distance the dolly may overshoot the predicted pivot.
 @export var dolly_max_lead_distance: float = 0.75
 ## Maximum sideways displacement from the target's travel heading.
 @export var dolly_max_lateral_distance: float = 0.65
@@ -121,6 +121,8 @@ var _auto_target_timer: float = 0.0
 @export var target_lookahead_time: float = 0.075
 ## Maximum world-space distance of the target lookahead offset.
 @export var target_lookahead_max_distance: float = 1.5
+## Limits predictive framing to a fraction of the zoom distance. Zero disables the zoom limit.
+@export_range(0.0, 1.0, 0.01) var target_lookahead_zoom_fraction: float = 0.45
 ## Fraction of vertical target velocity included in lookahead.
 @export_range(0.0, 1.0, 0.05) var target_lookahead_vertical_scale: float = 0.35
 ## Fraction of lateral target velocity included while the lookahead heading turns.
@@ -203,6 +205,22 @@ var _auto_target_timer: float = 0.0
 @export var auto_follow_slope_suppression: float = 0.0
 ## Surface tilt (degrees from gravity-up) above which slope suppression can engage.
 @export var auto_follow_slope_threshold_deg: float = 15.0
+
+@export_subgroup("Gravity-Up Loop Follow")
+## Reduces automatic yaw when travelling around a loop. Travel along the wall or pipe axis retains follow.
+@export var auto_follow_loop_suppression_enabled: bool = true
+## Additional gravity-relative vertical lead during loop traversal. Close zoom reduces upward lead.
+@export_range(0.0, 0.75, 0.05) var auto_follow_loop_vertical_lookahead: float = 0.35
+## Sustained steering along the pipe axis before loop framing yields to pipe follow. Zero disables the delay.
+@export_range(0.0, 2.0, 0.05, "suffix:s") var auto_follow_loop_to_pipe_delay: float = 0.6
+## Time to ease automatic yaw up to full strength after sustained pipe steering.
+@export_range(0.0, 1.0, 0.05, "suffix:s") var auto_follow_loop_to_pipe_blend: float = 0.35
+## Fraction of sideways predictive lead removed on loop exits. Forward and vertical lead remain unchanged.
+@export_range(0.0, 1.0, 0.05) var auto_follow_loop_exit_centering: float = 1.0
+## Delay before automatic yaw resumes on the runout of a gravity-up loop.
+@export_range(0.0, 0.5, 0.01, "suffix:s") var auto_follow_loop_exit_hold: float = 0.18
+## Time for full automatic yaw authority to return after the exit hold.
+@export_range(0.0, 1.0, 0.01, "suffix:s") var auto_follow_loop_recovery: float = 0.45
 
 @export_group("Parkour Camera")
 ## Enables lateral wall-run framing and wall-kick direction assistance.
@@ -488,6 +506,15 @@ var _auto_follow_preview_velocity: Vector3 = Vector3.ZERO
 var _auto_follow_heading: Vector3 = Vector3.ZERO
 var _auto_follow_heading_up: Vector3 = Vector3.UP
 var _auto_follow_motion_weight: float = 0.0
+var _loop_previous_up: Vector3 = Vector3.ZERO
+var _loop_follow_axis: Vector3 = Vector3.ZERO
+var _loop_follow_weight: float = 0.0
+var _loop_vertical_weight: float = 0.0
+var _loop_follow_hold: float = 0.0
+var _loop_pipe_elapsed: float = -1.0
+var _loop_pipe_blend: float = 1.0
+var _loop_exit_remaining: float = 0.0
+var _loop_exit_centering: float = 0.0
 var _auto_follow_pitch_offset: float = 0.0
 var _auto_follow_backward_hold_timer: float = 0.0
 var _auto_follow_backward_turn_active: bool = false
@@ -530,19 +557,21 @@ var _teleport_snap_duration: float = 0.12
 var _teleport_revision: int = 0
 var _dolly_initialized: bool = false
 var _dolly_position: Vector3 = Vector3.ZERO
+var _dolly_offset: Vector3 = Vector3.ZERO
 var _dolly_surface_up: Vector3 = Vector3.ZERO
-var _dolly_was_surface_tracking: bool = false
-var _dolly_surface_relative_velocity: Vector3 = Vector3.ZERO
-var _dolly_velocity: Vector3 = Vector3.ZERO
+var _dolly_surface_tracking: bool = false
+var _dolly_surface_turn_rate: float = 0.0
+var _dolly_relative_velocity: Vector3 = Vector3.ZERO
+var _dolly_previous_velocity: Vector3 = Vector3.ZERO
 var _dolly_target_velocity: Vector3 = Vector3.ZERO
 var _dolly_last_target_position: Vector3 = Vector3.ZERO
 var _target_lookahead_current: Vector3 = Vector3.ZERO
+var _target_lookahead_velocity: Vector3 = Vector3.ZERO
 var _dolly_target_ref: Node3D = null
 var _dolly_leash_ratio: float = 0.0
 var _release_dolly_lag_elapsed: float = -1.0
 ## Follow target that owns the current release feedback.
 var _release_dolly_lag_target: Node3D
-var _dolly_source_velocity: Vector3 = Vector3.ZERO
 var _target_lookahead_heading: Vector3 = Vector3.ZERO
 var _target_lookahead_heading_up: Vector3 = Vector3.UP
 var _target_lookahead_heading_change_timer: float = 0.0
@@ -555,6 +584,8 @@ var _player_up_toggle_enabled: bool = false
 var _alignment_press_active: bool = false
 var _alignment_press_time: float = 0.0
 var _rear_view_active: bool = false
+var _terrain_cutaway := preload("res://LS5Framework/Scripts/Camera/TerrainCutaway.gd").new()
+var _terrain_cutaway_enabled: bool = true
 var _rear_view_transform_applied: bool = false
 var _rear_view_base_local_transform: Transform3D = Transform3D.IDENTITY
 var _rear_view_control_forward: Vector3 = Vector3.ZERO
@@ -597,6 +628,16 @@ var _physics_interpolation_mode_before_render_updates: int = Node.PHYSICS_INTERP
 var _yaw_interpolation_mode_before_render_updates: int = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 var _pitch_interpolation_mode_before_render_updates: int = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 var _camera_interpolation_mode_before_render_updates: int = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+
+
+func _exit_tree() -> void:
+	_terrain_cutaway.reset()
+
+
+func set_terrain_cutaway_enabled(value: bool) -> void:
+	_terrain_cutaway_enabled = value
+	if not value:
+		_terrain_cutaway.reset()
 
 
 func _ready() -> void:
@@ -669,6 +710,7 @@ func _ready() -> void:
 	_distance_target = distance
 	set_follow_smoothing(SettingsManager.camera_follow_smoothing)
 	set_dolly_follow_enabled(SettingsManager.camera_dolly_enabled)
+	set_terrain_cutaway_enabled(SettingsManager.camera_terrain_cutaway_enabled)
 	set_target_lookahead_enabled(SettingsManager.camera_target_lookahead_enabled)
 	set_target_lookahead_amount(SettingsManager.camera_target_lookahead_amount)
 	set_auto_follow_enabled(SettingsManager.camera_auto_follow_enabled)
@@ -958,7 +1000,8 @@ func _update_camera(delta: float, update_input: bool = true) -> void:
 
 	_update_camera_water_audio(delta)
 
-	if target == null or camera == null or yaw_node == null or pitch_node == null:
+	if not is_instance_valid(target) or camera == null or yaw_node == null or pitch_node == null:
+		_terrain_cutaway.reset()
 		_set_speed_radial_blur_intensity(0.0)
 		return
 
@@ -1182,6 +1225,10 @@ func unregister_camera_constraint(constraint: Node, reason: StringName = &"relea
 		_constraint_driver.unregister(constraint as CameraConstraint, reason)
 
 
+func reframe_camera_constraint(constraint: CameraConstraint, transition: CameraTransitionTrait) -> void:
+	_constraint_driver.reframe(constraint, transition)
+
+
 func clear_camera_constraints(except_constraint: Node = null, suppress_exit_smoothing: bool = true) -> void:
 	_constraint_driver.clear(except_constraint as CameraConstraint, suppress_exit_smoothing)
 	_sync_camera_orientation_hud(not suppress_exit_smoothing)
@@ -1246,6 +1293,7 @@ func end_distance_lock() -> void:
 
 
 func notify_teleport(duration: float = -1.0) -> void:
+	_terrain_cutaway.reset()
 	_release_dolly_lag_elapsed = -1.0
 	_release_dolly_lag_target = null
 	# Temporarily disables camera smoothing by forcing a snap-to-target in _update_transform.
@@ -1928,6 +1976,8 @@ func _get_speed_fov_facing_weight(up: Vector3) -> float:
 
 
 func _reset_auto_follow_state() -> void:
+	_reset_loop_follow()
+	_loop_vertical_weight = 0.0
 	_clear_auto_follow_pitch_offset()
 	_auto_follow_heading = Vector3.ZERO
 	_auto_follow_heading_up = _camera_up_current
@@ -1936,6 +1986,17 @@ func _reset_auto_follow_state() -> void:
 	_auto_follow_backward_turn_active = false
 	_auto_follow_backward_turn_sign = 1.0
 	_auto_follow_backward_bypass_timer = 0.0
+
+
+func _reset_loop_follow() -> void:
+	_loop_previous_up = Vector3.ZERO
+	_loop_follow_axis = Vector3.ZERO
+	_loop_follow_weight = 0.0
+	_loop_follow_hold = 0.0
+	_loop_pipe_elapsed = -1.0
+	_loop_pipe_blend = 1.0
+	_loop_exit_remaining = 0.0
+	_loop_exit_centering = 0.0
 
 
 func _clear_auto_follow_pitch_offset() -> void:
@@ -1976,23 +2037,26 @@ func _reset_dolly_tracking(source_position: Vector3, source_velocity: Vector3, r
 	_release_dolly_lag_elapsed = -1.0
 	_release_dolly_lag_target = null
 	if reset_collision:
+		_terrain_cutaway.reset()
 		_camera_collision_initialized = false
 	_dolly_initialized = true
 	_dolly_position = source_position
-	_dolly_velocity = source_velocity
+	_dolly_previous_velocity = source_velocity
 	_dolly_target_velocity = source_velocity
 	_dolly_last_target_position = source_position
 	_target_lookahead_current = Vector3.ZERO
+	_target_lookahead_velocity = Vector3.ZERO
 	_dolly_target_ref = target
 	_dolly_leash_ratio = 0.0
-	_dolly_source_velocity = source_velocity
+	_dolly_offset = Vector3.ZERO
 	_target_lookahead_heading = Vector3.ZERO
 	_target_lookahead_heading_up = _get_camera_up()
 	_target_lookahead_heading_change_timer = 0.0
 	_target_lookahead_lateral_weight = 0.0
 	_dolly_surface_up = _get_dolly_tracking_up()
-	_dolly_was_surface_tracking = dolly_surface_tracking_enabled and _is_target_grounded()
-	_dolly_surface_relative_velocity = Vector3.ZERO
+	_dolly_surface_turn_rate = 0.0
+	_dolly_surface_tracking = dolly_surface_tracking_enabled and _is_target_grounded()
+	_dolly_relative_velocity = Vector3.ZERO
 
 
 func _get_dolly_tracking_up() -> Vector3:
@@ -2003,20 +2067,25 @@ func _get_dolly_tracking_up() -> Vector3:
 	return _get_camera_up()
 
 
-func _transport_dolly_surface_tracking(up: Vector3) -> void:
+func _transport_dolly_surface_tracking(up: Vector3, delta: float) -> void:
 	var surface_tracking: bool = dolly_surface_tracking_enabled and _is_target_grounded()
 	var up_norm: Vector3 = up.normalized()
-	if surface_tracking and _dolly_was_surface_tracking and _dolly_surface_up.length_squared() > 0.001:
+	var turn_rate: float = 0.0
+	if surface_tracking and _dolly_surface_tracking and _dolly_surface_up.length_squared() > 0.001:
+		if delta > 0.0:
+			turn_rate = minf(_dolly_surface_up.distance_to(up_norm) / delta, TAU)
 		var rotation: Basis = Basis(Quaternion(_dolly_surface_up, up_norm))
 		_dolly_target_velocity = rotation * _dolly_target_velocity
-		_dolly_velocity = rotation * _dolly_velocity
-		_dolly_surface_relative_velocity = rotation * _dolly_surface_relative_velocity
+		_dolly_previous_velocity = rotation * _dolly_previous_velocity
+		_dolly_relative_velocity = rotation * _dolly_relative_velocity
 		_target_lookahead_current = rotation * _target_lookahead_current
-		_dolly_position = target.global_position + rotation * (_dolly_position - _dolly_last_target_position)
+		_target_lookahead_velocity = rotation * _target_lookahead_velocity
+		_dolly_offset = rotation * _dolly_offset
 	elif surface_tracking:
-		_dolly_surface_relative_velocity = Vector3.ZERO
+		_dolly_relative_velocity = Vector3.ZERO
+	_dolly_surface_turn_rate = lerpf(_dolly_surface_turn_rate, turn_rate, 1.0 - exp(-12.0 * delta))
 	_dolly_surface_up = up_norm
-	_dolly_was_surface_tracking = surface_tracking
+	_dolly_surface_tracking = surface_tracking
 
 
 func _transport_target_lookahead_heading(up: Vector3) -> void:
@@ -2058,6 +2127,11 @@ func _update_target_lookahead_heading(delta: float, up: Vector3, raw_heading: Ve
 
 	var signed_error: float = _target_lookahead_heading.signed_angle_to(desired_heading, up_norm)
 	var deviation: float = abs(signed_error)
+	# Reacquire reversed travel through the offset spring without orbiting the player.
+	if deviation >= PI * 0.5:
+		_target_lookahead_heading = desired_heading
+		_target_lookahead_heading_change_timer = 0.0
+		return 0.0
 	var drift_blend: float = clamp(_drift_camera_blend, 0.0, 1.0)
 	var deadzone_degrees: float = clamp(lerp(
 		target_lookahead_heading_deadzone_deg,
@@ -2177,18 +2251,30 @@ func _update_target_lookahead(delta: float, up: Vector3) -> Vector3:
 			max(drift_lookahead_time_multiplier, 0.0),
 			drift_blend
 		)
-		desired_offset = lookahead_velocity * max(target_lookahead_time, 0.0) * lookahead_time_multiplier
-		desired_offset = desired_offset.limit_length(max(target_lookahead_max_distance, 0.0))
-		desired_offset *= speed_weight * clamp(target_lookahead_strength, 0.0, 1.0)
+		var reach: float = target_lookahead_max_distance
+		if target_lookahead_zoom_fraction > 0.0:
+			reach = minf(reach, distance * target_lookahead_zoom_fraction)
+		if speed > 0.001 and reach > 0.001:
+			var prediction: float = speed * maxf(target_lookahead_time, 0.0) * lookahead_time_multiplier
+			var lead: float = reach * tanh(prediction / reach)
+			desired_offset = lookahead_velocity * (lead * speed_weight * clampf(target_lookahead_strength, 0.0, 1.0) / speed)
+			var vertical_lead: float = desired_offset.dot(up_norm)
+			var vertical_limit: float = maxf(dolly_max_vertical_distance, 0.001)
+			desired_offset += up_norm * (vertical_limit * tanh(vertical_lead / vertical_limit) - vertical_lead)
 
 	var smoothing: float = max(target_lookahead_smoothing, 0.0)
-	if desired_offset.length_squared() < _target_lookahead_current.length_squared():
+	if _target_lookahead_current.dot(desired_offset - _target_lookahead_current) < 0.0:
 		smoothing = max(target_lookahead_release_smoothing, smoothing)
 	if smoothing <= 0.0 or delta <= 0.0:
 		_target_lookahead_current = desired_offset
+		_target_lookahead_velocity = Vector3.ZERO
 	else:
-		var blend: float = clamp(1.0 - exp(-smoothing * delta), 0.0, 1.0)
-		_target_lookahead_current = _target_lookahead_current.lerp(desired_offset, blend)
+		# Exact critically damped step for the predictive offset.
+		var error: Vector3 = _target_lookahead_current - desired_offset
+		var change: Vector3 = (_target_lookahead_velocity + smoothing * error) * delta
+		var decay: float = exp(-smoothing * delta)
+		_target_lookahead_current = desired_offset + (error + change) * decay
+		_target_lookahead_velocity = (_target_lookahead_velocity - change * smoothing) * decay
 	return _target_lookahead_current
 
 
@@ -2231,7 +2317,8 @@ func _get_dolly_response(error_ratio: float) -> float:
 		else:
 			response = lerp(response, drift_response, _drift_camera_blend)
 	if _release_dolly_lag_active():
-		response = maxf(drop_dash_release_lag_response, 0.1) if _release_dolly_lag_elapsed < drop_dash_release_lag_duration else maxf(response, drop_dash_release_catchup_response)
+		var recovery: float = smoothstep(0.0, maxf(drop_dash_release_catchup_duration * 0.25, 0.001), _release_dolly_lag_elapsed - drop_dash_release_lag_duration)
+		response = lerpf(maxf(drop_dash_release_lag_response, 0.1), maxf(response, drop_dash_release_catchup_response), recovery)
 	var catchup_start: float = clamp(dolly_catchup_start, 0.0, 1.0)
 	var catchup_weight: float = 0.0
 	if catchup_start < 0.9999:
@@ -2241,11 +2328,7 @@ func _get_dolly_response(error_ratio: float) -> float:
 	return response * lerp(1.0, max(dolly_catchup_multiplier, 1.0), catchup_weight)
 
 
-func _apply_dolly_leash(
-	source_position: Vector3,
-	source_velocity: Vector3,
-	up: Vector3
-) -> void:
+func _limit_dolly_offset(offset: Vector3, source_velocity: Vector3, up: Vector3) -> Vector3:
 	var up_norm: Vector3 = up.normalized()
 	if up_norm.length_squared() < 0.001:
 		up_norm = _get_target_gravity_up()
@@ -2258,21 +2341,12 @@ func _apply_dolly_leash(
 		heading = up_norm.cross(Vector3.FORWARD)
 	heading = heading.normalized()
 	var lateral: Vector3 = up_norm.cross(heading).normalized()
-	var offset: Vector3 = _dolly_position - source_position
 	var along_amount: float = offset.dot(heading)
 	var lateral_amount: float = offset.dot(lateral)
 	var vertical_amount: float = offset.dot(up_norm)
 	var release_leash_scale: float = _release_dolly_leash_scale()
 	var lag_limit: float = max(dolly_max_lag_distance * release_leash_scale, 0.001)
-	var lookahead_minimum_speed: float = max(target_lookahead_min_speed, 0.0)
-	var lookahead_full_speed: float = max(target_lookahead_full_speed, lookahead_minimum_speed + 0.001)
-	var lookahead_motion_weight: float = smoothstep(
-		lookahead_minimum_speed,
-		lookahead_full_speed,
-		source_velocity.length()
-	)
-	var lookahead_lead: float = max(_target_lookahead_current.dot(heading), 0.0) * lookahead_motion_weight
-	var lead_limit: float = max(max(dolly_max_lead_distance * release_leash_scale, lookahead_lead + 0.1), 0.001)
+	var lead_limit: float = maxf(dolly_max_lead_distance * release_leash_scale, 0.001)
 	var lateral_leash_multiplier: float = lerp(
 		1.0,
 		max(drift_lateral_leash_multiplier, 0.1),
@@ -2280,30 +2354,14 @@ func _apply_dolly_leash(
 	)
 	var lateral_limit: float = max(dolly_max_lateral_distance * lateral_leash_multiplier, 0.001)
 	var vertical_limit: float = max(dolly_max_vertical_distance * release_leash_scale, 0.001)
-	var clamped_along: float = clamp(along_amount, -lag_limit, lead_limit)
-	var clamped_lateral: float = clamp(lateral_amount, -lateral_limit, lateral_limit)
-	var clamped_vertical: float = clamp(vertical_amount, -vertical_limit, vertical_limit)
-	if (
-		abs(clamped_along - along_amount) > 0.0001
-		or abs(clamped_lateral - lateral_amount) > 0.0001
-		or abs(clamped_vertical - vertical_amount) > 0.0001
-	):
-		_dolly_position = (
-			source_position
-			+ heading * clamped_along
-			+ lateral * clamped_lateral
-			+ up_norm * clamped_vertical
-		)
-		var relative_velocity: Vector3 = _dolly_velocity - source_velocity
-		var along_velocity: float = relative_velocity.dot(heading)
-		var lateral_velocity: float = relative_velocity.dot(lateral)
-		var vertical_velocity: float = relative_velocity.dot(up_norm)
-		if (clamped_along <= -lag_limit + 0.0001 and along_velocity < 0.0) or (clamped_along >= lead_limit - 0.0001 and along_velocity > 0.0):
-			_dolly_velocity -= heading * along_velocity
-		if abs(clamped_lateral) >= lateral_limit - 0.0001 and sign(lateral_velocity) == sign(clamped_lateral):
-			_dolly_velocity -= lateral * lateral_velocity
-		if abs(clamped_vertical) >= vertical_limit - 0.0001 and sign(vertical_velocity) == sign(clamped_vertical):
-			_dolly_velocity -= up_norm * vertical_velocity
+	if release_leash_scale > 1.0 and target_lookahead_zoom_fraction > 0.0:
+		lag_limit = minf(lag_limit, maxf(distance * target_lookahead_zoom_fraction, 0.001))
+	var along_limit: float = lag_limit if along_amount < 0.0 else lead_limit
+	return (
+		heading * (along_limit * tanh(along_amount / along_limit))
+		+ lateral * (lateral_limit * tanh(lateral_amount / lateral_limit))
+		+ up_norm * (vertical_limit * tanh(vertical_amount / vertical_limit))
+	)
 
 
 func _update_dolly_follow(delta: float, up: Vector3) -> Vector3:
@@ -2328,13 +2386,12 @@ func _update_dolly_follow(delta: float, up: Vector3) -> Vector3:
 	if displacement.length() > discontinuity_limit:
 		_reset_dolly_tracking(source_position, reported_velocity)
 		measured_velocity = reported_velocity
-	_transport_dolly_surface_tracking(up)
-	if dolly_surface_tracking_enabled and _is_target_grounded() and target.has_method("get_camera_tracking_velocity"):
+	_transport_dolly_surface_tracking(up, dt)
+	if _dolly_surface_tracking and target.has_method("get_camera_tracking_velocity"):
 		var tracking_velocity_value: Variant = target.call("get_camera_tracking_velocity")
 		if tracking_velocity_value is Vector3:
 			measured_velocity = tracking_velocity_value as Vector3
 	_dolly_last_target_position = source_position
-	_dolly_source_velocity = measured_velocity
 
 	var velocity_smoothing: float = max(lerp(
 		dolly_velocity_smoothing,
@@ -2344,8 +2401,17 @@ func _update_dolly_follow(delta: float, up: Vector3) -> Vector3:
 	if velocity_smoothing <= 0.0 or dt <= 0.0:
 		_dolly_target_velocity = measured_velocity
 	else:
-		var velocity_blend: float = clamp(1.0 - exp(-velocity_smoothing * dt), 0.0, 1.0)
-		_dolly_target_velocity = _dolly_target_velocity.lerp(measured_velocity, velocity_blend)
+		var velocity_blend: float = 1.0 - exp(-velocity_smoothing * dt)
+		var next_velocity: Vector3 = _dolly_target_velocity.lerp(measured_velocity, velocity_blend)
+		# Stabilize speed through loops without delaying steering, boosts or stops.
+		if _dolly_surface_tracking and _dolly_surface_turn_rate > 0.1 and _dolly_target_velocity:
+			var speed: float = _dolly_target_velocity.length()
+			var relative_error: float = measured_velocity.distance_to(_dolly_target_velocity) / speed
+			var curve_weight: float = smoothstep(0.1, 1.8, _dolly_surface_turn_rate)
+			var response_weight: float = smoothstep(0.45, 0.75, relative_error)
+			var retention: float = 0.975 * curve_weight * (1.0 - response_weight)
+			next_velocity = next_velocity.lerp(next_velocity.normalized() * speed, retention)
+		_dolly_target_velocity = next_velocity
 
 	if _teleport_snap_timer > 0.0:
 		_reset_dolly_tracking(source_position, reported_velocity)
@@ -2356,52 +2422,50 @@ func _update_dolly_follow(delta: float, up: Vector3) -> Vector3:
 			_release_dolly_lag_elapsed = -1.0
 			_release_dolly_lag_target = null
 
-	var previous_lookahead: Vector3 = _target_lookahead_current
 	var lookahead: Vector3 = _update_target_lookahead(dt, up)
+	if _loop_exit_centering and auto_follow_loop_exit_centering:
+		# Centre the exit in screen space without rotating the input frame.
+		var camera_up: Vector3 = _get_camera_up()
+		var side: Vector3 = camera_up.cross(_get_camera_flat_heading(camera_up)).normalized()
+		var blend: float = smoothstep(0.0, 1.0, _loop_exit_centering)
+		lookahead -= side * lookahead.dot(side) * blend * auto_follow_loop_exit_centering
 	var tracking_position: Vector3 = source_position + lookahead
-	var tracking_velocity: Vector3 = _dolly_target_velocity
-	if dt > 0.00001:
-		tracking_velocity += (lookahead - previous_lookahead) / dt
-
-	if not dolly_follow_enabled or ((not smooth_follow or follow_smooth <= 0.0) and not _release_dolly_lag_active()):
+	var feedback: bool = _release_dolly_lag_active()
+	var response: float = _get_dolly_response(_dolly_leash_ratio)
+	if not dolly_follow_enabled or ((not smooth_follow or follow_smooth <= 0.0) and not feedback) or response <= 0.0 or dt <= 0.0:
+		_dolly_offset = Vector3.ZERO
 		_dolly_position = tracking_position
-		_dolly_velocity = tracking_velocity
-		_apply_dolly_leash(source_position, _dolly_source_velocity, up)
-		_dolly_surface_relative_velocity = _dolly_velocity - _dolly_source_velocity
+		_dolly_previous_velocity = measured_velocity
+		_dolly_relative_velocity = Vector3.ZERO
 		_dolly_leash_ratio = 0.0
 		return _dolly_position
 
-	var response: float = _get_dolly_response(_dolly_leash_ratio)
-	if response <= 0.0 or dt <= 0.0:
-		_dolly_position = tracking_position
-		_dolly_velocity = tracking_velocity
-		_dolly_surface_relative_velocity = _dolly_velocity - _dolly_source_velocity
-		return _dolly_position
-
-	var damping: float = max(dolly_damping_ratio, 0.1)
+	var damping: float = maxf(dolly_damping_ratio, 0.1)
 	var stiffness: float = response * response
 	var damping_coefficient: float = 2.0 * damping * response
 	var denominator: float = 1.0 + dt * damping_coefficient + dt * dt * stiffness
-	var surface_tracking: bool = dolly_surface_tracking_enabled and _is_target_grounded()
-	var spring_velocity: Vector3 = _dolly_velocity
-	var spring_target_velocity: Vector3 = tracking_velocity
-	if surface_tracking:
-		spring_velocity = _dolly_surface_relative_velocity
-		spring_target_velocity = (lookahead - previous_lookahead) / dt
-	var integrated_velocity: Vector3 = (
-		spring_velocity
-		+ dt * stiffness * (tracking_position - _dolly_position)
-		+ dt * damping_coefficient * spring_target_velocity
-	) / denominator
-	_dolly_velocity = integrated_velocity + _dolly_source_velocity if surface_tracking else integrated_velocity
-	_dolly_position += integrated_velocity * dt
-	_apply_dolly_leash(source_position, _dolly_source_velocity, up)
-	_dolly_surface_relative_velocity = _dolly_velocity - _dolly_source_velocity
+	var lag_target: Vector3 = Vector3.ZERO
+	if not _dolly_surface_tracking:
+		if feedback and _release_dolly_lag_elapsed < drop_dash_release_lag_duration:
+			# Limit the launch impulse in the travel frame before integration.
+			var impulse_rate: float = 2.0 * response
+			var velocity_change: Vector3 = _dolly_previous_velocity - measured_velocity
+			_dolly_relative_velocity += _limit_dolly_offset(velocity_change / impulse_rate, measured_velocity, up) * impulse_rate
+		else:
+			lag_target = (_dolly_target_velocity - measured_velocity) * (damping_coefficient / stiffness)
+			lag_target = _limit_dolly_offset(lag_target, measured_velocity, up)
+			# Avoid extending the previous lead through a reversal.
+			if lag_target.dot(lookahead) > 0.0:
+				lag_target = lag_target.slide(lookahead.normalized())
+	_dolly_relative_velocity = (_dolly_relative_velocity + dt * stiffness * (lag_target - _dolly_offset)) / denominator
+	_dolly_offset += _dolly_relative_velocity * dt
+	_dolly_position = tracking_position + _dolly_offset
+	_dolly_previous_velocity = measured_velocity
 	var catchup_distance: float = max(
 		min(dolly_max_lag_distance, min(dolly_max_lateral_distance, dolly_max_vertical_distance)),
 		0.001
 	)
-	_dolly_leash_ratio = (tracking_position - _dolly_position).length() / catchup_distance
+	_dolly_leash_ratio = _dolly_offset.length() / catchup_distance
 	return _dolly_position
 
 
@@ -2489,6 +2553,92 @@ func _update_auto_follow_motion_weight(target_weight: float, delta: float) -> vo
 		return
 	var blend_weight: float = clamp(1.0 - exp(-smoothing * delta), 0.0, 1.0)
 	_auto_follow_motion_weight = lerp(_auto_follow_motion_weight, clamped_target, blend_weight)
+
+
+func _update_loop_pipe_intent(delta: float, axial_speed: float, speed: float, weight: float) -> void:
+	if auto_follow_loop_to_pipe_delay <= 0.0 or not _loop_follow_axis:
+		_loop_pipe_elapsed = -1.0
+		return
+	if _loop_pipe_elapsed < 0.0:
+		if weight >= 1.0 and speed > 0.001 and absf(axial_speed) < speed * 0.4:
+			_loop_pipe_elapsed = 0.0
+		return
+
+	var steering: bool = speed > 0.001 and absf(axial_speed) >= speed * 0.4
+	if steering and target.has_method("get_move_direction"):
+		var direction: Vector3 = target.call("get_move_direction")
+		steering = direction.dot(_loop_follow_axis) * signf(axial_speed) >= 0.4
+	_loop_pipe_elapsed = _loop_pipe_elapsed + delta if steering else 0.0
+	if _loop_pipe_elapsed + 0.000001 >= auto_follow_loop_to_pipe_delay:
+		_loop_pipe_elapsed = -1.0
+		_loop_pipe_blend = 0.0 if auto_follow_loop_to_pipe_blend > 0.0 else 1.0
+		_loop_exit_remaining = 0.0
+
+
+func _update_loop_follow_axis(delta: float, bypass: bool, velocity: Vector3, speed: float) -> float:
+	if bypass or not auto_follow_loop_suppression_enabled or _get_player_up_requested():
+		_reset_loop_follow()
+		return 0.0
+
+	var grounded: bool = _is_target_grounded()
+	if not grounded and not _loop_exit_remaining:
+		_reset_loop_follow()
+		return 0.0
+
+	var surface_up: Vector3 = _get_target_surface_up() if grounded else Vector3.ZERO
+	var gravity_up: Vector3 = _get_target_gravity_up()
+	var alignment: float = surface_up.dot(gravity_up)
+	var weight: float = 0.0
+	var pipe_weight: float = 0.0
+	if surface_up and alignment < cos(deg_to_rad(10.0)):
+		weight = 1.0 - smoothstep(cos(deg_to_rad(75.0)), cos(deg_to_rad(30.0)), alignment)
+		# Retain the pipe axis across the inverted crown.
+		var axis: Vector3 = gravity_up.cross(surface_up)
+		if axis.length_squared() > 0.025:
+			_loop_follow_axis = axis.normalized()
+			if _loop_previous_up and delta > 0.0:
+				var turn_rate: float = surface_up.distance_to(_loop_previous_up) / delta
+				pipe_weight = smoothstep(1.0, 3.0, turn_rate)
+	var flattening: bool = alignment > _loop_previous_up.dot(gravity_up) + 0.0001
+	_loop_previous_up = surface_up
+
+	var axial_speed: float = velocity.dot(_loop_follow_axis)
+	if grounded:
+		_update_loop_pipe_intent(delta, axial_speed, speed, weight)
+
+	# A banked runout can rotate the apparent pipe axis across the travel direction.
+	var descending: bool = grounded and speed > 0.001 and velocity.dot(gravity_up) < -0.25 * speed
+	var loop_descent: bool = descending and alignment < 0.0 and absf(axial_speed) < 0.4 * speed
+	if loop_descent or (_loop_exit_remaining > auto_follow_loop_recovery and descending and flattening):
+		_loop_exit_remaining = auto_follow_loop_exit_hold + auto_follow_loop_recovery
+	elif _loop_exit_remaining:
+		# Reacquire large heading changes faster once the surface levels out.
+		var recovery_rate: float = 1.0
+		if alignment > cos(deg_to_rad(15.0)) and speed > 0.001:
+			var facing: float = velocity.dot(_get_camera_flat_heading(gravity_up)) / speed
+			recovery_rate += 3.0 * (1.0 - smoothstep(0.0, 0.6, facing))
+		_loop_exit_remaining = maxf(_loop_exit_remaining - delta * recovery_rate, 0.0)
+	if _loop_exit_remaining:
+		_loop_follow_hold = 0.0
+		var exit_weight: float = smoothstep(0.0, maxf(auto_follow_loop_recovery, 0.001), _loop_exit_remaining)
+		_loop_exit_centering = minf(exit_weight / 0.65, minf(1.0, _loop_exit_centering + delta * 8.0))
+		_loop_follow_weight = maxf(weight, exit_weight)
+		return 0.0
+
+	_loop_exit_centering = 0.0
+	if auto_follow_loop_recovery > 0.0:
+		if weight >= 1.0:
+			_loop_follow_hold = 0.15
+		else:
+			_loop_follow_hold = maxf(_loop_follow_hold - delta, 0.0)
+			weight = 1.0 if _loop_follow_hold else maxf(weight, _loop_follow_weight - delta / auto_follow_loop_recovery)
+	_loop_follow_weight = weight
+	if not weight and not pipe_weight:
+		_loop_follow_axis = Vector3.ZERO
+		_loop_pipe_elapsed = -1.0
+	if _loop_pipe_elapsed >= 0.0:
+		return 0.0
+	return maxf(pipe_weight, smoothstep(0.0, 0.65, weight))
 
 
 func _get_auto_follow_slope_factor(move_direction: Vector3) -> float:
@@ -2607,6 +2757,38 @@ func _update_auto_follow(delta: float, up: Vector3, constraint_active: bool) -> 
 		shared_speed_weight
 	)
 
+	var bypass_loop: bool = (
+		not auto_follow_enabled or _auto_follow_preview_active or constraint_active
+		or direction_locked or wall_kick_bypass_available or not has_motion_source
+	)
+	if _loop_pipe_blend < 1.0:
+		_loop_pipe_blend = minf(1.0, _loop_pipe_blend + dt / maxf(auto_follow_loop_to_pipe_blend, 0.001))
+	var pipe_weight: float = _update_loop_follow_axis(dt, bypass_loop, raw_velocity, total_speed)
+	# Keep the approach heading through the bottom of a spiral.
+	var yaw_suppression: float = 1.0 if _loop_pipe_elapsed > 0.0 and not _loop_exit_remaining else _loop_follow_weight
+	var loop_weight: float = _loop_follow_weight
+	if _loop_follow_axis and total_speed > 0.001:
+		var axial_speed: float = raw_velocity.dot(_loop_follow_axis)
+		var axial_weight: float = smoothstep(0.4, 0.55, absf(axial_speed) / total_speed)
+		loop_weight *= 1.0 - axial_weight
+		if pipe_weight:
+			# Follow axial travel without chasing the circular component of a spiral.
+			yaw_suppression *= 1.0 - axial_weight
+			var axial_velocity: Vector3 = (_loop_follow_axis * axial_speed).slide(up_norm)
+			planar_velocity = planar_velocity.lerp(axial_velocity, pipe_weight * axial_weight)
+			planar_speed = planar_velocity.length()
+	if loop_weight or _loop_vertical_weight:
+		_loop_vertical_weight = lerpf(_loop_vertical_weight, loop_weight, 1.0 - exp(-16.0 * dt))
+		if _loop_vertical_weight < 0.0001:
+			_loop_vertical_weight = 0.0
+	if yaw_suppression >= 1.0:
+		_auto_follow_heading = _get_camera_flat_heading(up_norm)
+		_auto_follow_heading_up = up_norm
+		_auto_follow_backward_hold_timer = 0.0
+		_auto_follow_backward_turn_active = false
+		_auto_follow_motion_weight = 0.0
+		return
+
 	var planar_confidence_weight: float = 0.0
 	if total_speed > 0.001:
 		var planar_ratio: float = clamp(planar_speed / total_speed, 0.0, 1.0)
@@ -2713,7 +2895,10 @@ func _update_auto_follow(delta: float, up: Vector3, constraint_active: bool) -> 
 			max_turn_rate = min(max_turn_rate, backward_turn_rate)
 	if max_turn_rate > 0.0:
 		yaw_step = clamp(yaw_step, -max_turn_rate * dt, max_turn_rate * dt)
-	_yaw = wrapf(_yaw + yaw_step, -PI, PI)
+	# Ease the capped turn so large heading errors follow the same ramp.
+	if _loop_pipe_blend < 1.0:
+		yaw_step *= smoothstep(0.0, 1.0, _loop_pipe_blend)
+	_yaw = wrapf(_yaw + yaw_step * (1.0 - yaw_suppression), -PI, PI)
 
 
 func request_parkour_wall_kick_assist(
@@ -3198,6 +3383,20 @@ func _update_transform(delta: float) -> void:
 	current_vertical_offset += speed_vertical_offset + _get_aspect_ratio_height_offset()
 	var dolly_position: Vector3 = _update_dolly_follow(delta, _get_dolly_tracking_up())
 	var desired_target_pos: Vector3 = dolly_position + up * current_vertical_offset
+	if _loop_vertical_weight and auto_follow_loop_vertical_lookahead and target_lookahead_enabled and not suppress_free_orientation and not _rear_view_active:
+		var gravity_up: Vector3 = _get_target_gravity_up()
+		var rise: float = _target_lookahead_current.dot(gravity_up)
+		var lead: float = rise * _loop_vertical_weight * auto_follow_loop_vertical_lookahead
+		# Fade additional lead near the vertical edges of the unobstructed view.
+		var offset: Vector3 = desired_target_pos - target.global_position
+		var forward_offset: float = offset.dot(_get_camera_flat_heading(up))
+		var height: float = offset.dot(up)
+		var depth: float = effective_distance - forward_offset * cos(_pitch) + height * sin(_pitch)
+		var screen_height: float = height * cos(_pitch) + forward_offset * sin(_pitch)
+		var half_view: float = depth * tan(deg_to_rad(speed_fov_value * 0.5))
+		var headroom: float = 0.65 * half_view - screen_height * signf(lead)
+		if headroom > 0.001:
+			desired_target_pos += gravity_up * (headroom * tanh(lead / headroom))
 	if not suppress_free_orientation:
 		desired_target_pos += _parkour_wall_run_pan_current
 	var rig_pos: Vector3 = global_position
@@ -3225,6 +3424,7 @@ func _update_transform(delta: float) -> void:
 	var desired_camera_global: Vector3 = pitch_node.to_global(Vector3(0.0, 0.0, -effective_distance))
 	desired_camera_global += camera.global_basis.y * landing_feedback.y
 	if presenting or (camera_collision_stabilization_enabled and _rear_view_active and not is_constraint_active()):
+		_terrain_cutaway.reset()
 		camera.global_position = desired_camera_global
 	else:
 		camera.global_position = _resolve_camera_collision(desired_camera_global, camera_collision_enabled, delta)
@@ -3613,12 +3813,16 @@ func _restore_camera_local_basis() -> void:
 
 func _resolve_camera_collision(desired_position: Vector3, collision_enabled: bool, delta: float = 0.0) -> Vector3:
 	if not collision_enabled or not get_world_3d() or not target:
+		if delta > 0.0:
+			_terrain_cutaway.reset()
 		_camera_collision_initialized = false
 		return desired_position
 	var origin: Vector3 = target.global_position
 	var segment: Vector3 = desired_position - origin
 	var segment_length: float = segment.length()
 	if segment_length < 0.001:
+		if delta > 0.0:
+			_terrain_cutaway.reset()
 		_camera_collision_initialized = false
 		return desired_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, desired_position)
@@ -3627,7 +3831,22 @@ func _resolve_camera_collision(desired_position: Vector3, collision_enabled: boo
 	query.hit_from_inside = true
 	if target is CollisionObject3D:
 		query.exclude = [target.get_rid()]
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(query)
+	if delta > 0.0 and _terrain_cutaway_enabled:
+		if _rear_view_active or _teleport_snap_timer > 0.0 or not camera or not camera.current:
+			_terrain_cutaway.reset()
+		else:
+			var up: Vector3 = Vector3.ZERO
+			if dolly_follow_enabled and dolly_surface_tracking_enabled:
+				if _dolly_surface_tracking:
+					up = _dolly_surface_up
+			elif _is_target_grounded():
+				up = _get_target_surface_up()
+			if up and up.dot(_get_target_gravity_up()) > 0.65:
+				up = Vector3.ZERO
+			var lead: float = clampf(_dolly_target_velocity.length() * 0.04, 1.5, 5.0)
+			hit = _terrain_cutaway.resolve(space, query, hit, up, lead, delta)
 	var available_distance: float = segment_length
 	var blocked_position: Vector3 = desired_position
 	if hit:

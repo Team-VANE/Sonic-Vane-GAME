@@ -6,7 +6,7 @@
 [ext_resource type="AudioStream" uid="uid://bj58b474i12kv" path="res://LS5Framework/Characters/Tails/Voice/Wait_03.wav" id="wait_voice_03"]
 [ext_resource type="AudioStream" uid="uid://jgp5di68al2a" path="res://LS5Framework/Characters/Tails/Voice/Wait_04.wav" id="wait_voice_04"]
 [ext_resource type="Resource" uid="uid://bx0pj5paiti3s" path="res://LS5Framework/Characters/Tails/TailsCharacterSettingsProfile.tres" id="1_profile_settings"]
-[ext_resource type="Curve" uid="uid://bo1ij30v0b8yh" path="res://LS5Framework/Characters/Tails/Curves/Slowdown_Strength.tres" id="2_8dvxm"]
+[ext_resource type="Curve" path="res://LS5Framework/Curves/Water_Surface_Damping.tres" id="2_8dvxm"]
 [ext_resource type="Curve" uid="uid://defgfqprwfvgt" path="res://LS5Framework/Characters/Tails/Curves/Accel_Ground.tres" id="2_khcix"]
 [ext_resource type="Curve" path="res://LS5Framework/Characters/Tails/Curves/Accel_SpeedShoes.tres" id="2_speed_shoes_accel"]
 [ext_resource type="Curve" uid="uid://1q0x33xey2gj" path="res://LS5Framework/Characters/Tails/Curves/Accel_Walk.tres" id="3_q3gqj"]
@@ -114,7 +114,7 @@
 [ext_resource type="AudioStream" uid="uid://d11c1dsp3kcy5" path="res://LS5Framework/Characters/Tails/Voice/Hup_06.wav" id="89_cf8dd"]
 [ext_resource type="AudioStream" uid="uid://c70n3586aif7o" path="res://LS5Framework/Sounds/General/TrickTick.ogg" id="89_ob7k6"]
 [ext_resource type="AudioStream" uid="uid://8yxisflgxcbo" path="res://LS5Framework/Sounds/General/TrickScoreFinal.ogg" id="90_ai6bs"]
-[ext_resource type="Curve" uid="uid://cvidhdhevidth" path="res://LS5Framework/Characters/Tails/Curves/Uphill_Control_Ratio.tres" id="90_l3tyr"]
+[ext_resource type="Curve" uid="uid://c2jx567w8o0na" path="res://LS5Framework/Curves/Slope_Propulsion.tres" id="90_l3tyr"]
 [ext_resource type="AudioStream" uid="uid://csd2op31ggaau" path="res://LS5Framework/Characters/Tails/Sounds/Heli_Blades_01.wav" id="90_n5rgy"]
 [ext_resource type="PackedScene" uid="uid://cxcmnxs5ftl1j" path="res://LS5Framework/Scenes/UI/TrickUI.tscn" id="91_yv8og"]
 [ext_resource type="PackedScene" uid="uid://durs0ydpv8kko" path="res://LS5Framework/Characters/sonic_boom_fx.tscn" id="92_qcejp"]
@@ -130,10 +130,30 @@
 [ext_resource type="Script" path="res://LS5Framework/Scripts/Player/uppercut_kick_ability.gd" id="uppercut_script"]
 [ext_resource type="Script" path="res://LS5Framework/Scripts/Player/KickContactController.gd" id="kick_contacts_script"]
 
-[sub_resource type="Curve" id="Curve_air_top_speed_slowdown"]
-_limits = [0.0, 1.0, 90.0, 265.0]
-_data = [Vector2(120, 0), 0.0, 0.006371382, 0, 0, Vector2(145, 0.08), 0.0, 0.00044933453, 0, 0, Vector2(215, 0.489), 0.012090087, 0.012090087, 0, 0, Vector2(265, 0.85), 0.0, 0.0, 0, 0]
-point_count = 4
+[sub_resource type="Curve" id="Curve_ground_damping"]
+_limits = [0.0, 1.0, 0.0, 320.0]
+_data = [Vector2(120, 0), 0.00000000, 0.02518600, 0, 1, Vector2(125, 0.12593), 0.02518600, 0.01442800, 1, 1, Vector2(130, 0.19807), 0.01442800, 0.00700000, 1, 1, Vector2(135, 0.23307), 0.00700000, 0.00168000, 1, 1, Vector2(140, 0.24147), 0.00168000, -0.00232000, 1, 1, Vector2(145, 0.22987), -0.00232000, -0.00158800, 1, 1, Vector2(150, 0.22193), -0.00158800, 0.00029400, 1, 1, Vector2(155, 0.2234), 0.00029400, 0.00185400, 1, 1, Vector2(160, 0.23267), 0.00185400, 0.00374000, 1, 1, Vector2(170, 0.27007), 0.00374000, 0.00572600, 1, 1, Vector2(180, 0.32733), 0.00572600, 0.00730700, 1, 1, Vector2(190, 0.4004), 0.00730700, 0.00861300, 1, 1, Vector2(200, 0.48653), 0.00861300, 0.00975400, 1, 1, Vector2(210, 0.58407), 0.00975400, 0.01027300, 1, 1, Vector2(220, 0.6868), 0.01027300, 0.00776000, 1, 1, Vector2(230, 0.7644), 0.00776000, 0.00472000, 1, 1, Vector2(240, 0.8116), 0.00472000, -0.00062920, 1, 1, Vector2(265, 0.79587), -0.00062920, -0.00341582, 1, 1, Vector2(320, 0.608), -0.00341582, 0.00000000, 1, 0]
+point_count = 19
+
+[sub_resource type="Curve" id="Curve_airborne_velocity_damping"]
+_limits = [0.0, 1.0, 0.0, 320.0]
+_data = [Vector2(120, 0), 0.00000000, 0.04785400, 0, 1, Vector2(125, 0.23927), 0.04785400, 0.02028000, 1, 1, Vector2(130, 0.34067), 0.02028000, 0.00645200, 1, 1, Vector2(135, 0.37293), 0.00645200, -0.00146600, 1, 1, Vector2(140, 0.3656), -0.00146600, -0.00645400, 1, 1, Vector2(145, 0.33333), -0.00645400, -0.00452000, 1, 1, Vector2(150, 0.31073), -0.00452000, -0.00137200, 1, 1, Vector2(155, 0.30387), -0.00137200, 0.00100000, 1, 1, Vector2(160, 0.30887), 0.00100000, 0.00360000, 1, 1, Vector2(170, 0.34487), 0.00360000, 0.00610000, 1, 1, Vector2(180, 0.40587), 0.00610000, 0.00792600, 1, 1, Vector2(190, 0.48513), 0.00792600, 0.00936000, 1, 1, Vector2(200, 0.57873), 0.00936000, 0.01078000, 1, 1, Vector2(220, 0.79433), 0.01078000, 0.00801400, 1, 1, Vector2(230, 0.87447), 0.00801400, 0.00453300, 1, 1, Vector2(240, 0.9198), 0.00453300, -0.00137600, 1, 1, Vector2(265, 0.8854), -0.00137600, -0.00411764, 1, 1, Vector2(320, 0.65893), -0.00411764, 0.00000000, 1, 0]
+point_count = 18
+
+[sub_resource type="Curve" id="Curve_submerged_ground_damping"]
+_limits = [0.0, 1.0, 0.0, 320.0]
+_data = [Vector2(120, 0), 0.00000000, 0.00502000, 0, 1, Vector2(125, 0.0251), 0.00502000, 0.00342000, 1, 1, Vector2(130, 0.0422), 0.00342000, 0.00206000, 1, 1, Vector2(135, 0.0525), 0.00206000, 0.00092000, 1, 1, Vector2(140, 0.0571), 0.00092000, -0.00008000, 1, 1, Vector2(145, 0.0567), -0.00008000, 0.00002000, 1, 1, Vector2(150, 0.0568), 0.00002000, 0.00044000, 1, 1, Vector2(155, 0.059), 0.00044000, 0.00086000, 1, 1, Vector2(160, 0.0633), 0.00086000, 0.00138000, 1, 1, Vector2(170, 0.0771), 0.00138000, 0.00202000, 1, 1, Vector2(180, 0.0973), 0.00202000, 0.00257000, 1, 1, Vector2(190, 0.123), 0.00257000, 0.00308000, 1, 1, Vector2(200, 0.1538), 0.00308000, 0.00354000, 1, 1, Vector2(210, 0.1892), 0.00354000, 0.00381000, 1, 1, Vector2(220, 0.2273), 0.00381000, 0.00304000, 1, 1, Vector2(230, 0.2577), 0.00304000, 0.00205000, 1, 1, Vector2(240, 0.2782), 0.00205000, 0.00016400, 1, 1, Vector2(265, 0.2823), 0.00016400, -0.00100545, 1, 1, Vector2(320, 0.227), -0.00100545, 0.00000000, 1, 0]
+point_count = 19
+
+[sub_resource type="Curve" id="Curve_submerged_air_damping"]
+_limits = [0.0, 1.0, 0.0, 320.0]
+_data = [Vector2(120, 0), 0.00000000, 0.00554000, 0, 1, Vector2(125, 0.0277), 0.00554000, 0.00372000, 1, 1, Vector2(130, 0.0463), 0.00372000, 0.00222000, 1, 1, Vector2(135, 0.0574), 0.00222000, 0.00094000, 1, 1, Vector2(140, 0.0621), 0.00094000, -0.00014000, 1, 1, Vector2(145, 0.0614), -0.00014000, -0.00004000, 1, 1, Vector2(150, 0.0612), -0.00004000, 0.00044000, 1, 1, Vector2(155, 0.0634), 0.00044000, 0.00088000, 1, 1, Vector2(160, 0.0678), 0.00088000, 0.00144000, 1, 1, Vector2(170, 0.0822), 0.00144000, 0.00210000, 1, 1, Vector2(180, 0.1032), 0.00210000, 0.00268000, 1, 1, Vector2(190, 0.13), 0.00268000, 0.00320000, 1, 1, Vector2(200, 0.162), 0.00320000, 0.00366000, 1, 1, Vector2(210, 0.1986), 0.00366000, 0.00393000, 1, 1, Vector2(220, 0.2379), 0.00393000, 0.00313000, 1, 1, Vector2(230, 0.2692), 0.00313000, 0.00207000, 1, 1, Vector2(240, 0.2899), 0.00207000, 0.00011600, 1, 1, Vector2(265, 0.2928), 0.00011600, -0.00107455, 1, 1, Vector2(320, 0.2337), -0.00107455, 0.00000000, 1, 0]
+point_count = 19
+
+[sub_resource type="Curve" id="Curve_flight_damping"]
+_limits = [0.0, 13.0, 0.0, 190.0]
+_data = [Vector2(1, 13), 0.00000000, -6.50000000, 0, 1, Vector2(2, 6.5), -6.50000000, -2.16667000, 1, 1, Vector2(3, 4.33333), -2.16667000, -1.08333000, 1, 1, Vector2(4, 3.25), -1.08333000, -0.65000000, 1, 1, Vector2(5, 2.6), -0.65000000, -0.43333000, 1, 1, Vector2(6, 2.16667), -0.43333000, -0.27083500, 1, 1, Vector2(8, 1.625), -0.27083500, -0.16250000, 1, 1, Vector2(10, 1.3), -0.16250000, -0.10833500, 1, 1, Vector2(12, 1.08333), -0.10833500, -0.07222000, 1, 1, Vector2(15, 0.86667), -0.07222000, -0.04333400, 1, 1, Vector2(20, 0.65), -0.04333400, -0.02600000, 1, 1, Vector2(25, 0.52), -0.02600000, -0.01733400, 1, 1, Vector2(30, 0.43333), -0.01733400, -0.01083300, 1, 1, Vector2(40, 0.325), -0.01083300, -0.00650000, 1, 1, Vector2(50, 0.26), -0.00650000, -0.00433300, 1, 1, Vector2(60, 0.21667), -0.00433300, -0.00288933, 1, 1, Vector2(75, 0.17333), -0.00288933, -0.00192600, 1, 1, Vector2(90, 0.14444), -0.00192600, -0.00131300, 1, 1, Vector2(110, 0.11818), -0.00131300, -0.00090900, 1, 1, Vector2(130, 0.1), -0.00090900, -0.00066650, 1, 1, Vector2(150, 0.08667), -0.00066650, -0.00045625, 1, 1, Vector2(190, 0.06842), -0.00045625, 0.00000000, 1, 0]
+point_count = 22
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_64fmr"]
 
@@ -193,6 +213,11 @@ allowed_source_actions = Array[StringName]([&"grounded", &"fall", &"jump", &"sky
 blocked_source_actions = Array[StringName]([&"propeller_flight"])
 metadata/_custom_type_script = "uid://bn7h5ps2fnql0"
 
+[sub_resource type="Curve" id="Curve_roll_turn_rate"]
+_limits = [0.0, 1.5, 0.0, 200.0]
+_data = [Vector2(20, 1.3), 0.0, 0.0, 0, 0, Vector2(85, 1), 0.0, 0.0, 0, 0, Vector2(100, 1), 0.0, 0.0, 0, 0, Vector2(200, 0.78), 0.0, 0.0, 0, 0]
+point_count = 4
+
 [sub_resource type="Resource" id="AbilityRoute_tails_roll_jump"]
 script = ExtResource("93_routes")
 route_id = &"jump"
@@ -211,6 +236,11 @@ target_action = NodePath("../Jump")
 priority = 10
 reason = &"spindash_jump"
 allowed_source_actions = Array[StringName]([&"spindash"])
+
+[sub_resource type="Curve" id="Curve_jump_ascent_speed"]
+_limits = [0.0, 1.5, 0.0, 220.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(35, 1), 0.0, 0.0, 0, 0, Vector2(65, 1.06), 0.0023, 0.0023, 0, 0, Vector2(100, 1.15), 0.0024, 0.0024, 0, 0, Vector2(144, 1.25), 0.0021, 0.0021, 0, 0, Vector2(180, 1.32), 0.0011, 0.0011, 0, 0, Vector2(220, 1.35), 0.0, 0.0, 0, 0]
+point_count = 7
 
 [sub_resource type="Resource" id="AbilityRoute_tails_jump_flight"]
 script = ExtResource("93_routes")
@@ -285,10 +315,13 @@ buddy_catchup_multiplier_max = 3.0
 buddy_catchup_exponent = 1.5
 air_top_speed = 105.0
 max_speed = 230.0
-top_speed_slowdown_strength = 1.0
-air_top_speed_slowdown_strength = 1.0
-top_speed_slowdown_strength_curve = ExtResource("2_8dvxm")
-air_top_speed_slowdown_strength_curve = SubResource("Curve_air_top_speed_slowdown")
+ground_damping_rate = 0.15
+ground_damping_curve = SubResource("Curve_ground_damping")
+airborne_velocity_damping_rate = 0.15
+airborne_velocity_damping_curve = SubResource("Curve_airborne_velocity_damping")
+submerged_ground_damping_curve = SubResource("Curve_submerged_ground_damping")
+submerged_air_damping_curve = SubResource("Curve_submerged_air_damping")
+airborne_velocity_damping_entry_ramp_time = 0.0
 air_accel_curve = ExtResource("4_utkst")
 air_decel_curve = ExtResource("decel_air")
 character_visual_profile = ExtResource("4_b3xry")
@@ -342,7 +375,8 @@ voice_death_clips = Array[AudioStream]([ExtResource("45_th4wl")])
 voice_pit_clips = Array[AudioStream]([ExtResource("46_gjmdc")])
 voice_exhausted_flight_clips = Array[AudioStream]([ExtResource("47_l223u"), ExtResource("48_1jh8w")])
 voice_drift_end_clips = Array[AudioStream]([ExtResource("89_cf8dd"), ExtResource("82_fk086"), ExtResource("84_a2bdo")])
-water_surface_slowdown_strength = 0.5
+water_surface_damping_rate = 0.1
+water_surface_damping_curve = ExtResource("2_8dvxm")
 footstep_player_water = NodePath("ModelRoot/Tails/PlayerAudio/Footstep_Player_Water")
 water_sounds_player = NodePath("ModelRoot/Tails/PlayerAudio/Water_Sounds")
 drowning_sounds_player = NodePath("ModelRoot/Tails/PlayerAudio/Drowning_Player")
@@ -453,7 +487,7 @@ slope_downhill_accel = 55.0
 slope_downhill_accel_curve = ExtResource("88_gjmdc")
 slope_uphill_decel = 44.0
 slope_uphill_decel_curve = ExtResource("89_7rcic")
-slope_uphill_control_ratio_curve = ExtResource("90_l3tyr")
+slope_propulsion_curve = ExtResource("90_l3tyr")
 skid_decel = 84.0
 
 [node name="Fall" type="Node" parent="Abilities" unique_id=2051000008]
@@ -470,7 +504,8 @@ script = ExtResource("73_btakm")
 roll_decel = 4.0
 roll_air_decel = 3.0
 roll_turn_deg_per_sec = 165.0
-roll_top_speed_slowdown_scale = 0.45
+roll_turn_rate_curve = SubResource("Curve_roll_turn_rate")
+roll_air_damping_scale = 0.45
 roll_downhill_accel_multiplier = 1.11
 roll_downhill_accel_multiplier_curve = ExtResource("94_ilia8")
 roll_uphill_decel_multiplier = 1.16
@@ -522,6 +557,7 @@ script = ExtResource("78_nr2aj")
 [node name="Jump" type="Node" parent="Abilities" unique_id=1792721473]
 script = ExtResource("79_tykdr")
 jump_speed = 38.0
+jump_ascent_speed_curve = SubResource("Curve_jump_ascent_speed")
 coyote_jump_duration = 0.18
 jump_damp_curve = ExtResource("5_5rmxi")
 on_air_jump_pressed_action = NodePath("../PropellerFlight")
@@ -568,7 +604,8 @@ script = ExtResource("86_propeller")
 max_flight_time = 5.0
 ascend_accel = 120.0
 flight_top_speed = 98.0
-flight_top_speed_slowdown = 13.0
+flight_damping_rate = 1.0
+flight_damping_curve = SubResource("Curve_flight_damping")
 exit_action = NodePath("../Fall")
 flight_blend_parameter = "parameters/StateMachine/PROPELLERFLIGHT_MACHINE/FLIGHT_BLEND/FlightBlend/blend_position"
 flight_time_scale_parameter = "parameters/StateMachine/PROPELLERFLIGHT_MACHINE/FLIGHT_BLEND/FlightTimeScale/scale"

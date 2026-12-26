@@ -1,0 +1,6 @@
+{
+  "id": "org.sonicvane.example.lookout-relay",
+  "version": "1.0.0",
+  "dependencies": ["shared", "characters", "objects"],
+  "replace_files": false
+}

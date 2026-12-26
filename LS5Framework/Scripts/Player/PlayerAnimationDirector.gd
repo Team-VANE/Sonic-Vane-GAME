@@ -94,7 +94,7 @@ func dispose() -> void:
 	_owner = null
 
 
-func update(delta: float) -> void:
+func update(delta: float, sample_turn: bool = true) -> void:
 	if not is_instance_valid(_owner) or _updating:
 		return
 	if _debug_player:
@@ -105,6 +105,8 @@ func update(delta: float) -> void:
 				_owner.anim_tree.advance(maxf(delta, 0.0))
 			return
 	_updating = true
+	if sample_turn and not _remote_playback:
+		_owner._anim_module._sample_turn_amount(delta)
 	if _presentation.is_enabled():
 		configure_tree()
 		var remaining: float = maxf(delta, 0.0)
@@ -134,11 +136,13 @@ func uses_render_clock() -> bool:
 
 func update_render(delta: float) -> void:
 	if uses_render_clock() and not _owner._level_load_suspended and _owner.can_process():
-		update(delta)
+		update(delta, false)
 
 
 func update_physics(delta: float) -> void:
-	if not uses_render_clock():
+	if uses_render_clock():
+		_owner._anim_module._sample_turn_amount(delta)
+	else:
 		update(delta)
 
 

@@ -170,6 +170,12 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Status\nWall\nUpper surface\nClearance"
 
+[node name="RailGuide" type="Control" parent="SafeArea/MainFrame/Content/Categories/LedgeGrab/CardContent"]
+visible = false
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+mouse_filter = 2
+
 [node name="Extended" type="PanelContainer" parent="SafeArea/MainFrame/Content"]
 visible = false
 custom_minimum_size = Vector2(0, 260)

@@ -40,6 +40,7 @@
 [ext_resource type="Animation" uid="uid://cpqsbi2swass6" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Hurt_Deadfall.res" id="28"]
 [ext_resource type="Animation" uid="uid://t7caqmrst3v8" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Hurt_Forwards.res" id="29"]
 [ext_resource type="Animation" uid="uid://bac2c60g42244" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle.res" id="30"]
+[ext_resource type="Animation" uid="uid://07cq32br1uvl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle_To_Jog.res" id="idle_jog"]
 [ext_resource type="Animation" uid="uid://dng7qvean75wy" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle_To_Walk.res" id="31"]
 [ext_resource type="Animation" uid="uid://c5q0aye1bdubb" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle_Wait_1.res" id="32"]
 [ext_resource type="Animation" uid="uid://chbkjgaugrmcx" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Jump.res" id="33"]
@@ -137,6 +138,7 @@ _data = {
 &"Hurt_DeadFall": ExtResource("28"),
 &"Hurt_Forwards": ExtResource("29"),
 &"Idle": ExtResource("30"),
+&"Idle_To_Jog": ExtResource("idle_jog"),
 &"Idle_To_Walk": ExtResource("31"),
 &"Idle_Wait_1": ExtResource("32"),
 &"Jump": ExtResource("33"),

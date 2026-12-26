@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="VaneDialogueSequence" format=3 uid="uid://cda13qmi1pdna"]
+
+[ext_resource type="Script" uid="uid://bwhm38cncbs7u" path="res://LS5Framework/Objects/Dialogue/DialogueSequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://dbbbl2ytmves0" path="res://LS5Framework/Objects/Dialogue/DialogueLine.gd" id="2"]
+[ext_resource type="AudioStream" uid="uid://bgnvuvccippa5" path="res://LS5Framework/Characters/Sonic Neo Adventure/Voice/Reeseimental/Happy_CantComplain_01.ogg" id="3"]
+
+[sub_resource type="Resource" id="Greeting"]
+script = ExtResource("2")
+speaker_name = "Lookout"
+localization_key = &"DIALOGUE_SAMPLE_CONVERSATION_GREETING"
+fallback_text = "How about this weather, eh?"
+requires_speaker = true
+
+[sub_resource type="Resource" id="Reply"]
+script = ExtResource("2")
+speaker_role = &"player"
+speaker_name = "Sonic"
+localization_key = &"DIALOGUE_SAMPLE_CONVERSATION_REPLY"
+fallback_text = "Can't complain!"
+voice = ExtResource("3")
+advance_mode = 1
+duration = 1.65
+requires_speaker = true
+
+[sub_resource type="Resource" id="Farewell"]
+script = ExtResource("2")
+speaker_name = "Lookout"
+localization_key = &"DIALOGUE_SAMPLE_CONVERSATION_FAREWELL"
+fallback_text = "If you say so. See you around."
+
+[resource]
+script = ExtResource("1")
+lines = Array[ExtResource("2")]([SubResource("Greeting"), SubResource("Reply"), SubResource("Farewell")])

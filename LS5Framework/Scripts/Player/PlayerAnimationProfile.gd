@@ -33,6 +33,18 @@ class_name PlayerAnimationProfile
 ## Time a discrete request may wait for dispatch, measured in animation update seconds.
 @export_range(0.01, 2.0, 0.01) var event_lifetime: float = 0.25
 
+@export_group("Ground Gait")
+## Selects the startup and minimum locomotion gait from movement input.
+@export var input_based_gait: bool = false
+## GroundMove speed at the last pure walk pose.
+@export_range(0.0, 300.0, 0.01) var walk_blend_speed: float = 20.25
+## GroundMove speed at the first pure jog pose.
+@export_range(0.0, 300.0, 0.01) var jog_blend_speed: float = 23.4
+## Seconds to cross between walking and jogging during movement.
+@export_range(0.0, 1.0, 0.01) var gait_blend_duration: float = 0.1
+## Uphill input angle in degrees at which the forward jog starts blending into struggle.
+@export_range(0.0, 89.0, 1.0) var uphill_struggle_angle: float = 25.0
+
 
 func get_action_command(action_id: StringName, phase_id: StringName = &"") -> StringName:
 	if phase_id != &"":

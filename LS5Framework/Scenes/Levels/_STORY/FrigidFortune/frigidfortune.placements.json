@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "level_id": "frigidfortune",
+  "placements": [
+    {
+      "id": "1a27d231-1bec-4ce0-a4df-8c29e2054c27",
+      "type": "player_spawn",
+      "label": "Player Spawn",
+      "position": [
+        48.0569953918457,
+        3.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.7071068286895752,
+        0.0,
+        0.7071068286895752
+      ],
+      "properties": {}
+    }
+  ]
+}

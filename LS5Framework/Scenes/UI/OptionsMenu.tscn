@@ -614,6 +614,20 @@ layout_mode = 2
 size_flags_horizontal = 3
 button_pressed = true
 
+[node name="HBoxTerrainCutaway" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LabelTerrainCutaway" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent/HBoxTerrainCutaway"]
+layout_mode = 2
+text = "Loop Terrain Cutaway"
+
+[node name="CheckTerrainCutaway" type="CheckBox" parent="Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent/HBoxTerrainCutaway"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Keep the player visible through loop terrain when the camera would be pushed too close."
+button_pressed = true
+
 [node name="HBoxCameraTargetLookahead" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent"]
 layout_mode = 2
 theme_override_constants/separation = 12

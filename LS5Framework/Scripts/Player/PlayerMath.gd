@@ -24,6 +24,14 @@ static func sample_curve_by_speed(curve: Curve, speed: float, fallback_value: fl
 	return fallback_value
 
 
+static func damping_retention(speed: float, rate: float, curve: Curve, effectiveness: float, delta: float) -> float:
+	if rate <= 0.0 or effectiveness <= 0.0:
+		return 1.0
+	if curve:
+		rate *= maxf(sample_curve_by_speed(curve, speed, 1.0), 0.0)
+	return exp(-rate * effectiveness * delta)
+
+
 static func basis_from_to(from: Vector3, to: Vector3) -> Basis:
 	# SUMMARY: Build a rotation basis that aligns one direction vector to another.
 	# STEPS:

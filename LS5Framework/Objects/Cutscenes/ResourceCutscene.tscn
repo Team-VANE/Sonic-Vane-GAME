@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/LevelCutscene.tscn" id="1"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Cutscenes/ResourceCutscene.gd" id="2"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Dialogue/DialogueRunner.tscn" id="3"]
+
+[node name="ResourceCutscene" node_paths=PackedStringArray("dialogue_runner") instance=ExtResource("1")]
+script = ExtResource("2")
+dialogue_runner = NodePath("DialogueRunner")
+
+[node name="DialogueRunner" parent="." instance=ExtResource("3")]

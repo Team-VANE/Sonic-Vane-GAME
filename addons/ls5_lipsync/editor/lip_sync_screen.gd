@@ -110,15 +110,27 @@ func _initialize_profile() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_workspace_active() or not _clip or not event is InputEventKey:
+	if not is_workspace_active() or not event is InputEventKey:
 		return
 	var key: InputEventKey = event as InputEventKey
-	if key.keycode not in [KEY_SPACE, KEY_B] or key.ctrl_pressed or key.alt_pressed or key.meta_pressed or key.shift_pressed:
-		return
 	var focus: Control = get_viewport().gui_get_focus_owner()
-	if focus is TextEdit or focus is LineEdit or (focus and focus.get_window() != get_window()):
+	if focus and focus.get_window() != get_window():
 		return
 	if (_save_dialog and _save_dialog.visible) or (_draft_dialog and _draft_dialog.visible) or (_new_clip_dialog and _new_clip_dialog.visible) or (_open_clip_dialog and _open_clip_dialog.visible):
+		return
+	var command: bool = key.is_command_or_control_pressed() and not key.alt_pressed
+	var editor_settings: EditorSettings = EditorInterface.get_editor_settings()
+	var redo: bool = (editor_settings.has_shortcut("editor/redo") and editor_settings.is_shortcut("editor/redo", key)) or (command and (key.keycode == KEY_Y or (key.keycode == KEY_Z and key.shift_pressed)))
+	var undo: bool = (editor_settings.has_shortcut("editor/undo") and editor_settings.is_shortcut("editor/undo", key)) or (command and key.keycode == KEY_Z)
+	if redo or undo:
+		get_viewport().set_input_as_handled()
+		if key.pressed and not key.echo:
+			if redo:
+				_redo()
+			else:
+				_undo()
+		return
+	if not _clip or key.keycode not in [KEY_SPACE, KEY_B] or key.ctrl_pressed or key.alt_pressed or key.meta_pressed or key.shift_pressed or focus is TextEdit or focus is LineEdit:
 		return
 	if key.keycode == KEY_B:
 		if _timeline.selected_cues.is_empty() or not _timeline._drag_mode.is_empty():
@@ -140,8 +152,17 @@ func is_workspace_active() -> bool:
 
 
 func set_workspace_active(enabled: bool) -> void:
+	var entering: bool = enabled and not _workspace_active
 	_workspace_active = enabled
 	_update_preview_rendering()
+	if entering:
+		focus_mode = Control.FOCUS_CLICK
+		_focus_workspace.call_deferred()
+
+
+func _focus_workspace() -> void:
+	if is_workspace_active():
+		grab_focus()
 
 
 func _update_preview_rendering() -> void:

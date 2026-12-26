@@ -11,6 +11,18 @@ extends CharacterAbility
 ## Launch speed applied along the current surface normal.
 @export var jump_speed: float = 33.0
 
+@export_subgroup("Movement/Speed-Dependent Ascent")
+## Scales ordinary ground and coyote jump launches by takeoff speed.
+@export var speed_dependent_ascent_enabled: bool = true
+## Launch multiplier by surface-relative speed in m/s. An empty curve keeps the base jump.
+@export var jump_ascent_speed_curve: Curve
+## Scales rising gravity by the squared launch multiplier to approximate the original jump height.
+@export var preserve_jump_height: bool = true
+## Scales the takeoff speed bonus into extra height for early releases. Zero keeps normal release gravity.
+@export_range(0.0, 3.0, 0.05) var short_hop_strength: float = 2.2
+## Seconds after takeoff for the short-hop bonus to fade out. Zero disables the bonus.
+@export_range(0.0, 0.5, 0.01, "suffix:s") var short_hop_release_window: float = 0.2
+
 @export_subgroup("Movement/Variable Height")
 ## Maximum surface angle from gravity-up that permits variable jump height.
 @export var variable_jump_max_surface_angle_deg: float = 95.0

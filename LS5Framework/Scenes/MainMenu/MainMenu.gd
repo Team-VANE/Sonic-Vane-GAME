@@ -198,6 +198,8 @@ var opt_player_tracking_mode: OptionButton = null
 @onready var slider_camera_follow_smoothing: HSlider = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent/HBoxCameraFollowSmoothing/SliderCameraFollowSmoothing
 ## Enables the velocity-matched positional camera dolly.
 @onready var chk_camera_dolly: CheckBox = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent/HBoxCameraDolly/CheckCameraDolly
+## Opens a view through obstructing loop terrain.
+@onready var chk_terrain_cutaway: CheckBox = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent/HBoxTerrainCutaway/CheckTerrainCutaway
 ## Enables predictive target tracking for the camera dolly.
 @onready var chk_camera_target_lookahead: CheckBox = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGameplay/ScrollGameplay/GameplayContent/HBoxCameraTargetLookahead/CheckCameraTargetLookahead
 ## Controls the strength of the camera dolly's target lookahead.
@@ -1893,7 +1895,7 @@ func _ensure_camera_tab() -> void:
 			if graphics_camera_node != null:
 				camera_nodes.append(graphics_camera_node)
 	if gameplay_content != null:
-		for node_name: StringName in [&"HBoxCameraFollowSmoothing", &"HBoxCameraDolly", &"HBoxAutoFollowCamera", &"HBoxAutoFollowControllerOnly", &"HBoxAutoFollowSensitivity", &"HBoxAutoFollowInterruptDelay"]:
+		for node_name: StringName in [&"HBoxCameraFollowSmoothing", &"HBoxCameraDolly", &"HBoxTerrainCutaway", &"HBoxAutoFollowCamera", &"HBoxAutoFollowControllerOnly", &"HBoxAutoFollowSensitivity", &"HBoxAutoFollowInterruptDelay"]:
 			var gameplay_camera_node: Node = gameplay_content.get_node_or_null(NodePath(String(node_name)))
 			if gameplay_camera_node != null:
 				camera_nodes.append(gameplay_camera_node)
@@ -2368,6 +2370,8 @@ func _sync_options_from_settings() -> void:
 		slider_camera_follow_smoothing.value = SettingsManager.camera_follow_smoothing
 	if chk_camera_dolly != null:
 		chk_camera_dolly.button_pressed = SettingsManager.camera_dolly_enabled
+	if chk_terrain_cutaway:
+		chk_terrain_cutaway.set_pressed_no_signal(SettingsManager.camera_terrain_cutaway_enabled)
 	if chk_camera_target_lookahead != null:
 		chk_camera_target_lookahead.button_pressed = SettingsManager.camera_target_lookahead_enabled
 	if slider_camera_target_lookahead != null:
@@ -2699,6 +2703,11 @@ func _on_SliderHomingRadius_value_changed(value: float) -> void:
 
 func _on_SliderCameraFollowSmoothing_value_changed(value: float) -> void:
 	SettingsManager.set_camera_follow_smoothing(value)
+	SettingsManager.save_now()
+
+
+func _on_CheckTerrainCutaway_toggled(pressed: bool) -> void:
+	SettingsManager.set_camera_terrain_cutaway_enabled(pressed)
 	SettingsManager.save_now()
 
 

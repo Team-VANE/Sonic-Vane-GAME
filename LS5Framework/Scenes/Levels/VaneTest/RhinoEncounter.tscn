@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/LevelCutscene.tscn" id="1_cutscene"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/ResourceCutscene.tscn" id="1_cutscene"]
+[ext_resource type="Resource" path="res://LS5Framework/Scenes/Levels/VaneTest/RhinoEncounterSequence.tres" id="sequence_data"]
 [ext_resource type="PackedScene" uid="uid://b0cc4nybn8pdw" path="res://LS5Framework/Objects/Enemies/RhinoTank/RhinoTank.tscn" id="2_rhino"]
-[ext_resource type="AnimationLibrary" uid="uid://dtam8swo40w6k" path="res://LS5Framework/Scenes/Levels/VaneTest/RhinoEncounterAnimations.tres" id="3_sequence"]
 [ext_resource type="Script" path="res://LS5Framework/Scripts/World/CutsceneActorProfile.gd" id="4_actor_profile"]
 
 [sub_resource type="Resource" id="Resource_encounter_cues"]
@@ -21,7 +21,11 @@ _data = {
 point_count = 2
 
 [node name="RhinoEncounter" unique_id=624970742 node_paths=PackedStringArray("gameplay_route", "gameplay_skip_pose") instance=ExtResource("1_cutscene")]
-sequence = &"RhinoEncounter"
+sequence_data = ExtResource("sequence_data")
+gameplay_movement = true
+stage_player_on_entry = true
+marker_paths = {&"approach": NodePath("Approach"), &"departure": NodePath("DepartureEnd")}
+actor_motion_paths = {&"rhino": NodePath("RhinoMotion")}
 actor_paths = Dictionary[StringName, NodePath]({&"rhino": NodePath("RhinoMotion/RhinoTank")})
 staged_roles = Array[StringName]([&"rhino"])
 gameplay_route = NodePath("DepartureRoute")
@@ -33,9 +37,6 @@ fallback_profile = SubResource("Resource_encounter_cues")
 [node name="ShotCamera" parent="." index="3"]
 transform = Transform3D(0.92786306, -0.08693881, 0.36264557, 0, 0.9724458, 0.23312923, -0.3729211, -0.216312, 0.90229654, 6.8, 4, 8.2)
 fov = 80.0
-
-[node name="AnimationPlayer" parent="." index="4"]
-libraries/ = ExtResource("3_sequence")
 
 [node name="RhinoMotion" type="Node3D" parent="." index="5" unique_id=278695950]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 9, 1, -5)

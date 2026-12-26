@@ -17,6 +17,8 @@ const TURN_MODE_INTENTION: int = 1
 const TURN_MODE_HYBRID: int = 2
 
 var _owner: Node = null
+var _jog_intent: float = 0.0
+var _uphill_struggle: float = 0.0
 var _anim_param_cache: Dictionary = {}
 var _anim_param_types: Dictionary = {}
 var _anim_value_cache: Dictionary = {}
@@ -30,6 +32,7 @@ var _anim_turn_smooth: float = 0.0
 var _anim_turn_prev_lateral_dir: Vector3 = Vector3.ZERO
 var _anim_turn_prev_up: Vector3 = Vector3.UP
 var _anim_turn_last_side: float = 1.0
+var _anim_turn_offset_deg: float = 0.0
 var _fall_blend_smoothed: Vector2 = Vector2.ZERO
 var _fall_blend_initialized: bool = false
 var _rail_lean_blend: float = 0.0
@@ -140,6 +143,7 @@ func apply_network_snapshot(states: Dictionary, values: Array) -> void:
 	for path: String in states:
 		paths.append(path)
 	paths.sort_custom(func(a: String, b: String) -> bool: return a.length() < b.length())
+	var brake_reversal_started: bool = false
 	for path: String in paths:
 		if not _anim_param_exists(path):
 			continue
@@ -153,10 +157,14 @@ func apply_network_snapshot(states: Dictionary, values: Array) -> void:
 		var playback: AnimationNodeStateMachinePlayback = tree.get(path) as AnimationNodeStateMachinePlayback
 		if playback != null and playback.get_current_node() != state:
 			playback.start(state)
-	if not seeks.is_empty():
+			if path == PlayerAnimationMotionBackend.GROUND + "/playback" and state == PlayerAnimationMotionBackend.BRAKE_REVERSAL_STATE:
+				brake_reversal_started = true
+	if brake_reversal_started or not seeks.is_empty():
 		tree.advance(0.0)
 		for path: String in seeks:
 			tree.set(path, seeks[path])
+	if brake_reversal_started and _owner.model_root:
+		_owner.model_root.reset_physics_interpolation()
 
 
 func _prepare_network_puppet_tree(tree: AnimationTree) -> void:
@@ -415,10 +423,8 @@ func _update_animation(delta: float) -> void:
 	_set_anim_bool_param("conditions/SpindashAirborne", st_spindash_airborne)
 
 	# Step 3: Blend positions and time scaling.
-	_update_turn_amount(delta)
-	var turn_amount: float = _anim_turn_smooth
-
-	_safe_set_anim_param(SM_GROUND + "/GroundMove/blend_position", Vector2(speed, turn_amount))
+	_smooth_turn_amount(delta)
+	_update_ground_blend(speed, delta)
 	_safe_set_anim_param(SM_BASE + "/FallBlend/blend_position", _fall_blend_smoothed)
 
 	var rail_animation_speed: float = p._rail_speed * animation_speed_scale
@@ -521,10 +527,10 @@ func _update_rail_animation(rail_speed: float, delta: float) -> void:
 	if balance_graph:
 		var lean: float = 0.0
 		var crouch: float = 0.0
-		var imbalance: float = 0.0
+		var panic: float = 0.0
 		if p._rail_active:
-			imbalance = p._rail_balance_error
-			lean = clampf(p._rail_lean_input + imbalance * 0.35, -1.0, 1.0)
+			panic = p._rail_panic_error
+			lean = clampf(p._rail_lean_input + p._rail_balance_error * 0.35, -1.0, 1.0)
 			crouch = 1.0 if p._rail_crouching else 0.0
 		_rail_lean_blend = move_toward(_rail_lean_blend, lean, 12.0 * delta)
 		_rail_crouch_blend = move_toward(_rail_crouch_blend, crouch, 8.0 * delta)
@@ -532,8 +538,8 @@ func _update_rail_animation(rail_speed: float, delta: float) -> void:
 		_safe_set_anim_param(RAIL_GRIND + "/Forwards/blend_position", pose)
 		_safe_set_anim_param(RAIL_GRIND + "/Backwards/blend_position", pose)
 		_safe_set_anim_param(direction_path, (p._rail_anim_dir_smoothed + 1.0) * 0.5)
-		_safe_set_anim_param(RAIL_GRIND + "/PanicSide/blend_amount", smoothstep(-0.25, 0.25, imbalance))
-		_safe_set_anim_param(RAIL_GRIND + "/Panic/blend_amount", smoothstep(0.46, 0.88, absf(imbalance)))
+		_safe_set_anim_param(RAIL_GRIND + "/PanicSide/blend_amount", 1.0 if panic > 0.0 else 0.0)
+		_safe_set_anim_param(RAIL_GRIND + "/Panic/blend_amount", smoothstep(0.0, 0.88, absf(panic)))
 		return
 
 	var speed_target: float = clampf(absf(rail_speed), 0.0, maxf(p.anim_speed_blend_max, 0.01)) if p._rail_crouching else 0.0
@@ -690,6 +696,38 @@ func _anim_values_compatible(current_value: Variant, new_value: Variant) -> bool
 	return current_is_number and new_is_number
 
 
+func _update_ground_blend(speed: float, delta: float) -> void:
+	var p = _owner
+	var profile: PlayerAnimationProfile = p.animation_profile
+	var blend_speed: float = speed
+	if profile and profile.input_based_gait:
+		var jogging: bool = p._move_input != Vector2.ZERO and not p._walk_input_held
+		var target: float = 1.0 if jogging else 0.0
+		var step: float = delta / profile.gait_blend_duration if profile.gait_blend_duration > 0.0 else 1.0
+		var state: StringName = p.ground_state.get_current_node() if p.ground_state else &""
+		if state == &"GroundMove" or state == &"IDLE_TO_MOVE":
+			_jog_intent = move_toward(_jog_intent, target, step)
+		else:
+			_jog_intent = target
+		_safe_set_anim_param(SM_GROUND + "/IDLE_TO_MOVE/blend_position", _jog_intent)
+
+		# Skip the constant walk region during a gait change.
+		if _jog_intent > 0.0 and speed < profile.jog_blend_speed:
+			var walk_speed: float = minf(profile.walk_blend_speed, profile.jog_blend_speed)
+			blend_speed = lerpf(maxf(speed, walk_speed), profile.jog_blend_speed, _jog_intent)
+
+		var struggle: float = 0.0
+		if jogging and p.attached and speed <= profile.jog_blend_speed:
+			var up: Vector3 = p._physics_up_last.normalized()
+			var push: Vector3 = p._move_direction.slide(up).normalized()
+			var angle: float = profile.uphill_struggle_angle
+			var full_angle: float = minf(angle + 15.0, 90.0)
+			struggle = smoothstep(sin(deg_to_rad(angle)), sin(deg_to_rad(full_angle)), push.dot(_get_owner_gravity_up()))
+		_uphill_struggle = move_toward(_uphill_struggle, struggle, step)
+		_safe_set_anim_param(SM_GROUND + "/GroundMove/Jog/blend_position", _uphill_struggle)
+	_safe_set_anim_param(SM_GROUND + "/GroundMove/blend_position", Vector2(blend_speed, _anim_turn_smooth))
+
+
 func _update_locomotion_anim(delta: float) -> void:
 	# SUMMARY: Optional locomotion blend based on turn and speed.
 	# STEPS:
@@ -716,13 +754,18 @@ func _update_locomotion_anim(delta: float) -> void:
 	var lateral: Vector3 = v - up * vertical
 	var lateral_speed: float = lateral.length()
 
-	_safe_set_anim_param(SM_GROUND + "/GroundMove/blend_position", Vector2(lateral_speed, _anim_turn_smooth))
+	_update_ground_blend(lateral_speed, delta)
 
 	var grounded: bool = p.attached
 	_set_anim_bool_param("conditions/Grounded", grounded)
 	_set_anim_bool_param("conditions/Moving", lateral_speed > 0.5)
 
 func _update_turn_amount(delta: float) -> void:
+	_sample_turn_amount(delta)
+	_smooth_turn_amount(delta)
+
+
+func _sample_turn_amount(delta: float) -> void:
 	if not is_instance_valid(_owner):
 		_reset_turn_amount()
 		return
@@ -741,15 +784,15 @@ func _update_turn_amount(delta: float) -> void:
 	if lateral_speed < maxf(p.anim_turn_min_speed, 0.001):
 		_anim_turn_prev_lateral_dir = Vector3.ZERO
 		_anim_turn_raw = 0.0
+		_anim_turn_offset_deg = 0.0
 		if p.anim_turn_reset_below_min_speed:
 			_anim_turn_smooth = 0.0
-		else:
-			_smooth_turn_amount(0.0, delta)
 		return
 	var lateral_dir: Vector3 = lateral / lateral_speed
 	var previous: Vector3 = _transport_turn_heading(_anim_turn_prev_lateral_dir, _anim_turn_prev_up, up)
 	var target: float = 0.0
 	var intent_target: float = 0.0
+	var correction: float = p.anim_turn_correction_angle_deg if p.anim_turn_mode == TURN_MODE_HYBRID else 0.0
 	var intention_mode: bool = (p.anim_turn_mode == TURN_MODE_INTENTION or p.anim_turn_mode == TURN_MODE_HYBRID) and p._network_is_local_authority()
 	if intention_mode:
 		var strength: float = clampf(p._move_input.length(), 0.0, 1.0)
@@ -759,13 +802,27 @@ func _update_turn_amount(delta: float) -> void:
 			var reference: Vector3 = previous if previous.length_squared() >= 0.000001 else lateral_dir
 			var preferred_side: float = -signf(p._move_input.x) if absf(p._move_input.x) > 0.001 else _anim_turn_last_side
 			var angle: float = _signed_turn_angle(reference, intent.normalized(), up, preferred_side)
-			var amount: float = _turn_activation_weight(absf(rad_to_deg(angle)), p.anim_turn_intent_start_angle_deg, p.anim_turn_intent_full_angle_deg)
+			if correction > 0.0 and PI - absf(angle) <= deg_to_rad(correction):
+				angle = _anim_turn_last_side * absf(angle)
+			# A correction can span both sides of the neutral heading.
+			var start_angle: float = maxf(p.anim_turn_intent_start_angle_deg, 2.0 * correction)
+			var amount: float = _turn_activation_weight(absf(rad_to_deg(angle)), start_angle, p.anim_turn_intent_full_angle_deg)
 			var analog: float = pow(clampf((strength - deadzone) / (1.0 - deadzone), 0.0, 1.0), maxf(p.anim_turn_intent_strength_exponent, 0.1))
 			intent_target = signf(angle) * amount * analog
 	if (not intention_mode or p.anim_turn_mode == TURN_MODE_HYBRID) and previous.length_squared() >= 0.000001:
 		var angle: float = _signed_turn_angle(previous, lateral_dir, up, _anim_turn_last_side)
-		var rate: float = absf(rad_to_deg(angle)) / delta
-		target = signf(angle) * _turn_activation_weight(rate, p.anim_turn_start_rate_deg_per_sec, p.anim_turn_full_rate_deg_per_sec)
+		var change: float = rad_to_deg(angle)
+		var rate: float = absf(change) / delta
+		if correction > 0.0:
+			# Accumulate sustained turns and cancel alternating corrections.
+			var full_angle: float = 2.0 * correction
+			_anim_turn_offset_deg = clampf(_anim_turn_offset_deg + change, -full_angle, full_angle)
+			rate *= smoothstep(correction, full_angle, signf(change) * _anim_turn_offset_deg)
+		else:
+			_anim_turn_offset_deg = 0.0
+		target = signf(change) * _turn_activation_weight(rate, p.anim_turn_start_rate_deg_per_sec, p.anim_turn_full_rate_deg_per_sec)
+	else:
+		_anim_turn_offset_deg = 0.0
 	if intention_mode:
 		if p.anim_turn_mode == TURN_MODE_INTENTION:
 			target = intent_target
@@ -777,8 +834,7 @@ func _update_turn_amount(delta: float) -> void:
 	if absf(target) > 0.000001:
 		_anim_turn_last_side = signf(target)
 	var speed_weight: float = _turn_activation_weight(lateral_speed, p.anim_turn_min_speed, p.anim_turn_full_speed) if p.anim_turn_full_speed > p.anim_turn_min_speed else 1.0
-	target *= speed_weight * clampf(p.anim_turn_max_amount, 0.0, 1.0)
-	_smooth_turn_amount(target, delta)
+	_anim_turn_raw = target * speed_weight * clampf(p.anim_turn_max_amount, 0.0, 1.0)
 
 
 func _reset_turn_amount() -> void:
@@ -787,6 +843,7 @@ func _reset_turn_amount() -> void:
 	_anim_turn_prev_lateral_dir = Vector3.ZERO
 	_anim_turn_prev_up = Vector3.UP
 	_anim_turn_last_side = 1.0
+	_anim_turn_offset_deg = 0.0
 
 
 func _transport_turn_heading(direction: Vector3, from_up: Vector3, to_up: Vector3) -> Vector3:
@@ -821,17 +878,19 @@ func _turn_activation_weight(value: float, start: float, full: float) -> float:
 	return smoothstep(minimum, maximum, value)
 
 
-func _smooth_turn_amount(target: float, delta: float) -> void:
-	_anim_turn_raw = target
+func _smooth_turn_amount(delta: float) -> void:
+	if delta <= 0.0 or not is_instance_valid(_owner):
+		return
+	var target: float = _anim_turn_raw
 	var response: float = _owner.anim_turn_response
 	if absf(target) < 0.000001 or (target * _anim_turn_smooth >= 0.0 and absf(target) < absf(_anim_turn_smooth)):
 		response = _owner.anim_turn_return_response
 	elif target * _anim_turn_smooth < 0.0:
 		response = _owner.anim_turn_reverse_response
 	if response <= 0.0:
-		_anim_turn_smooth = _anim_turn_raw
+		_anim_turn_smooth = target
 	else:
-		_anim_turn_smooth = lerpf(_anim_turn_smooth, _anim_turn_raw, 1.0 - exp(-response * delta))
+		_anim_turn_smooth = lerpf(_anim_turn_smooth, target, 1.0 - exp(-response * delta))
 	var maximum: float = clampf(_owner.anim_turn_max_amount, 0.0, 1.0)
 	_anim_turn_smooth = clampf(_anim_turn_smooth, -maximum, maximum)
 	if absf(_anim_turn_smooth) < 0.000001:
@@ -839,8 +898,6 @@ func _smooth_turn_amount(target: float, delta: float) -> void:
 
 
 func _get_turn_amount_for_anim() -> float:
-	# SUMMARY: Return the latest smoothed turn amount for animation blending.
-	# NOTE: _update_turn_amount() should be called each frame before use.
 	return _anim_turn_smooth
 
 

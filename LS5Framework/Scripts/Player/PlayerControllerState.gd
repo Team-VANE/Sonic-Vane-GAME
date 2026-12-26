@@ -466,23 +466,40 @@ var _enemy_targeting_spawn_input_received: bool = false
 @export var movement_correction_debug_guides_enabled: bool = true
 
 @export_group("Movement")
+@export_subgroup("Turn Resistance")
+## X is sustained steering rate divided by the full sharp-turn rate at the current speed.
+## Y scales ground and air turn deceleration from 0 to 1. Braking and skidding are independent.
+## Without a curve, resistance ramps smoothly from 60% to 100% of the full rate.
+@export var turn_resistance_curve: Curve
+## Response angle at maximum turn rate. Larger angles soften brief corrections. Zero applies resistance immediately.
+@export_range(0.0, 45.0, 0.5, "suffix:deg") var turn_resistance_response_angle_deg: float = 8.0
+
+@export_subgroup("Velocity Damping")
+## Decay rate of speed above the ground limit. Zero disables ground overspeed damping.
+@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var ground_damping_rate: float = 0.18
+## Optional ground damping multiplier by surface speed in m/s.
+@export var ground_damping_curve: Curve
+## Lateral decay rate above the airborne speed limit.
+@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var airborne_velocity_damping_rate: float = 0.18
+## Decay rate of vertical launch momentum, excluding gravity. Also applies to airborne pinball motion.
+@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var launch_damping_rate: float = 0.0
+## X is lateral speed for overspeed damping, or non-gravity speed for launch damping. Y multiplies the rate.
+@export var airborne_velocity_damping_curve: Curve
+## Seconds after leaving support before airborne damping reaches full strength.
+## 0.0 skips the entry ramp. With 0.75, the entry ramp reaches half strength after 0.375 seconds.
+@export_range(0.0, 5.0, 0.01, "or_greater", "suffix:s") var airborne_velocity_damping_entry_ramp_time: float = 0.75
+## Fraction of airborne speed below the limit subject to lateral drag. Zero preserves all sub-limit speed.
+@export_range(0.0, 1.0, 0.01) var air_sub_limit_drag: float = 0.0
+## Temporarily reduces lateral damping after downhill acceleration and launch impulses.
+@export var damping_reduction_enabled: bool = true
+## Speed gained in one impulse for maximum reduction. Smaller gains accumulate during recovery.
+@export_range(0.1, 300.0, 0.1, "or_greater", "suffix:m/s") var damping_full_reduction_gain: float = 50.0
+## Maximum fraction of lateral damping suppressed by earned speed.
+@export_range(0.0, 1.0, 0.01) var damping_max_reduction: float = 1.0
+## Gameplay seconds for the current reduction to halve after the last gain.
+@export_range(0.01, 5.0, 0.01, "or_greater", "suffix:s") var damping_recovery_half_life: float = 0.6
+
 @export_subgroup("Speed/Acceleration")
-## Ground soft-cap slowdown strength above run top speed.
-## Independent of movement-input release grace.
-@export var top_speed_slowdown_strength: float = 0.215
-
-## Airborne soft-cap slowdown strength above air top speed.
-## Independent of movement-input release grace.
-@export var air_top_speed_slowdown_strength: float = 0.215
-
-## Optional multiplier curve for top speed slowdown strength by lateral speed.
-## X: lateral speed, Y: strength multiplier.
-@export var top_speed_slowdown_strength_curve: Curve
-
-## Optional multiplier curve for airborne top speed slowdown by lateral speed.
-## X: lateral speed, Y: strength multiplier.
-@export var air_top_speed_slowdown_strength_curve: Curve
-
 ## Ground acceleration curve.
 ## X: lateral speed, Y: acceleration (units/sec^2).
 @export_storage var ground_accel_curve: Curve
@@ -550,16 +567,6 @@ var _enemy_targeting_spawn_input_received: bool = false
 @export var fast_fall_horizontal_drag_max_decel: float = 60.0
 
 @export_subgroup("Airborne/Launch Momentum")
-## Base damping rate for airborne momentum. Multiplies the curve when assigned.
-## 0.0 disables damping. With a curve value of 1.0, a rate of 1.0 leaves about 37% of undriven momentum after one second.
-## External launch protection blends this rate back in over one second.
-@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var airborne_velocity_damping_rate: float = 0.0
-## X is airborne speed excluding gravity-driven fall speed. Y multiplies the base damping rate.
-## At the sampled speed, 0.0 gives no damping, 1.0 uses the base rate, and 2.0 doubles it. Unassigned uses 1.0.
-@export var airborne_velocity_damping_curve: Curve
-## Seconds after leaving support before airborne damping reaches full strength.
-## 0.0 skips the entry ramp. With 0.75, the entry ramp reaches half strength after 0.375 seconds.
-@export_range(0.0, 5.0, 0.01, "or_greater", "suffix:s") var airborne_velocity_damping_entry_ramp_time: float = 0.75
 ## Preserves the direction of fast slope launches without removing airborne course correction.
 @export var launch_momentum_control_enabled: bool = true
 ## Detach speed where launch-direction preservation reaches full strength.
@@ -694,6 +701,9 @@ var _enemy_targeting_spawn_input_received: bool = false
 
 ## Hybrid uses the stronger same-side intent or measured turn, with opposite-side intent replacing measured turning. Steering Intention uses input only; Velocity Turn Rate uses measured travel heading only.
 @export_enum("Velocity Turn Rate", "Steering Intention", "Hybrid") var anim_turn_mode: int = 2
+## Hybrid lean ignores alternating corrections within this heading angle. Measured lean fades in by twice the angle.
+## Zero disables the correction filter. Movement steering is independent.
+@export_range(0.0, 10.0, 0.1, "suffix:deg") var anim_turn_correction_angle_deg: float = 2.0
 ## Measured turn rates at or below this value produce no lean in Velocity Turn Rate or Hybrid mode.
 @export_range(0.0, 1080.0, 1.0, "or_greater", "suffix:deg/s") var anim_turn_start_rate_deg_per_sec: float = 15.0
 ## Measured turn rate producing full lean in Velocity Turn Rate or Hybrid mode.
@@ -1084,8 +1094,8 @@ var airborne_landing_align_movement_yaw_full_speed: float = 30.0
 ## Minimum ground-turn speed preservation while Barrier Blast is active.
 ## 0.0 adds no minimum. 0.9 leaves at most 10% of the turn penalty before other modifiers.
 @export_range(0.0, 1.0, 0.05) var barrier_blast_turn_speed_preservation: float = 0.9
-## Multiplier for ground, airborne, and water top-speed slowdown while Barrier Blast is active. One retains normal slowdown strength; zero disables this slowdown.
-@export_range(0.0, 2.0, 0.05, "or_greater") var barrier_blast_top_speed_slowdown_multiplier: float = 1.0
+## Lateral damping multiplier during Barrier Blast. Zero disables damping.
+@export_range(0.0, 2.0, 0.05, "or_greater") var barrier_blast_damping_multiplier: float = 1.0
 
 
 @export_storage var roll_enabled: bool = true
@@ -1127,10 +1137,10 @@ var airborne_landing_align_movement_yaw_full_speed: float = 30.0
 ## X: surface angle in degrees, Y: power multiplier.
 @export_storage var roll_slope_gravity_angle_curve: Curve
 
-@export_storage var roll_air_top_speed_slowdown_enabled: bool = false
+@export_storage var roll_air_damping_enabled: bool = false
 
-## Airborne soft-cap bleed scale while rolling.
-@export_storage var roll_top_speed_slowdown_scale: float = 0.2
+## Airborne damping scale while rolling.
+@export_storage var roll_air_damping_scale: float = 0.2
 
 ## Animation speed while rolling (scaled by total speed).
 @export_storage var roll_anim_min_scale: float = 0.0
@@ -1669,6 +1679,8 @@ var airborne_landing_align_movement_yaw_full_speed: float = 30.0
 @export_storage var spindash_ground_hold_time: float = 0.19
 @export_storage var spindash_min_launch_speed: float = 15.0
 @export_storage var spindash_max_launch_speed: float = 115.0
+@export_storage var spindash_wall_release_outward_speed: float = 30.0
+@export_storage var spindash_wall_release_flip_speed_deg: float = 480.0
 @export_storage var spindash_rail_max_launch_speed: float = 95.0
 @export_storage var spindash_preserve_entry_speed_above_max: bool = true
 ## Decel while charging and holding the roll button.
@@ -1677,6 +1689,7 @@ var airborne_landing_align_movement_yaw_full_speed: float = 30.0
 @export_storage var spindash_charge_decel_unheld: float = 110.0
 ## Surface-relative speed at or below which grounded charge movement stops completely.
 @export_storage var spindash_charge_stop_speed: float = 1.0
+@export_storage var spindash_charge_adhesion_grace_time: float = 2.5
 @export_storage var spindash_turn_penalty_disable_time: float = 0.5
 @export_storage var spindash_jump_speed: float = 30.0
 ## Minimum horizontal speed (relative to gravity-up) when releasing a spindash in mid-air.
@@ -1899,6 +1912,9 @@ var _smoothed_surface_normal: Vector3 = Vector3.UP
 
 ## Required lateral speed to remain attached at fully inverted (180°).
 @export var adhesion_speed_at_180: float = 26.0
+
+## Continuous time below the surface's required speed before detaching. Zero detaches immediately.
+@export_range(0.0, 5.0, 0.01, "or_greater", "suffix:s") var low_speed_adhesion_grace_time: float = 1.0
 
 ## Time after a speed-based detach where similar surface angles cannot re-attach.
 @export var low_speed_detach_reattach_block_time: float = 0.25
@@ -2130,40 +2146,11 @@ var _smoothed_surface_normal: Vector3 = Vector3.UP
 
 @export_storage var slope_uphill_start_traction_speed: float = 3.0
 @export_storage var slope_uphill_start_accel_ratio: float = 0.25
-@export_storage var slope_reversal_guard_enabled: bool = true
-@export_storage var slope_reversal_guard_min_angle_deg: float = 45.0
-@export_storage var slope_reversal_guard_arm_uphill_speed: float = 12
-@export_storage var slope_reversal_guard_recovery_distance: float = 120
-@export_storage var slope_reversal_guard_pull_multiplier: float = 2.5
-@export_storage var slope_reversal_guard_momentum_preserve_speed: float = 160
-@export_storage var slope_reversal_guard_turn_preservation: float = 0.0
-@export_storage var slope_reversal_guard_turn_alignment: float = 0.4
-@export_storage var slope_reversal_guard_air_reset_time: float = 1.25
 @export_storage var slope_idle_hold_speed: float = 2.0
 @export_storage var slope_static_hold_hysteresis_deg: float = 3.0
 @export_storage var slope_slide_resistance: float = 6.0
 @export_storage var slope_slide_linear_drag: float = 0.0
 @export_storage var slope_slide_quadratic_drag: float = 0.0015
-@export_storage var slope_downhill_soft_cap_bypass: bool = true
-@export_storage var slope_downhill_soft_cap_min_alignment: float = 0.05
-
-@export_subgroup("Slope/Uphill Control")
-
-## Surface angle where uphill control starts being limited against slope decel.
-@export_storage var slope_uphill_control_ratio_min_angle_deg: float = 70.0
-
-## Surface angle where uphill control reaches the curve's full ratio.
-@export_storage var slope_uphill_control_ratio_full_angle_deg: float = 85.0
-
-## Ratio of downhill slope acceleration available to uphill motor control.
-## X: angle range fraction (0..1), Y: retained ratio.
-@export_storage var slope_uphill_control_ratio_curve: Curve
-## Strength of excess-acceleration adaptation during the steep-slope angle transition.
-@export_storage var slope_uphill_control_accel_adaptation: float = 1.0
-## Surface-tangential speed below which the steep-slope control limit has full effect.
-@export_storage var slope_uphill_control_limit_full_speed: float = 20.0
-## Surface-tangential speed at which earned momentum fully releases the control limit.
-@export_storage var slope_uphill_control_limit_release_speed: float = 65.0
 
 @export_subgroup("Platforms/Moving")
 
@@ -2722,8 +2709,12 @@ var _water_logic_speed_elapsed: float = 0.0
 ## Multiplier applied to top speed when submerged.
 @export var water_top_speed_multiplier: float = 0.45
 
-## Horizontal top speed slowdown strength when submerged.
-@export var water_top_speed_slowdown_strength: float = 0.3
+## Lateral overspeed damping rate when water uses separate movement physics.
+@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var submerged_damping_rate: float = 0.1
+## Optional submerged ground damping multiplier by surface speed in m/s.
+@export var submerged_ground_damping_curve: Curve
+## Optional submerged air damping multiplier by lateral speed in m/s.
+@export var submerged_air_damping_curve: Curve
 
 ## Multiplier applied to max upward vertical velocity when submerged.
 @export var water_max_up_speed_mult: float = 0.8
@@ -2737,11 +2728,14 @@ var _water_logic_speed_elapsed: float = 0.0
 ## Minimum speed required to run on water surface (classic water running).
 @export var water_surface_min_speed: float = 75.0
 
-## Slowdown strength specifically for water surface running.
-@export var water_surface_slowdown_strength: float = 3.0
-
-## Multiplier applied to water surface slowdown while drifting.
-@export var water_surface_drift_slowdown_multiplier: float = 0.85
+## Decay rate across the full surface speed range while running or rolling on water.
+@export_range(0.0, 10.0, 0.01, "or_greater", "suffix:1/s") var water_surface_damping_rate: float = 0.2
+## Optional damping multiplier by water surface speed in m/s.
+@export var water_surface_damping_curve: Curve
+## Share of earned damping reduction retained on water. Zero keeps full water resistance.
+@export_range(0.0, 1.0, 0.01) var water_surface_momentum_protection: float = 0.5
+## Multiplier applied to water surface damping while drifting.
+@export_range(0.0, 3.0, 0.01, "or_greater") var water_surface_drift_damping_multiplier: float = 0.85
 
 ## Multiplier applied to spindash release speed while running on water.
 @export_range(0.0, 1.0, 0.01) var water_surface_spindash_release_effectiveness: float = 0.2
@@ -3075,6 +3069,7 @@ var _level_load_saved_unhandled_input_enabled: bool = true
 var _level_load_saved_unhandled_key_input_enabled: bool = true
 var _ui_input_blocked: bool = false
 var _ui_input_legacy_blocked: bool = false
+var _dialogue_input_owner: Node
 var _chat_input_blocked: bool = false
 var _post_ui_unblock_action_suppress_timer: float = 0.0
 ## Locked during states that must not allow teleporters, death planes, or level transitions (e.g. drowned, death).
@@ -3136,6 +3131,9 @@ var _hard_landing_speed_threshold: float = 0
 # Jump state
 var _is_jumping: bool = false
 var _jump_variable: bool = false
+var _jump_ascent_gravity_scale: float = 1.0
+var _short_hop_strength: float = 0.0
+var _short_hop_release_speed: float = 0.0
 var _jump_time: float = 0.0
 var _jump_hang_allowed: bool = false
 var _jump_requested: bool = false       # set by JumpAbility via queue_jump()
@@ -3348,6 +3346,7 @@ var _move_input: Vector2 = Vector2.ZERO
 var _walk_input_held: bool = false
 var _move_direction: Vector3 = Vector3.ZERO
 var _locomotion_intent_direction: Vector3 = Vector3.ZERO
+var _turn_effort: float = 0.0
 var _locomotion_intent_last_physics_frame: int = -1
 var _movement_release_decel_reserve: float = 0.0
 var _movement_release_decel_base_delay_remaining: float = 0.0
@@ -3385,6 +3384,7 @@ var _loop_control_active: bool = false
 var _last_air_velocity: Vector3 = Vector3.ZERO
 var _air_damping_gravity_velocity: Vector3 = Vector3.ZERO
 var _air_damping_entry_elapsed: float = 0.0
+var _damping_reduction: float = 0.0
 
 # Velocity submitted to the most recent collision sweep.
 var _pre_slide_velocity: Vector3 = Vector3.ZERO
@@ -3422,10 +3422,6 @@ var surface_normal: Vector3 = Vector3.UP
 var surface_point: Vector3 = Vector3.ZERO
 var _prev_surface_normal: Vector3 = Vector3.UP
 var _slope_passive_sliding: bool = false
-var _slope_reversal_debt: float = 0.0
-var _slope_reversal_uphill_peak_speed: float = 0.0
-var _slope_reversal_previous_uphill_speed: float = 0.0
-var _slope_reversal_air_time: float = 0.0
 var _last_detach_normal: Vector3
 
 # Detach classification (used for floor -> wall exception)
@@ -3450,6 +3446,7 @@ var _gravity_modifier_sequence: int = 0
 var visual_up: Vector3 = Vector3.UP
 var _model_forward: Vector3 = -Vector3.FORWARD
 var _ground_start_facing_active: bool = false
+var _brake_reversal_facing_pending: bool = false
 
 # Airborne torque (visual-only, world-space)
 var _air_torque_prev_surface_normal: Vector3 = Vector3.UP
@@ -3508,6 +3505,8 @@ var _air_landing_align_miss_grace_timer: float = 0.0
 
 # Timers
 var _attachment_immunity: float = 0.0
+var _low_speed_adhesion_elapsed: float = 0.0
+var _low_speed_adhesion_charging: bool = false
 var _low_speed_detach_reattach_block_timer: float = 0.0
 var _low_speed_detach_block_angle_deg: float = 0.0
 var _pending_low_speed_detach_block: bool = false
@@ -3647,6 +3646,7 @@ var _surface_support_curvature: float = 0.0
 var _surface_support_reaction_accel: float = 0.0
 
 var _pending_landing_velocity: Vector3 = Vector3.ZERO
+var _pending_landing_support_velocity: Vector3 = Vector3.ZERO
 var _pending_landing_has_velocity: bool = false
 var _pending_landing_airborne_time: float = 0.0
 var _landing_animation_moving: bool = false
@@ -3852,6 +3852,7 @@ var _rail_crouching: bool = false
 var _rail_lean_input: float = 0.0
 var _rail_lean_required: float = 0.0
 var _rail_balance_error: float = 0.0
+var _rail_panic_error: float = 0.0
 var _rail_trick_distance_accum: float = 0.0
 var _rail_switch_active: bool = false
 var _prev_rail_active: bool = false

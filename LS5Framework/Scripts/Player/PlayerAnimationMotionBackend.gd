@@ -6,6 +6,7 @@ const GROUND: String = BASE + "/Ground"
 const AIR: String = BASE + "/Air"
 const BALL: String = BASE + "/Ball"
 const LANDING_STATES: Array[StringName] = [&"Land", &"LandMoving", &"LandHard"]
+const BRAKE_REVERSAL_STATE: StringName = &"BrakeStop_End_Reverse"
 
 ## Player state used to resolve movement presentation.
 var _owner: Node
@@ -41,6 +42,19 @@ func is_enabled() -> bool:
 
 func ground_path() -> String:
 	return GROUND if is_enabled() else PlayerAnimation.SM_GROUND
+
+
+func start_brake_reversal() -> bool:
+	if not is_enabled() or not _owner.anim_tree.active or not _owner.ground_state:
+		return false
+	if _owner.anim_state.get_current_node() != &"Motion" or get_family() != &"Ground":
+		return false
+	var motion: AnimationNodeBlendTree = _owner._get_main_animation_state_machine().get_node(&"Motion")
+	var ground: AnimationNodeStateMachine = motion.get_node(&"Ground")
+	if not ground.has_node(BRAKE_REVERSAL_STATE):
+		return false
+	_owner.ground_state.start(BRAKE_REVERSAL_STATE, true)
+	return true
 
 
 func map_parameter(path: String) -> String:

@@ -5,6 +5,7 @@ signal activated(actor: Node3D)
 signal deactivated(actor: Node3D)
 
 const ActivationLight = preload("res://LS5Framework/Objects/Switch/ActivationLight.gd")
+const ActivationSourceScript = preload("res://LS5Framework/Objects/Switch/ActivationSource.gd")
 
 @export_group("Pressure")
 ## Accepts pressure from locally controlled players.
@@ -47,7 +48,7 @@ const ActivationLight = preload("res://LS5Framework/Objects/Switch/ActivationLig
 ## Drives the cap mesh and its solid collision.
 @onready var _animation: AnimationPlayer = $AnimationPlayer
 ## Sends activation state to linked objects.
-@onready var _activation: ActivationSource = $ActivationSource
+@onready var _activation: ActivationSourceScript = $ActivationSource
 ## Imported cap mesh containing the light surface.
 @onready var _cap_mesh: MeshInstance3D = $Cap/Model/Button_Push
 ## Plays the press and release sounds at the button.

@@ -3,7 +3,12 @@ extends SubViewportContainer
 
 const Actor = preload("res://addons/ls5_cutscenes/editor/cutscene_preview_actor.gd")
 const Resolver = preload("res://LS5Framework/Scripts/World/CutsceneActorHandler.gd")
+const ResourceDirector = preload("res://LS5Framework/Objects/Cutscenes/ResourceCutscene.gd")
+const SequenceData = preload("res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd")
+const Beat = preload("res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd")
+const DialogueLine = preload("res://LS5Framework/Objects/Dialogue/DialogueLine.gd")
 const SAMPLE_LIBRARY: StringName = &"CutscenePreviewSamples"
+const DRAFT_LIBRARY: StringName = &"CutsceneDirectorDraft"
 
 var rows: Array[Dictionary] = []
 var duration: float = 0.0
@@ -23,15 +28,28 @@ var _voices: Dictionary[StringName, AudioStreamPlayer] = {}
 var _voice_keys: Dictionary[StringName, float] = {}
 var _volume_db: float = 0.0
 var _time: float = 0.0
+var _draft_mixer: AnimationPlayer
+var _draft_director: Node3D
+var _cast_rows: Array[Dictionary] = []
+var traversal_estimates: Dictionary[StringName, float] = {}
+var _traversals: Array[Dictionary] = []
+var _buddy: Node3D
+var _staging_camera: Camera3D
+var _staging: bool = false
+var _orbit_target: Vector3
+var _orbit_angles: Vector2 = Vector2(0.45, 0.42)
+var _orbit_distance: float = 11.0
 
 
-func setup(level: Node, director: Node, character: Dictionary) -> String:
+func setup(level: Node, director: Node, character: Dictionary, draft: SequenceData = null, buddy_character: Dictionary = {}) -> String:
 	var timeline: AnimationPlayer = director.get("timeline") as AnimationPlayer
 	var camera: Camera3D = director.get("shot_camera") as Camera3D
 	var marker: Node3D = director.get("player_pose") as Node3D
 	var sequence: StringName = director.get("sequence")
-	if not timeline or not camera or not timeline.has_animation(sequence):
+	if not timeline or not camera or (not draft and not timeline.has_animation(sequence)):
 		return "Assign a Shot Camera and an animation in the cutscene’s Timeline."
+	if draft and (not marker or not timeline.get_node_or_null(timeline.root_node)):
+		return "Assign a player pose and a timeline root to preview this resource."
 	for target: Node in [timeline, camera]:
 		if target != level and not level.is_ancestor_of(target):
 			return "Keep the timeline and camera inside the edited scene."
@@ -47,6 +65,8 @@ func setup(level: Node, director: Node, character: Dictionary) -> String:
 	_stage = level.duplicate(0)
 	_prepare_nodes(_stage)
 	_viewport.add_child(_stage)
+	if level == director:
+		_add_preview_floor()
 	if not _stage is Light3D and _stage.find_children("*", "Light3D", true, false).is_empty():
 		var light: DirectionalLight3D = DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-45.0, 25.0, 0.0)
@@ -58,9 +78,22 @@ func setup(level: Node, director: Node, character: Dictionary) -> String:
 	if marker and level.is_ancestor_of(marker):
 		_marker = _stage.get_node_or_null(level.get_path_to(marker)) as Node3D
 	_shot.make_current()
+	_staging_camera = Camera3D.new()
+	_staging_camera.fov = 58.0
+	_staging_camera.far = _shot.far
+	_viewport.add_child(_staging_camera)
+	_orbit_target = _marker.global_position if _marker else _shot.global_position - _shot.global_basis.z * 8.0
+	_update_staging_camera()
 	_hide_other_casts(level)
-	_add_player(character)
+	_player = _add_preview_actor(character, &"player")
+	_buddy = _add_preview_actor(buddy_character, &"buddy")
 	_bind_roles(level, director)
+	if draft:
+		_draft_mixer = mixer
+		_draft_director = director as Node3D
+		_cast_rows.assign(rows)
+		update_draft(draft)
+		return ""
 
 	var source: Animation = timeline.get_animation(sequence)
 	duration = source.length
@@ -73,19 +106,172 @@ func setup(level: Node, director: Node, character: Dictionary) -> String:
 	return ""
 
 
+func _add_preview_floor() -> void:
+	var floor_mesh: PlaneMesh = PlaneMesh.new()
+	floor_mesh.size = Vector2(24.0, 24.0)
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = Color(0.18, 0.21, 0.25)
+	floor_mesh.material = material
+	var floor_instance: MeshInstance3D = MeshInstance3D.new()
+	floor_instance.mesh = floor_mesh
+	_stage.add_child(floor_instance)
+
+
+func update_draft(draft: SequenceData) -> void:
+	if not is_instance_valid(_draft_director) or not is_instance_valid(_draft_mixer):
+		return
+	silence()
+	rows.assign(_cast_rows)
+	_motions.clear()
+	_speech.clear()
+	_traversals.clear()
+	traversal_estimates.clear()
+	var camera: Camera3D = _draft_director.get("shot_camera") as Camera3D
+	var pose: Node3D = _draft_director.get("player_pose") as Node3D
+	var source: Animation = ResourceDirector.build_animation(_draft_director, draft, camera.transform, pose.transform)
+	var sequence: StringName = &"CutsceneDirectorDraft/sequence"
+	if _draft_mixer.has_animation_library(DRAFT_LIBRARY):
+		var samples: Dictionary = _samples.get(_draft_mixer, {})
+		if not samples.is_empty() and samples.clips.has(sequence):
+			samples.mixer.stop(true)
+			samples.library.remove_animation(StringName(String(samples.clips[sequence]).get_file()))
+			samples.clips.erase(sequence)
+		_draft_mixer.remove_animation_library(DRAFT_LIBRARY)
+	var library: AnimationLibrary = AnimationLibrary.new()
+	library.add_animation(&"sequence", source)
+	_draft_mixer.add_animation_library(DRAFT_LIBRARY, library)
+	duration = source.length
+	_master = _pose_sample(_draft_mixer, sequence)
+	var source_root: Node = (_draft_director.get("timeline") as AnimationPlayer).get_node((_draft_director.get("timeline") as AnimationPlayer).root_node)
+	var clone_root: Node = _draft_mixer.get_node(_draft_mixer.root_node)
+	var clone_director: Node = clone_root.get_node_or_null(source_root.get_path_to(_draft_director))
+	_index_timeline(source, _draft_mixer, _draft_director, clone_director, null)
+	var player_pose: Vector3 = pose.global_position
+	var route: Path3D = _draft_director.get("gameplay_route") as Path3D
+	for beat: Beat in ResourceDirector.ordered_beats(draft):
+		if beat.kind == Beat.Kind.ACTOR_CUE:
+			var binding: Dictionary = _settings.resolve_animation(beat.actor_role, beat.actor_cue) if not beat.actor_cue.is_empty() else _settings.resolve_animation(&"player", &"idle")
+			_add_motion(binding, beat.start)
+			_add_row(beat.start, "%s · %s" % [beat.actor_role, beat.actor_cue if not beat.actor_cue.is_empty() else "Fade overlay"])
+		if beat.kind == Beat.Kind.TRAVERSAL:
+			if ResourceDirector.has_pose_binding(_draft_director, beat):
+				var target: Transform3D = ResourceDirector.pose_reference(_draft_director, beat) * beat.pose_offset
+				player_pose = _add_traversal_estimate(beat, player_pose, target.origin, route)
+		if beat.kind != Beat.Kind.DIALOGUE or not beat.dialogue:
+			continue
+		var fixed: bool = beat.dialogue_timing == Beat.DialogueTiming.FIXED
+		var cue_time: float = beat.start
+		var last_time: float = beat.start + beat.duration
+		var first: bool = true
+		for line: DialogueLine in beat.dialogue.lines:
+			if not line or not line.is_eligible(DialogueLine.Context.CUTSCENE, draft.dialogue_flags, _settings.get_actor):
+				continue
+			var voice: AudioStream = line.voice if line.voice else _settings.resolve_dialogue(line.speaker_role, line.voice_cue)
+			if fixed and cue_time >= last_time:
+				break
+			var seconds: float = line.timed_seconds(voice)
+			var end_trim: float = maxf(voice.get_length() - minf(seconds, last_time - cue_time), 0.0) if fixed and voice else 0.0
+			if fixed or first:
+				_add_dialogue(line.speaker_role, voice, cue_time, 0.0, end_trim)
+			_add_row(cue_time, "%s  ·  %s" % [line.speaker_role, "Fixed dialogue" if fixed else "Dialogue hold"])
+			first = false
+			if fixed:
+				cue_time += seconds
+	for cues: Array in _motions.values():
+		cues.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.time < b.time)
+	seek(_time, false)
+
+
+func _add_traversal_estimate(beat: Beat, from: Vector3, destination: Vector3, route: Path3D) -> Vector3:
+	var uses_route: bool = beat.follows_route() and route and route.curve != null
+	var start_offset: float = route.curve.get_closest_offset(route.to_local(from)) if uses_route else 0.0
+	var end_offset: float = maxf(start_offset, route.curve.get_closest_offset(route.to_local(destination))) if uses_route else 0.0
+	var distance: float = end_offset - start_offset if uses_route else from.distance_to(destination)
+	var seconds: float = beat.duration if beat.duration > 0.0 else clampf(distance / maxf(beat.traversal_speed, 0.1), 0.1, beat.traversal_timeout)
+	traversal_estimates[beat.id] = seconds
+	_traversals.append({"time": beat.start, "length": seconds, "from": from, "destination": destination, "route": route if uses_route else null, "start_offset": start_offset, "end_offset": end_offset})
+	_add_motion(_settings.resolve_animation(&"player", &"walk"), beat.start)
+	_add_motion(_settings.resolve_animation(&"player", &"idle"), beat.start + seconds)
+	_add_row(beat.start, "%s  ·  ~%.2f s traversal estimate" % [beat.id, seconds])
+	return destination
+
+
 func seek(time: float, audible: bool) -> void:
 	_time = clampf(time, 0.0, duration)
-	if _viewport.get_camera_3d() != _shot:
-		_shot.make_current()
+	var camera: Camera3D = _staging_camera if _staging else _shot
+	if _viewport.get_camera_3d() != camera:
+		camera.make_current()
 	_sample(_master, _time, false)
 	if _player and _marker:
 		_player.global_transform = _marker.global_transform
+		var traversal: Dictionary = _at_time(_traversals, _time)
+		if not traversal.is_empty():
+			var weight: float = clampf((_time - float(traversal.time)) / float(traversal.length), 0.0, 1.0)
+			var route: Path3D = traversal.route as Path3D
+			var from: Vector3 = traversal.from
+			var destination: Vector3 = traversal.destination
+			_player.global_position = route.to_global(route.curve.sample_baked(lerpf(traversal.start_offset, traversal.end_offset, weight))) if is_instance_valid(route) else from.lerp(destination, weight)
+	if _buddy and _player:
+		_buddy.global_transform = _player.global_transform.translated_local(Vector3(1.2, 0.0, 0.65))
 	for mixer: AnimationPlayer in _motions:
 		var cue: Dictionary = _at_time(_motions[mixer], _time)
 		if cue.is_empty():
 			cue = _motions[mixer].front()
 		_sample(cue.sample, float(cue.get("hold", maxf(_time - float(cue.time), 0.0))))
 	_sample_dialogue(audible)
+
+
+func set_staging(enabled: bool) -> void:
+	_staging = enabled
+	var camera: Camera3D = _staging_camera if enabled else _shot
+	if camera:
+		camera.make_current()
+
+
+func get_staging_camera() -> Camera3D:
+	return _staging_camera
+
+
+func actor_cue_names(role: StringName) -> PackedStringArray:
+	var names: PackedStringArray = []
+	var mixer: AnimationPlayer = _settings._animation_player(role)
+	if mixer:
+		names.append_array(mixer.get_animation_list())
+	for profile: Resource in _settings._profiles_for(role):
+		for cue: StringName in profile.animation_cues:
+			if not names.has(String(cue)):
+				names.append(String(cue))
+	names.sort()
+	return names
+
+
+func orbit(relative: Vector2) -> void:
+	_orbit_angles.x -= relative.x * 0.008
+	_orbit_angles.y = clampf(_orbit_angles.y + relative.y * 0.008, -1.45, 1.45)
+	_update_staging_camera()
+
+
+func pan(relative: Vector2) -> void:
+	var factor: float = _orbit_distance * 0.002
+	_orbit_target += (_staging_camera.global_basis.y * relative.y - _staging_camera.global_basis.x * relative.x) * factor
+	_update_staging_camera()
+
+
+func zoom(direction: float) -> void:
+	_orbit_distance = clampf(_orbit_distance * pow(1.14, direction), 0.5, 800.0)
+	_update_staging_camera()
+
+
+func frame_point(point: Vector3) -> void:
+	_orbit_target = point
+	_update_staging_camera()
+
+
+func _update_staging_camera() -> void:
+	var azimuth: float = _orbit_angles.x
+	var elevation: float = _orbit_angles.y
+	var orbit_vector: Vector3 = Vector3(sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation))
+	_staging_camera.look_at_from_position(_orbit_target + orbit_vector * _orbit_distance, _orbit_target)
 
 
 func silence() -> void:
@@ -130,35 +316,35 @@ func _hide_other_casts(level: Node) -> void:
 					actor.hide()
 
 
-func _add_player(character: Dictionary) -> void:
+func _add_preview_actor(character: Dictionary, role: StringName) -> Node3D:
 	if not _marker or character.is_empty():
-		return
+		return null
 	var packed: PackedScene = load(character.scene) as PackedScene
 	if not packed:
-		return
+		return null
 	var source: Node = packed.instantiate()
 	var model: Node3D = source.get("model_root") as Node3D
 	if not model:
 		source.free()
-		return
+		return null
 	var profile: Resource = source.get("character_settings_profile") as Resource
 	var tree: AnimationTree = source.get("anim_tree") as AnimationTree
 	var mixer: AnimationPlayer = tree.get_node_or_null(tree.anim_player) as AnimationPlayer if tree else null
 	var source_lip: Node = model.find_child("LipSyncDriver", true, false)
 	var visual: Node3D = model.duplicate(0) as Node3D
 	_prepare_nodes(visual)
-	_player = Actor.new()
-	_player.name = "PreviewPlayer"
-	_player.character_id = StringName(character.id)
+	var actor: Actor = Actor.new()
+	actor.name = "PreviewPlayer" if role == &"player" else "PreviewBuddy"
+	actor.character_id = StringName(character.id)
 	if profile:
-		_player.cue_profile = profile.get("cutscene_profile")
-	_player.add_child(visual)
+		actor.cue_profile = profile.get("cutscene_profile")
+	actor.add_child(visual)
 	if mixer and model.is_ancestor_of(mixer):
-		_player.animation_player = visual.get_node_or_null(model.get_path_to(mixer))
-	_viewport.add_child(_player)
-	_player.global_transform = _marker.global_transform
+		actor.animation_player = visual.get_node_or_null(model.get_path_to(mixer))
+	_viewport.add_child(actor)
+	actor.global_transform = _marker.global_transform
 	_bind_eye_projection(model, visual)
-	if source_lip and source_lip.get_parent() is Skeleton3D:
+	if role == &"player" and source_lip and source_lip.get_parent() is Skeleton3D:
 		var lip_profile: LipSyncProfile = source_lip.get("profile") as LipSyncProfile
 		var skeleton: Skeleton3D = visual.get_node_or_null(model.get_path_to(source_lip.get_parent())) as Skeleton3D
 		if lip_profile and skeleton:
@@ -167,6 +353,7 @@ func _add_player(character: Dictionary) -> void:
 			_lip_sync.set_editor_preview_enabled(true)
 			skeleton.add_child(_lip_sync)
 	source.free()
+	return actor
 
 
 func _bind_eye_projection(model: Node3D, visual: Node3D) -> void:
@@ -199,6 +386,12 @@ func _bind_roles(level: Node, director: Node) -> void:
 		rows.append({"time": -1.0, "caption": "%s  ·  %s" % [role, roles[role].name if roles.has(role) else "Missing actor"]})
 	if _player:
 		roles[&"player"] = _player
+	if _buddy:
+		if roles.has(&"buddy"):
+			_buddy.hide()
+		else:
+			roles[&"buddy"] = _buddy
+			rows.append({"time": -1.0, "caption": "buddy  ·  %s" % _buddy.character_id})
 	rows.append({"time": -1.0, "caption": "player  ·  %s" % [String(_player.character_id) if _player else "No preview character"]})
 	rows.append({"time": -1.0, "caption": "camera  ·  %s" % _shot.name})
 	if director.get("gameplay_movement"):
@@ -367,14 +560,13 @@ func _at_time(cues: Array, time: float) -> Dictionary:
 func _pose_sample(mixer: AnimationPlayer, name: StringName) -> Dictionary:
 	var state: Dictionary = _samples.get(mixer, {})
 	if state.is_empty():
+		var sampler: AnimationPlayer = AnimationPlayer.new()
+		sampler.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		mixer.get_parent().add_child(sampler)
+		sampler.root_node = sampler.get_path_to(mixer.get_node(mixer.root_node))
 		var library: AnimationLibrary = AnimationLibrary.new()
-		var library_name: StringName = SAMPLE_LIBRARY
-		while mixer.has_animation_library(library_name):
-			library_name = StringName(String(library_name) + "_")
-		mixer.add_animation_library(library_name, library)
-		mixer.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		mixer.active = true
-		state = {"library": library, "library_name": library_name, "clips": {}}
+		sampler.add_animation_library(SAMPLE_LIBRARY, library)
+		state = {"library": library, "mixer": sampler, "clips": {}}
 		_samples[mixer] = state
 	if not state.clips.has(name):
 		var clip: Animation = mixer.get_animation(name).duplicate()
@@ -384,8 +576,8 @@ func _pose_sample(mixer: AnimationPlayer, name: StringName) -> Dictionary:
 				clip.remove_track(index)
 		var key: StringName = StringName("Pose%d" % state.clips.size())
 		state.library.add_animation(key, clip)
-		state.clips[name] = StringName("%s/%s" % [state.library_name, key])
-	return {"mixer": mixer, "clip": state.clips[name]}
+		state.clips[name] = StringName("%s/%s" % [SAMPLE_LIBRARY, key])
+	return {"mixer": state.mixer, "clip": state.clips[name]}
 
 
 func _safe_pose_track(clip: Animation, index: int, root: Node) -> bool:
