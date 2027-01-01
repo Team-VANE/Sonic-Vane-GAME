@@ -145,6 +145,10 @@ var opt_player_tracking_mode: OptionButton = null
 @onready var opt_shadow_resolution: OptionButton = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxShadowResolution/OptionShadowResolution
 ## Directional shadow distance preset in the graphics options.
 @onready var opt_shadow_distance: OptionButton = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxShadowDistance/OptionShadowDistance
+## Stages the directional shadow split count.
+@onready var opt_shadow_cascades: OptionButton = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxShadowCascades/OptionShadowCascades
+## Stages the shadow range for detail meshes.
+@onready var opt_detail_shadows: OptionButton = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDetailShadowDistance/OptionDetailShadowDistance
 ## Selects the density multiplier used by 3D particles.
 @onready var opt_particle_quality: OptionButton = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxParticleQuality/OptionParticleQuality
 ## Applies every staged graphics setting.
@@ -155,7 +159,8 @@ var opt_player_tracking_mode: OptionButton = null
 @onready var chk_hdr_output: CheckBox = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxHDROutput/CheckHDROutput
 @onready var chk_fullscreen: CheckBox = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxFullscreen/CheckFullscreen
 
-@onready var chk_ssr: CheckBox     = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/GridGraphics/CheckSSR
+## Stages the reflection quality for graphics confirmation.
+@onready var opt_ssr: OptionButton = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxSSR/OptionSSR
 @onready var chk_ssao: CheckBox    = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/GridGraphics/CheckSSAO
 @onready var chk_ssil: CheckBox    = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/GridGraphics/CheckSSIL
 @onready var chk_sdfgi: CheckBox   = $Overlay/OptionsPanel/Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/GridGraphics/CheckSDFGI
@@ -2250,13 +2255,18 @@ func _collect_graphics_snapshot_from_ui() -> Dictionary:
 		"hdr_output_enabled": chk_hdr_output.button_pressed,
 		"render_scale_mode": opt_render_scale_mode.get_selected_id(),
 		"render_scale_ratio": _get_selected_render_scale_ratio(),
+		"dynamic_target": $Overlay/OptionsPanel/Panel.dynamic_target.get_selected_id(),
+		"dynamic_minimum": $Overlay/OptionsPanel/Panel.dynamic_minimum.get_selected_id(),
+		"dynamic_photo_native": bool($Overlay/OptionsPanel/Panel.dynamic_photo.get_selected_id()),
 		"anti_aliasing": opt_anti_aliasing.get_selected_id(),
 		"volumetric_fog_enabled": chk_volumetric_fog.button_pressed,
 		"shadow_resolution": opt_shadow_resolution.get_selected_id(),
 		"shadow_distance": opt_shadow_distance.get_selected_id(),
+		"shadow_cascades": opt_shadow_cascades.get_selected_id(),
+		"detail_shadow_distance": opt_detail_shadows.get_selected_id(),
 		"particle_quality": opt_particle_quality.get_selected_id(),
 		"weather_occlusion_enabled": chk_weather_occlusion.button_pressed,
-		"ssr": chk_ssr.button_pressed,
+		"ssr_quality": opt_ssr.get_selected_id(),
 		"ssao": chk_ssao.button_pressed,
 		"ssil": chk_ssil.button_pressed,
 		"sdfgi": chk_sdfgi.button_pressed,
@@ -2310,6 +2320,8 @@ func _sync_options_from_settings() -> void:
 	if shadow_resolution_index >= 0:
 		opt_shadow_resolution.select(shadow_resolution_index)
 	opt_shadow_distance.select(opt_shadow_distance.get_item_index(SettingsManager.shadow_distance))
+	opt_shadow_cascades.select(opt_shadow_cascades.get_item_index(SettingsManager.shadow_cascades))
+	opt_detail_shadows.select(opt_detail_shadows.get_item_index(SettingsManager.detail_shadow_distance))
 	var particle_quality_index: int = opt_particle_quality.get_item_index(SettingsManager.particle_quality)
 	if particle_quality_index >= 0:
 		opt_particle_quality.select(particle_quality_index)
@@ -2319,7 +2331,8 @@ func _sync_options_from_settings() -> void:
 		check_level_load_logging.button_pressed = SettingsManager.level_load_logging_enabled
 
 	# Graphics
-	chk_ssr.button_pressed     = SettingsManager.ssr
+	opt_ssr.select(opt_ssr.get_item_index(SettingsManager.ssr_quality))
+	$Overlay/OptionsPanel/Panel.sync_dynamic_options()
 	chk_ssao.button_pressed    = SettingsManager.ssao
 	chk_ssil.button_pressed    = SettingsManager.ssil
 	chk_sdfgi.button_pressed   = SettingsManager.sdfgi
@@ -2441,9 +2454,6 @@ func _on_CheckFullscreen_toggled(_pressed: bool) -> void:
 	_update_resolution_control_state()
 
 func _on_CheckVsync_toggled(_pressed: bool) -> void:
-	pass
-
-func _on_CheckSSR_toggled(_pressed: bool) -> void:
 	pass
 
 func _on_CheckSSAO_toggled(_pressed: bool) -> void:

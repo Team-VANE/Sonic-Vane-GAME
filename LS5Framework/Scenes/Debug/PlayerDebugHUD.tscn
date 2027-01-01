@@ -176,6 +176,38 @@ custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 mouse_filter = 2
 
+[node name="Rendering" type="PanelContainer" parent="SafeArea/MainFrame/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_category")
+
+[node name="Row" type="HBoxContainer" parent="SafeArea/MainFrame/Content/Rendering"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Timeline" type="VBoxContainer" parent="SafeArea/MainFrame/Content/Rendering/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Heading" type="Label" parent="SafeArea/MainFrame/Content/Rendering/Row/Timeline"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.48, 0.84, 1, 1)
+theme_override_fonts/font = ExtResource("4_heading_font")
+theme_override_font_sizes/font_size = 16
+text = "RENDERING"
+
+[node name="Graph" type="Control" parent="SafeArea/MainFrame/Content/Rendering/Row/Timeline"]
+custom_minimum_size = Vector2(345, 94)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Values" type="Label" parent="SafeArea/MainFrame/Content/Rendering/Row"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Sampling viewport…"
+
 [node name="Extended" type="PanelContainer" parent="SafeArea/MainFrame/Content"]
 visible = false
 custom_minimum_size = Vector2(0, 260)

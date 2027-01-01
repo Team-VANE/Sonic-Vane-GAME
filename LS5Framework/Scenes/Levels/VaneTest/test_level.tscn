@@ -135,8 +135,8 @@ compression_distance = 3.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54, 24, -86)
 retraction_speed = 0.0
 swing_enabled = true
+momentum_retention = 1.0
 pump_strength = 32.0
-release_torque_multiplier = 1.5
 maximum_stretch = 5.0
 
 [node name="ElasticSwing2" parent="OBJECTS/Pulleys" unique_id=431095156 instance=ExtResource("pulley_test")]
@@ -149,7 +149,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing3" parent="OBJECTS/Pulleys" unique_id=998974214 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90.40697, 134.95564, -337.552)
@@ -161,7 +160,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing7" parent="OBJECTS/Pulleys" unique_id=1754104783 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.80707, 164.95564, -420.552)
@@ -173,7 +171,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing8" parent="OBJECTS/Pulleys" unique_id=884100870 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.80707, 190.72208, -931.21106)
@@ -185,7 +182,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing9" parent="OBJECTS/Pulleys" unique_id=1496587799 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 144.593, 109.1286, -688.94257)
@@ -197,7 +193,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing10" parent="OBJECTS/Pulleys" unique_id=247609559 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57.593002, 56.6986, -688.94257)
@@ -209,7 +204,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing4" parent="OBJECTS/Pulleys" unique_id=313831447 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 127, 204.51216, -662.63226)
@@ -221,7 +215,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing5" parent="OBJECTS/Pulleys" unique_id=1484883651 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 269.16864, 233.16817, -866.83374)
@@ -233,7 +226,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="ElasticSwing6" parent="OBJECTS/Pulleys" unique_id=1938817998 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56.83136, 275.92236, -1036.017)
@@ -245,7 +237,6 @@ momentum_retention = 1.0
 swing_limit = 180.0
 pump_strength = 50.0
 speed_limit = 200.0
-release_torque_multiplier = 1.5
 
 [node name="FreeSwing" parent="OBJECTS/Pulleys" unique_id=871631117 instance=ExtResource("pulley_test")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 23, 28)

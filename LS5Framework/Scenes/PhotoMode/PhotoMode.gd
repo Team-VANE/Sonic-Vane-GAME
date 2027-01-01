@@ -92,6 +92,25 @@ const SCREENSHOT_PRESETS: Array[Vector2i] = [
 @onready var _sky_heading: Label = %SkyRotationLabel
 ## Runs local layer motion during a paused photo session.
 @onready var _live_sky: CheckButton = %LiveSky
+## Elevation controls for profiles that respond to world height.
+@onready var _height_controls: VBoxContainer = %SkyHeightControls
+## Displays the effective preview altitude in metres.
+@onready var _height_label: Label = %SkyHeightLabel
+## Selects stage, player, camera or manual height.
+@onready var _height_source: OptionButton = %SkyHeightSource
+## Sets the manual world Y value within the stage range.
+@onready var _manual_height: HSlider = %ManualSkyHeight
+## Holds the source height while the camera moves.
+@onready var _freeze_height: CheckButton = %FreezeSkyHeight
+## Displays the additive offset in metres.
+@onready var _offset_label: Label = %SkyOffsetLabel
+## Adds a local offset to the preview height.
+@onready var _height_offset: HSlider = %SkyHeightOffset
+
+enum SkyHeight { STAGE, PLAYER, CAMERA, MANUAL }
+var _entry_height: float = 0.0
+var _held_height: float = 0.0
+var _shown_height: float = INF
 ## Lists weather presets available in the current stage.
 @onready var _weather: OptionButton = %PhotoWeather
 ## Sets the local solar time of the shot.
@@ -209,6 +228,15 @@ func _ready() -> void:
 	_weather.item_selected.connect(func(_index: int) -> void: _apply_weather_preview())
 	_sky_layers.item_selected.connect(func(_index: int) -> void: _preview_scenery())
 	_sky_rotation.value_changed.connect(func(_value: float) -> void: _preview_scenery())
+	for title: String in ["Stage height", "Player height", "Photo camera height", "Manual height"]:
+		_height_source.add_item(title)
+	_height_source.item_selected.connect(_select_height_source)
+	for slider: HSlider in [_manual_height, _height_offset]:
+		slider.gui_input.connect(_height_slider_input.bind(slider))
+	_freeze_height.toggled.connect(_freeze_sky_height)
+	_manual_height.value_changed.connect(_change_sky_height)
+	_height_offset.value_changed.connect(_change_sky_height)
+	(%ResetSkyHeight as Button).pressed.connect(_reset_sky_height)
 	_weather_hour.value_changed.connect(func(_value: float) -> void: _apply_weather_preview())
 	_sun_east.value_changed.connect(func(_value: float) -> void: _apply_weather_preview())
 	(%ResetPhotoSettings as Button).pressed.connect(_reset_photo_settings)
@@ -277,6 +305,7 @@ func open(source: Camera3D, player: Node3D, online: bool) -> void:
 	settings.load(PREFERENCES_PATH)
 	_apply_photo_settings(settings)
 	SettingsManager.set_fps_counter_suppressed(true)
+	SettingsManager.set_photo_scaling(true)
 	_camera.make_current()
 	_player_panel.open(player, _camera)
 	set_process(true)
@@ -300,6 +329,7 @@ func close() -> void:
 	_camera.compositor = null
 	visible = false
 	SettingsManager.set_fps_counter_suppressed(false)
+	SettingsManager.set_photo_scaling(false)
 	set_process(false)
 	set_process_input(false)
 
@@ -308,6 +338,7 @@ func _exit_tree() -> void:
 	if visible:
 		_restore_photo_state(true)
 		SettingsManager.set_fps_counter_suppressed(false)
+		SettingsManager.set_photo_scaling(false)
 
 
 func _restore_photo_state(detaching: bool = false) -> void:
@@ -481,6 +512,8 @@ func _process(delta: float) -> void:
 				modifier.refresh_photo_view(delta)
 	if is_instance_valid(_weather_system):
 		_weather_system.update_photo_precipitation_camera(_camera)
+		if _height_controls.visible and not _capture_pending and not _freeze_height.button_pressed:
+			_update_sky_height()
 		if _sky_controls.visible and _live_sky.button_pressed and not _capture_pending and get_tree().paused:
 			_weather_system.get_photo_cycle().advance_photo_skybox(delta)
 
@@ -494,7 +527,68 @@ func _preview_scenery() -> void:
 	_weather_system.get_photo_cycle().set_skybox_preview(selection != 1, _sky_rotation.value, solo)
 
 
+func _source_height() -> float:
+	match _height_source.selected:
+		SkyHeight.PLAYER:
+			if is_instance_valid(_player) and _player.is_inside_tree():
+				return _player.global_position.y
+		SkyHeight.CAMERA:
+			return _camera.global_position.y
+		SkyHeight.MANUAL:
+			return _manual_height.value
+	return _entry_height
+
+
+func _height_slider_input(event: InputEvent, slider: HSlider) -> void:
+	if not slider.editable:
+		return
+	var direction: int = int(event.is_action_pressed("ui_right", true)) - int(event.is_action_pressed("ui_left", true))
+	if direction:
+		var span: float = _manual_height.max_value - _manual_height.min_value
+		slider.value += direction * maxf(slider.step, snappedf(span / 200.0, slider.step))
+		slider.accept_event()
+
+
+func _select_height_source(index: int) -> void:
+	_freeze_height.set_pressed_no_signal(false)
+	_manual_height.visible = index == SkyHeight.MANUAL
+	_manual_height.editable = true
+	_update_sky_height()
+
+
+func _freeze_sky_height(held: bool) -> void:
+	if held:
+		_held_height = _source_height()
+	_manual_height.editable = not held
+	_update_sky_height()
+
+
+func _change_sky_height(_value: float) -> void:
+	_update_sky_height()
+
+
+func _update_sky_height() -> void:
+	if not _height_controls.visible or not is_instance_valid(_weather_system):
+		return
+	var height: float = (_held_height if _freeze_height.button_pressed else _source_height()) + _height_offset.value
+	if height == _shown_height:
+		return
+	_shown_height = height
+	_height_label.text = "Sky height  %.1f m" % height
+	_offset_label.text = "Height offset  %+.1f m" % _height_offset.value
+	_weather_system.get_photo_cycle().set_skybox_height_preview(height)
+
+
+func _reset_sky_height() -> void:
+	_height_source.select(SkyHeight.STAGE)
+	_height_offset.set_value_no_signal(0.0)
+	_manual_height.set_value_no_signal(_entry_height)
+	_shown_height = INF
+	_select_height_source(SkyHeight.STAGE)
+
+
 func _setup_weather(online: bool) -> void:
+	_height_controls.hide()
 	_sky_controls.hide()
 	_sky_layers.clear()
 	_sky_rotation.set_value_no_signal(0.0)
@@ -530,6 +624,16 @@ func _setup_weather(online: bool) -> void:
 		_sky_layers.select(0)
 		_sky_controls.show()
 		_preview_scenery()
+		if cycle.skybox_profile.elevation_enabled:
+			var limits: Vector2 = cycle.skybox_profile.height_range
+			_entry_height = cycle.skybox_height()
+			var span: float = maxf(1.0, limits.y - limits.x)
+			_manual_height.min_value = limits.x
+			_manual_height.max_value = limits.x + span
+			_height_offset.min_value = -span
+			_height_offset.max_value = span
+			_height_controls.show()
+			_reset_sky_height()
 	_weather_hour.set_value_no_signal(cycle.time_of_day_hours)
 	_sun_east.set_value_no_signal(cycle.sun_path_azimuth_degrees)
 	_sun_east.editable = cycle.time_controls_celestial_motion

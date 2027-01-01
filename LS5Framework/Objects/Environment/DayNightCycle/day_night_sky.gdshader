@@ -376,9 +376,12 @@ vec4 cloud_layer(vec3 direction) {
 
 
 uniform int sky_layer_count = 0;
+uniform ivec2 sky_stage_ends = ivec2(0);
 uniform float sky_layer_strength = 1.0;
-uniform float sky_preview_yaw = 0.0;
+uniform vec2 sky_preview_rotation = vec2(1.0, 0.0);
+uniform vec2 sky_layer_rotation[8];
 uniform int sky_debug_view = 0;
+uniform vec4 sky_boundary_info[8];
 uniform vec4 sky_layer_data[72];
 uniform vec4 sky_motion = vec4(0.0);
 uniform vec4 sky_layer_lighting[16];
@@ -410,17 +413,15 @@ vec4 sample_sky_image(int slot, vec2 uv) {
 	return texture(sky_image_7, uv);
 }
 
-vec3 composite_layers(vec3 color, vec3 direction, int stage, inout vec3 celestial) {
-	if (sky_layer_strength <= 0.0) return color;
-	if (sky_preview_yaw != 0.0) {
-		float c = cos(sky_preview_yaw);
-		float s = sin(sky_preview_yaw);
-		direction.xz = mat2(vec2(c, s), vec2(-s, c)) * direction.xz;
-	}
-	for (int i = 0; i < sky_layer_count; i++) {
+vec3 rotate_layer(vec3 direction, vec2 rotation) {
+	direction.xz = mat2(rotation, vec2(-rotation.y, rotation.x)) * direction.xz;
+	return direction;
+}
+
+vec3 composite_layers(vec3 color, vec3 direction, int first, int end_index, bool occlude, inout vec3 celestial) {
+	for (int i = first; i < end_index; i++) {
 		int base = 9 * i;
 		vec4 axis_x = sky_layer_data[base];
-		if (int(axis_x.w) != stage) continue;
 		vec4 lighting = sky_layer_lighting[i * 2];
 		float solid = sky_solid_alpha[i];
 		if (lighting.a <= 0.0 && solid <= 0.0 && sky_debug_view == 0) continue;
@@ -429,18 +430,13 @@ vec3 composite_layers(vec3 color, vec3 direction, int stage, inout vec3 celestia
 		vec4 transform_uv = sky_layer_data[base + 3];
 		vec4 wrap = sky_layer_data[base + 4];
 		vec4 tint = sky_layer_data[base + 5];
+		if (tint.a <= 0.0 && sky_debug_view == 0) continue;
 		vec4 options = sky_layer_data[base + 6];
 		vec4 mapping = sky_layer_data[base + 7];
 		vec4 motion = sky_layer_data[base + 8];
 		float clock_value = motion.w == 1.0 ? sky_motion.y : sky_motion.x;
 		vec2 drift = motion.xy * (motion.w == 2.0 ? sky_motion.zw : vec2(clock_value));
-		vec3 view_ray = direction;
-		if (motion.z != 0.0) {
-			float angle = clock_value * motion.z;
-			float c = cos(angle);
-			float s = sin(angle);
-			view_ray.xz = mat2(vec2(c, s), vec2(-s, c)) * direction.xz;
-		}
+		vec3 view_ray = motion.z != 0.0 ? rotate_layer(direction, sky_layer_rotation[i]) : direction;
 		vec3 ray = view_ray * mat3(axis_x.xyz, axis_y.xyz, axis_z.xyz);
 		float height = axis_z.w;
 		float coverage = 1.0;
@@ -455,11 +451,13 @@ vec3 composite_layers(vec3 color, vec3 direction, int stage, inout vec3 celestia
 			if (ray.z >= -0.000001) continue;
 			coords = vec2(ray.x, -ray.y) / (-ray.z * vec2(mapping.x, height));
 			if (any(greaterThan(abs(coords), vec2(0.5)))) continue;
+			if (mapping.y > 0.0) coverage *= smoothstep(0.0, mapping.y, 0.5 - abs(coords.x));
 		} else {
 			float latitude = asin(clamp(ray.y, -1.0, 1.0)) - axis_y.w;
 			if (height < 0.0 && abs(latitude) >= PI * 0.5) continue;
 			coords.y = height < 0.0 ? tan(latitude) / height : -latitude / height;
-			if (abs(coords.y) > 0.5) continue;
+			if (abs(coords.y) > 0.500001) continue;
+			coords.y = clamp(coords.y, -0.5, 0.5);
 			coords.x = dot(ray.xz, ray.xz) < 1e-12 ? 0.0 : atan(ray.x, -ray.z) / TAU;
 		}
 		float v = coords.y + 0.5;
@@ -482,7 +480,7 @@ vec3 composite_layers(vec3 color, vec3 direction, int stage, inout vec3 celestia
 		vec4 scatter = sky_layer_lighting[i * 2 + 1];
 		vec3 illumination = lighting.rgb + vec3(0.78, 0.88, 1.0) * scatter.a * sky_lightning;
 		vec3 image_color = texel.rgb * tint.rgb * illumination + scatter.rgb;
-		if (stage != 0) {
+		if (occlude) {
 			if (solid >= 0.0) {
 				celestial *= 1.0 - coverage * solid;
 			} else if (options.x == 2.0) {
@@ -501,26 +499,89 @@ vec3 composite_layers(vec3 color, vec3 direction, int stage, inout vec3 celestia
 	return color;
 }
 
+vec3 boundary_view(vec3 direction) {
+	vec3 result = vec3(0.012);
+	int priority = 0;
+	for (int i = 0; i < sky_layer_count; i++) {
+		int base = i * 9;
+		vec4 x = sky_layer_data[base];
+		vec4 y = sky_layer_data[base + 1];
+		vec4 z = sky_layer_data[base + 2];
+		vec4 mapping = sky_layer_data[base + 7];
+		float projection = sky_layer_data[base + 6].w;
+		vec4 motion = sky_layer_data[base + 8];
+		vec3 view_ray = motion.z != 0.0 ? rotate_layer(direction, sky_layer_rotation[i]) : direction;
+		vec3 ray = view_ray * mat3(x.xyz, y.xyz, z.xyz);
+		float latitude = degrees(asin(clamp(ray.y, -1.0, 1.0)));
+		float half_span = degrees(z.w < 0.0 ? atan(-0.5 * z.w) : 0.5 * z.w);
+		float lower = degrees(y.w) - half_span;
+		float upper = degrees(y.w) + half_span;
+		bool side = false;
+		if (projection >= 3.0) {
+			float cutoff = degrees(asin(clamp(mapping.z, -1.0, 1.0)));
+			lower = mapping.y > 0.0 ? cutoff : -90.0;
+			upper = mapping.y > 0.0 ? 90.0 : -cutoff;
+		} else if (projection == 2.0) {
+			if (ray.z >= -0.000001) continue;
+			float horizontal = degrees(atan(ray.x, -ray.z));
+			float width = degrees(atan(0.5 * mapping.x));
+			if (abs(horizontal) > width + 0.25) continue;
+			latitude = degrees(atan(ray.y, -ray.z));
+			upper = degrees(atan(0.5 * z.w));
+			lower = -upper;
+			side = abs(abs(horizontal) - width) < 0.25 && abs(latitude) <= upper;
+		}
+		vec4 link = sky_boundary_info[i];
+		float edge = link.w > 0.0 ? lower : upper;
+		bool linked = link.w != 0.0;
+		if (abs(link.w) > 1.5 && abs(latitude - edge) <= 0.55) {
+			result = vec3(0.8, 0.04, 1.0);
+			priority = 5;
+		} else if (priority < 4 && (abs(latitude - upper) < 0.25 || abs(latitude - lower) < 0.25 || side)) {
+			result = side ? vec3(0.85) : (abs(latitude - upper) < 0.25 ? vec3(0.05, 1.0, 0.2) : vec3(0.05, 0.32, 1.0));
+			priority = 4;
+		} else if (priority < 3 && linked && latitude >= min(edge, link.z) && latitude <= max(edge, link.z)) {
+			bool gap = (edge - link.z) * link.w > 0.0;
+			result = gap ? vec3(1.0, 0.025, 0.01) : vec3(1.0, 0.7, 0.025);
+			priority = gap ? 3 : 2;
+		} else if (priority < 2 && latitude >= lower && latitude <= upper) {
+			result += vec3(0.04, 0.065, 0.085);
+		}
+	}
+	return result;
+}
+
 void sky() {
 	vec3 direction = normalize(EYEDIR);
 	if (AT_HALF_RES_PASS) {
 		vec4 clouds = cloud_layer(direction);
 		COLOR = clouds.rgb;
 		ALPHA = clouds.a;
+	} else if (sky_debug_view == 4) {
+		COLOR = boundary_view(rotate_layer(direction, sky_preview_rotation));
 	} else {
 		float ground_mask = smoothstep(-0.08, 0.02, direction.y);
 		vec3 sky_color = atmosphere_color(direction);
 		vec3 grounded_color = mix(ground_color, sky_color, ground_mask);
 		vec3 color = mix(sky_color, grounded_color, ground_visibility);
 		vec3 celestial = vec3(0.0);
-		color = composite_layers(sky_debug_view == 0 ? color : vec3(0.0), direction, 0, celestial);
+		if (sky_debug_view != 0) color = vec3(0.0);
+		bool layers_enabled = sky_layer_strength > 0.0;
+		vec3 layer_direction = rotate_layer(direction, sky_preview_rotation);
+		if (layers_enabled && sky_stage_ends.x > 0) {
+			color = composite_layers(color, layer_direction, 0, sky_stage_ends.x, false, celestial);
+		}
 		if (sky_debug_view == 0) celestial = celestial_color(direction, vec3(0.0));
-		color = composite_layers(color, direction, 1, celestial);
+		if (layers_enabled && sky_stage_ends.y > sky_stage_ends.x) {
+			color = composite_layers(color, layer_direction, sky_stage_ends.x, sky_stage_ends.y, true, celestial);
+		}
 		if (sky_debug_view == 0) {
 			color = mix(color, HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
 			celestial *= 1.0 - HALF_RES_COLOR.a;
 		}
-		color = composite_layers(color, direction, 2, celestial);
+		if (layers_enabled && sky_layer_count > sky_stage_ends.y) {
+			color = composite_layers(color, layer_direction, sky_stage_ends.y, sky_layer_count, true, celestial);
+		}
 		COLOR = color + celestial;
 	}
 }

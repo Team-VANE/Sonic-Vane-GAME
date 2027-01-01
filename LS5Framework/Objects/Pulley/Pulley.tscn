@@ -17,7 +17,7 @@ height = 2.5
 script = ExtResource("1")
 top_material = SubResource("Metal")
 
-[node name="Model" parent="." instance=ExtResource("2")]
+[node name="Model" parent="." instance=ExtResource("2") groups=["DetailShadow"]]
 
 [node name="GrabArea" type="Area3D" parent="." groups=["PulleyGrip"]]
 position = Vector3(0, -5.52, 0)

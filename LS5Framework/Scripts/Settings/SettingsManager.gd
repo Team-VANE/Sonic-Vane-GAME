@@ -42,7 +42,17 @@ var vsync_enabled: bool = false
 ## Requests HDR display output when supported by the system.
 var hdr_output_enabled: bool = true
 
-var ssr: bool = true
+enum SSRQuality { OFF, LOW, MEDIUM, HIGH, ULTRA }
+const SSR_STEPS: Array[int] = [0, 32, 48, 64, 96]
+var ssr_quality: int = SSRQuality.HIGH
+var ssr: bool:
+	get:
+		return ssr_quality != SSRQuality.OFF
+	set(value):
+		if not value:
+			ssr_quality = SSRQuality.OFF
+		elif not ssr_quality:
+			ssr_quality = SSRQuality.HIGH
 var ssao: bool = false
 var ssil: bool = false
 var sdfgi: bool = false
@@ -60,8 +70,66 @@ const RENDER_SCALE_PERFORMANCE: float = 0.5
 const RENDER_SCALE_HIGH_PERFORMANCE: float = 0.4
 var render_scale_mode: int = RENDER_SCALE_MODE_DIRECT
 var render_scale_ratio: float = RENDER_SCALE_NATIVE
+const DYNAMIC_TARGETS: Array[int] = [0, 30, 60, 90, 120, 144, 165, 240]
+const DYNAMIC_MINIMUMS: Array[int] = [40, 50, 59, 67, 77]
+var dynamic_target: int = 0
+var dynamic_minimum: int = 50
+var dynamic_photo_native: bool = true
+var _photo_scaling: bool = false
+var _measuring_gpu: bool = false
+var _dynamic_active: bool = false
+var _diagnostic_users: int = 0
+var last_scale_set_ms: float = 0.0
+var _last_scale_sample_us: int = 0
+var _scale_size: Vector2i = Vector2i.ZERO
+var _dynamic := ResolutionController.new()
 
-enum AntiAliasing { OFF, MSAA, TAA, FXAA }
+
+class ResolutionController:
+	var scale: float = 1.0
+	var filtered_ms: float = 0.0
+	var cooldown: float = 0.0
+	var overload: float = 0.0
+	var headroom: float = 0.0
+
+	func reset(value: float) -> void:
+		scale = value
+		filtered_ms = 0.0
+		cooldown = 0.35
+		overload = 0.0
+		headroom = 0.0
+
+	func advance(gpu_ms: float, seconds: float, fps: int, minimum: float, maximum: float) -> bool:
+		if cooldown > 0.0:
+			cooldown -= seconds
+			return false
+		if gpu_ms <= 0.0 or not is_finite(gpu_ms) or fps <= 0:
+			overload = 0.0
+			headroom = 0.0
+			return false
+		var budget: float = 1000.0 / fps
+		var sample: float = minf(gpu_ms, budget * 2.0)
+		if not filtered_ms:
+			filtered_ms = budget
+		filtered_ms = lerpf(filtered_ms, sample, 1.0 - exp(-seconds / 0.18))
+		if filtered_ms > budget * 0.98:
+			overload = maxf(0.0, overload + (seconds if sample > budget * 0.90 else -seconds))
+		else:
+			overload = 0.0
+		headroom = headroom + seconds if filtered_ms < budget * 0.75 else 0.0
+		var next: float = scale
+		if overload >= 0.18 and scale > minimum:
+			var estimate: float = scale * sqrt(budget * 0.90 / filtered_ms)
+			next = maxf(minimum, scale - clampf(scale - estimate, 0.05, 0.15))
+		elif headroom >= 1.0 and scale < maximum:
+			next = minf(maximum, scale + 0.05)
+		else:
+			return false
+		# Ignore delayed timestamps and render buffer allocation after a resize.
+		reset(clampf(snappedf(next, 0.01), minimum, maximum))
+		return true
+
+enum AntiAliasing { OFF, MSAA, TAA, FXAA, MSAA_2X }
 ## Selects the main viewport's 3D anti-aliasing method.
 var anti_aliasing: int = AntiAliasing.OFF
 
@@ -78,9 +146,16 @@ const VOLUMETRIC_FOG_BASE_ENABLED_META: StringName = &"settings_base_volumetric_
 var volumetric_fog_enabled: bool = true
 var shadow_resolution: int = SHADOW_RESOLUTION_HIGH
 
-const SHADOW_DISTANCES: Array[int] = [100, 250, 500, 800]
+const SHADOW_DISTANCES: Array[int] = [50, 100, 150, 200, 250, 350, 500, 800]
 const DEFAULT_SHADOW_DISTANCE: int = 250
 var shadow_distance: int = DEFAULT_SHADOW_DISTANCE
+const CASCADE_COUNTS: Array[int] = [1, 2, 4]
+const DETAIL_SHADOW_DISTANCES: Array[int] = [50, 100, 200, 0]
+var shadow_cascades: int = 4
+var detail_shadow_distance: int = 0
+var _detail_casters: Dictionary[MeshInstance3D, int] = {}
+var _detail_timer: float = 0.0
+var _detail_eye: Vector3 = Vector3.INF
 var particle_quality: int = PARTICLE_QUALITY_ULTRA
 var weather_occlusion_enabled: bool = true
 
@@ -318,6 +393,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	sync_audio_pause()
+	if _dynamic_active and not _photo_scaling and not get_tree().paused:
+		_update_dynamic_resolution(get_viewport())
+	if detail_shadow_distance and not _detail_casters.is_empty():
+		_update_detail_shadows(delta)
 	if not fps_counter_visible or _fps_counter_label == null:
 		return
 	_fps_counter_update_time -= delta
@@ -786,7 +865,7 @@ func apply_graphics_to(world_env: WorldEnvironment, dir_light: DirectionalLight3
 		var env: Environment = world_env.environment
 		if not env.has_meta(VOLUMETRIC_FOG_BASE_ENABLED_META):
 			env.set_meta(VOLUMETRIC_FOG_BASE_ENABLED_META, env.volumetric_fog_enabled)
-		env.ssr_enabled = ssr
+		_apply_reflections(env)
 		env.ssao_enabled = ssao
 		env.ssil_enabled = ssil
 		env.sdfgi_enabled = sdfgi
@@ -795,7 +874,7 @@ func apply_graphics_to(world_env: WorldEnvironment, dir_light: DirectionalLight3
 
 	if dir_light:
 		dir_light.shadow_enabled = shadows
-		dir_light.directional_shadow_max_distance = float(shadow_distance)
+		_apply_directional_shadows(dir_light)
 
 
 func register_graphics_targets(world_env: WorldEnvironment, dir_light: DirectionalLight3D) -> void:
@@ -881,6 +960,82 @@ func _apply_graphics_to_entry(entry: Dictionary) -> void:
 		apply_graphics_to(world_env, dir_light)
 
 
+func _read_dynamic_settings(target: int, minimum: int, native_photo: bool) -> void:
+	dynamic_target = target if target in DYNAMIC_TARGETS else 0
+	dynamic_minimum = minimum if minimum in DYNAMIC_MINIMUMS else 50
+	dynamic_photo_native = native_photo
+	if dynamic_target and dynamic_minimum >= roundi(render_scale_ratio * 100.0):
+		if render_scale_ratio <= RENDER_SCALE_HIGH_PERFORMANCE:
+			dynamic_target = 0
+		else:
+			dynamic_minimum = DYNAMIC_MINIMUMS[0]
+
+
+func track_render_diagnostics(active: bool) -> void:
+	_diagnostic_users = maxi(0, _diagnostic_users + (1 if active else -1))
+	_sync_render_timing(get_viewport())
+
+
+func _sync_render_timing(vp: Viewport) -> void:
+	var enabled: bool = _dynamic_active or _diagnostic_users > 0
+	if enabled != _measuring_gpu:
+		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), enabled)
+		_measuring_gpu = enabled
+
+
+func resolution_status() -> String:
+	if not _dynamic_active:
+		return "Fixed"
+	if _photo_scaling:
+		return "Photo native" if dynamic_photo_native else "Photo hold"
+	if get_tree().paused:
+		return "Paused"
+	if _dynamic.cooldown > 0.0:
+		return "Settling"
+	if not _dynamic.filtered_ms:
+		return "Awaiting GPU"
+	if _dynamic.overload > 0.0:
+		return "At minimum" if _dynamic.scale <= dynamic_minimum * 0.01 else "Over budget"
+	if _dynamic.headroom > 0.0 and _dynamic.scale < render_scale_ratio:
+		return "Recovering"
+	return "At maximum" if _dynamic.scale >= render_scale_ratio else "Steady"
+
+
+func _configure_resolution(vp: Viewport) -> void:
+	last_scale_set_ms = 0.0
+	_dynamic_active = dynamic_target > 0 and dynamic_minimum < roundi(render_scale_ratio * 100.0)
+	_sync_render_timing(vp)
+	_scale_size = Vector2i(vp.get_visible_rect().size)
+	_last_scale_sample_us = Time.get_ticks_usec()
+	_dynamic.reset(render_scale_ratio)
+	vp.scaling_3d_scale = 1.0 if _dynamic_active and _photo_scaling and dynamic_photo_native else render_scale_ratio
+
+
+func set_photo_scaling(active: bool) -> void:
+	_photo_scaling = active
+	if not _dynamic_active:
+		return
+	get_viewport().scaling_3d_scale = 1.0 if active and dynamic_photo_native else _dynamic.scale
+	_dynamic.reset(_dynamic.scale)
+	_last_scale_sample_us = Time.get_ticks_usec()
+
+
+func _update_dynamic_resolution(vp: Viewport) -> void:
+	var now: int = Time.get_ticks_usec()
+	var elapsed: float = (now - _last_scale_sample_us) / 1000000.0
+	_last_scale_sample_us = now
+	var size: Vector2i = Vector2i(vp.get_visible_rect().size)
+	if size != _scale_size or elapsed > 0.25:
+		_scale_size = size
+		_dynamic.reset(_dynamic.scale)
+		return
+	var gpu_ms: float = RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+	if _dynamic.advance(gpu_ms, minf(elapsed, 0.05), dynamic_target, dynamic_minimum * 0.01, render_scale_ratio):
+		var start: int = Time.get_ticks_usec()
+		vp.scaling_3d_scale = _dynamic.scale
+		last_scale_set_ms = (Time.get_ticks_usec() - start) * 0.001
+
+
 func _apply_graphics_to_viewport() -> void:
 	# Some systems (e.g. WorldEnvironmentTrigger) can override the active environment on the Viewport's World3D.
 	# Apply to that active environment as well so options always take effect.
@@ -888,9 +1043,12 @@ func _apply_graphics_to_viewport() -> void:
 	if vp == null:
 		return
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if render_scale_mode == RENDER_SCALE_MODE_FSR else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = clampf(render_scale_ratio, RENDER_SCALE_HIGH_PERFORMANCE, RENDER_SCALE_NATIVE)
+	_configure_resolution(vp)
 	var aa_mode: int = anti_aliasing if is_anti_aliasing_supported(anti_aliasing) else AntiAliasing.OFF
-	vp.msaa_3d = Viewport.MSAA_4X if aa_mode == AntiAliasing.MSAA else Viewport.MSAA_DISABLED
+	match aa_mode:
+		AntiAliasing.MSAA: vp.msaa_3d = Viewport.MSAA_4X
+		AntiAliasing.MSAA_2X: vp.msaa_3d = Viewport.MSAA_2X
+		_: vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.use_taa = aa_mode == AntiAliasing.TAA
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa_mode == AntiAliasing.FXAA else Viewport.SCREEN_SPACE_AA_DISABLED
 	if not vp.has_method("get_world_3d"):
@@ -901,7 +1059,7 @@ func _apply_graphics_to_viewport() -> void:
 	var env = world.environment
 	if env == null:
 		return
-	env.ssr_enabled = ssr
+	_apply_reflections(env)
 	env.ssao_enabled = ssao
 	env.ssil_enabled = ssil
 	env.sdfgi_enabled = sdfgi
@@ -922,6 +1080,20 @@ func _apply_shadow_resolution() -> void:
 
 func _validated_shadow_distance(value: int) -> int:
 	return value if value in SHADOW_DISTANCES else DEFAULT_SHADOW_DISTANCE
+
+
+func _apply_directional_shadows(light: DirectionalLight3D) -> void:
+	light.directional_shadow_max_distance = float(shadow_distance)
+	match shadow_cascades:
+		1: light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		2: light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		4: light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
+func _read_shadow_ranges(distance: int, cascades: int, detail: int) -> void:
+	shadow_distance = _validated_shadow_distance(distance)
+	shadow_cascades = cascades if cascades in CASCADE_COUNTS else 4
+	detail_shadow_distance = detail if detail in DETAIL_SHADOW_DISTANCES else 0
 
 
 func get_shadow_resolution_size() -> int:
@@ -949,6 +1121,8 @@ func get_particle_quality_multiplier() -> float:
 
 
 func _on_scene_node_added(node: Node) -> void:
+	if node.is_in_group(&"DetailShadow"):
+		_register_detail_root.call_deferred(weakref(node))
 	if node is DirectionalLight3D or node is GPUParticles3D or node is CPUParticles3D:
 		call_deferred("_apply_added_node_quality", weakref(node))
 	if node.is_in_group(&"HUD"):
@@ -968,10 +1142,61 @@ func _apply_hud_visibility_to_node(hud_node: Node) -> void:
 	hud_node.set("visible", hud_visible)
 
 
+func _register_detail_root(reference: WeakRef) -> void:
+	var node: Node = reference.get_ref() as Node
+	if not node or not node.is_inside_tree() or node.get_viewport() != get_viewport():
+		return
+	if node is MeshInstance3D:
+		_register_detail_mesh(node)
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		_register_detail_mesh(child as MeshInstance3D)
+
+
+func _register_detail_mesh(mesh: MeshInstance3D) -> void:
+	if _detail_casters.has(mesh) or mesh.cast_shadow not in [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED]:
+		return
+	_detail_casters[mesh] = mesh.cast_shadow
+	mesh.tree_exiting.connect(_remove_detail_mesh.bind(mesh), CONNECT_ONE_SHOT)
+	_detail_timer = 0.0
+
+
+func _remove_detail_mesh(mesh: MeshInstance3D) -> void:
+	mesh.cast_shadow = _detail_casters[mesh]
+	_detail_casters.erase(mesh)
+
+
+func _update_detail_shadows(delta: float, force: bool = false) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if not camera or not detail_shadow_distance:
+		if force or _detail_eye.is_finite():
+			for mesh: MeshInstance3D in _detail_casters:
+				mesh.cast_shadow = _detail_casters[mesh]
+		_detail_eye = Vector3.INF
+		return
+	# Use the current transform on the first frame after a teleport.
+	var eye: Vector3 = camera.global_position
+	if camera.h_offset or camera.v_offset:
+		eye += camera.global_basis.orthonormalized() * Vector3(camera.h_offset, camera.v_offset, 0.0)
+	_detail_timer -= delta
+	if not force and _detail_timer > 0.0 and eye.distance_squared_to(_detail_eye) < 100.0:
+		return
+	_detail_timer = 0.1
+	_detail_eye = eye
+	for mesh: MeshInstance3D in _detail_casters:
+		var bounds: AABB = mesh.global_transform * mesh.get_aabb()
+		var distance: float = eye.distance_squared_to(eye.clamp(bounds.position, bounds.end))
+		# Keep a small hysteresis band around the cutoff.
+		var limit: float = detail_shadow_distance * (1.05 if mesh.cast_shadow and not force else 1.0)
+		var mode: int = _detail_casters[mesh] if distance <= limit * limit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mesh.cast_shadow != mode:
+			mesh.cast_shadow = mode
+
+
 func _apply_scene_graphics_quality() -> void:
 	if get_tree() == null:
 		return
 	_apply_graphics_quality_to_node(get_tree().root)
+	_update_detail_shadows(0.0, true)
 
 
 func _apply_added_node_quality(reference: WeakRef) -> void:
@@ -984,7 +1209,7 @@ func _apply_graphics_quality_to_node(node: Node) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	if node is DirectionalLight3D:
-		node.directional_shadow_max_distance = float(shadow_distance)
+		_apply_directional_shadows(node)
 	if node is GPUParticles3D or node is CPUParticles3D:
 		var ancestor: Node = node.get_parent()
 		while ancestor != null:
@@ -1073,6 +1298,7 @@ func _apply_water_shader_globals() -> void:
 	RenderingServer.global_shader_parameter_set(WATER_GLOBAL_DEPTH_FX, water_depth_effects_enabled)
 	water_graphics_changed.emit()
 	RenderingServer.global_shader_parameter_set(WATER_GLOBAL_SSR, ssr)
+	RenderingServer.global_shader_parameter_set(&"water_ssr_step_scale", float(SSR_STEPS[ssr_quality]) / SSR_STEPS[SSRQuality.HIGH])
 
 
 func _get_graphics_target(entry: Dictionary, key: String):
@@ -1090,6 +1316,12 @@ func _get_graphics_target(entry: Dictionary, key: String):
 # =========================================
 # PUBLIC: setters used by the menu
 # =========================================
+func _apply_reflections(env: Environment) -> void:
+	env.ssr_enabled = ssr
+	if ssr:
+		env.ssr_max_steps = SSR_STEPS[ssr_quality]
+
+
 func set_ssr_enabled(value: bool) -> void:
 	ssr = value
 	_apply_graphics_to_registered()
@@ -1150,13 +1382,18 @@ func get_graphics_snapshot() -> Dictionary:
 		"hdr_output_enabled": hdr_output_enabled,
 		"render_scale_mode": render_scale_mode,
 		"render_scale_ratio": render_scale_ratio,
+		"dynamic_target": dynamic_target,
+		"dynamic_minimum": dynamic_minimum,
+		"dynamic_photo_native": dynamic_photo_native,
 		"anti_aliasing": anti_aliasing,
 		"volumetric_fog_enabled": volumetric_fog_enabled,
 		"shadow_resolution": shadow_resolution,
 		"shadow_distance": shadow_distance,
+		"shadow_cascades": shadow_cascades,
+		"detail_shadow_distance": detail_shadow_distance,
 		"particle_quality": particle_quality,
 		"weather_occlusion_enabled": weather_occlusion_enabled,
-		"ssr": ssr,
+		"ssr_quality": ssr_quality,
 		"ssao": ssao,
 		"ssil": ssil,
 		"sdfgi": sdfgi,
@@ -1180,13 +1417,19 @@ func apply_graphics_snapshot(snapshot: Dictionary) -> void:
 	hdr_output_enabled = bool(snapshot.get("hdr_output_enabled", hdr_output_enabled))
 	render_scale_mode = clampi(int(snapshot.get("render_scale_mode", render_scale_mode)), RENDER_SCALE_MODE_DIRECT, RENDER_SCALE_MODE_FSR)
 	render_scale_ratio = clampf(float(snapshot.get("render_scale_ratio", render_scale_ratio)), RENDER_SCALE_HIGH_PERFORMANCE, RENDER_SCALE_NATIVE)
-	anti_aliasing = clampi(int(snapshot.get("anti_aliasing", anti_aliasing)), AntiAliasing.OFF, AntiAliasing.FXAA)
+	_read_dynamic_settings(int(snapshot.get("dynamic_target", dynamic_target)),
+		int(snapshot.get("dynamic_minimum", dynamic_minimum)), bool(snapshot.get("dynamic_photo_native", dynamic_photo_native)))
+	anti_aliasing = clampi(int(snapshot.get("anti_aliasing", anti_aliasing)), AntiAliasing.OFF, AntiAliasing.MSAA_2X)
 	volumetric_fog_enabled = bool(snapshot.get("volumetric_fog_enabled", volumetric_fog_enabled))
 	shadow_resolution = clampi(int(snapshot.get("shadow_resolution", shadow_resolution)), SHADOW_RESOLUTION_LOW, SHADOW_RESOLUTION_ULTRA)
-	shadow_distance = _validated_shadow_distance(int(snapshot.get("shadow_distance", shadow_distance)))
+	_read_shadow_ranges(int(snapshot.get("shadow_distance", shadow_distance)),
+		int(snapshot.get("shadow_cascades", shadow_cascades)), int(snapshot.get("detail_shadow_distance", detail_shadow_distance)))
 	particle_quality = clampi(int(snapshot.get("particle_quality", particle_quality)), PARTICLE_QUALITY_LOW, PARTICLE_QUALITY_ULTRA)
 	weather_occlusion_enabled = bool(snapshot.get("weather_occlusion_enabled", weather_occlusion_enabled))
-	ssr = bool(snapshot.get("ssr", ssr))
+	if snapshot.has("ssr_quality"):
+		ssr_quality = clampi(int(snapshot.ssr_quality), SSRQuality.OFF, SSRQuality.ULTRA)
+	elif snapshot.has("ssr"):
+		ssr = bool(snapshot.ssr)
 	ssao = bool(snapshot.get("ssao", ssao))
 	ssil = bool(snapshot.get("ssil", ssil))
 	sdfgi = bool(snapshot.get("sdfgi", sdfgi))
@@ -2374,6 +2617,7 @@ func _write_settings_config(cfg: ConfigFile) -> void:
 	cfg.set_value("display", "fps_counter_visible", fps_counter_visible)
 
 	cfg.set_value("graphics", "ssr", ssr)
+	cfg.set_value("graphics", "ssr_quality", ssr_quality)
 	cfg.set_value("graphics", "ssao", ssao)
 	cfg.set_value("graphics", "ssil", ssil)
 	cfg.set_value("graphics", "sdfgi", sdfgi)
@@ -2382,10 +2626,15 @@ func _write_settings_config(cfg: ConfigFile) -> void:
 	cfg.set_value("graphics", "depth_of_field_enabled", depth_of_field_enabled)
 	cfg.set_value("graphics", "render_scale_mode", render_scale_mode)
 	cfg.set_value("graphics", "render_scale_ratio", render_scale_ratio)
+	cfg.set_value("graphics", "dynamic_target", dynamic_target)
+	cfg.set_value("graphics", "dynamic_minimum", dynamic_minimum)
+	cfg.set_value("graphics", "dynamic_photo_native", dynamic_photo_native)
 	cfg.set_value("graphics", "anti_aliasing", anti_aliasing)
 	cfg.set_value("graphics", "volumetric_fog_enabled", volumetric_fog_enabled)
 	cfg.set_value("graphics", "shadow_resolution", shadow_resolution)
 	cfg.set_value("graphics", "shadow_distance", shadow_distance)
+	cfg.set_value("graphics", "shadow_cascades", shadow_cascades)
+	cfg.set_value("graphics", "detail_shadow_distance", detail_shadow_distance)
 	cfg.set_value("graphics", "particle_quality", particle_quality)
 	cfg.set_value("graphics", "weather_occlusion_enabled", weather_occlusion_enabled)
 	cfg.set_value("graphics", "lod_distance_quality", lod_distance_quality)
@@ -2587,6 +2836,9 @@ func _replace_with_packaged_defaults() -> Error:
 
 
 func _migrate_legacy_config_values(cfg: ConfigFile) -> void:
+	if not cfg.has_section_key("graphics", "ssr_quality"):
+		var enabled: bool = cfg.get_value("graphics", "ssr", true) != false
+		cfg.set_value("graphics", "ssr_quality", SSRQuality.HIGH if enabled else SSRQuality.OFF)
 	if not cfg.has_section_key("audio", "master_percent") and cfg.has_section_key("audio", "master_db"):
 		cfg.set_value("audio", "master_percent", cfg.get_value("audio", "master_db"))
 	if not cfg.has_section_key("controls", "trick_rotation_acceleration_percent") and cfg.has_section_key("controls", "trick_rotation_sensitivity_percent"):
@@ -2641,7 +2893,7 @@ func _load() -> void:
 	action_prompts_visible = bool(cfg.get_value("display", "action_prompts_visible", true))
 	fps_counter_visible = bool(cfg.get_value("display", "fps_counter_visible", fps_counter_visible))
 
-	ssr      = bool(cfg.get_value("graphics", "ssr", ssr))
+	ssr_quality = clampi(int(cfg.get_value("graphics", "ssr_quality", SSRQuality.HIGH)), SSRQuality.OFF, SSRQuality.ULTRA)
 	ssao     = bool(cfg.get_value("graphics", "ssao", ssao))
 	ssil     = bool(cfg.get_value("graphics", "ssil", ssil))
 	sdfgi    = bool(cfg.get_value("graphics", "sdfgi", sdfgi))
@@ -2650,10 +2902,13 @@ func _load() -> void:
 	depth_of_field_enabled = bool(cfg.get_value("graphics", "depth_of_field_enabled", depth_of_field_enabled))
 	render_scale_mode = clampi(int(cfg.get_value("graphics", "render_scale_mode", render_scale_mode)), RENDER_SCALE_MODE_DIRECT, RENDER_SCALE_MODE_FSR)
 	render_scale_ratio = clampf(float(cfg.get_value("graphics", "render_scale_ratio", render_scale_ratio)), RENDER_SCALE_HIGH_PERFORMANCE, RENDER_SCALE_NATIVE)
-	anti_aliasing = clampi(int(cfg.get_value("graphics", "anti_aliasing", anti_aliasing)), AntiAliasing.OFF, AntiAliasing.FXAA)
+	_read_dynamic_settings(int(cfg.get_value("graphics", "dynamic_target", 0)),
+		int(cfg.get_value("graphics", "dynamic_minimum", 50)), bool(cfg.get_value("graphics", "dynamic_photo_native", true)))
+	anti_aliasing = clampi(int(cfg.get_value("graphics", "anti_aliasing", anti_aliasing)), AntiAliasing.OFF, AntiAliasing.MSAA_2X)
 	volumetric_fog_enabled = bool(cfg.get_value("graphics", "volumetric_fog_enabled", volumetric_fog_enabled))
 	shadow_resolution = clampi(int(cfg.get_value("graphics", "shadow_resolution", shadow_resolution)), SHADOW_RESOLUTION_LOW, SHADOW_RESOLUTION_ULTRA)
-	shadow_distance = _validated_shadow_distance(int(cfg.get_value("graphics", "shadow_distance", DEFAULT_SHADOW_DISTANCE)))
+	_read_shadow_ranges(int(cfg.get_value("graphics", "shadow_distance", DEFAULT_SHADOW_DISTANCE)),
+		int(cfg.get_value("graphics", "shadow_cascades", 4)), int(cfg.get_value("graphics", "detail_shadow_distance", 0)))
 	particle_quality = clampi(int(cfg.get_value("graphics", "particle_quality", particle_quality)), PARTICLE_QUALITY_LOW, PARTICLE_QUALITY_ULTRA)
 	weather_occlusion_enabled = bool(cfg.get_value("graphics", "weather_occlusion_enabled", weather_occlusion_enabled))
 	lod_distance_quality = clampi(int(cfg.get_value("graphics", "lod_distance_quality", lod_distance_quality)), LOD_DISTANCE_LOW, LOD_DISTANCE_JUICED)

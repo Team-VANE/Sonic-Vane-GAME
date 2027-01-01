@@ -34,7 +34,7 @@ shape = SubResource("SphereShape_solid")
 
 [node name="Visual" type="Node3D" parent="." unique_id=1598553867]
 
-[node name="Bumper2" parent="Visual" unique_id=98639850 instance=ExtResource("3_nphmf")]
+[node name="Bumper2" parent="Visual" unique_id=98639850 instance=ExtResource("3_nphmf") groups=["DetailShadow"]]
 
 [node name="AudioStreamPlayer3D" type="AudioStreamPlayer3D" parent="." unique_id=521327380]
 unit_size = 18.0

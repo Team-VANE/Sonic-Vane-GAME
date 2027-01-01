@@ -1122,6 +1122,7 @@ func _get_debug_hud_status(ledge_snapshot: Dictionary) -> StringName:
 
 func _build_overview_debug_text(gravity_up: Vector3) -> String:
 	var p = _owner
+	var world: Vector3 = p.global_position
 	var state: String = "ATTACHED" if p.attached else "AIRBORNE"
 	if p._is_skidding:
 		state = "SKID"
@@ -1135,6 +1136,7 @@ func _build_overview_debug_text(gravity_up: Vector3) -> String:
 		"Speed       %7.2f" % p.velocity.length(),
 		"Planar      %7.2f" % planar_velocity.length(),
 		"Vertical    %+7.2f" % vertical_speed,
+		"World  X %+.2f  Y %+.2f  Z %+.2f" % [world.x, world.y, world.z],
 	]))
 
 

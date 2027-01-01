@@ -14,6 +14,7 @@ global uniform bool water_normal_maps_enabled = true;
 global uniform bool water_depth_effects_enabled = true;
 // Water SSR is tied to the global SSR toggle to avoid mismatched reflection settings.
 global uniform bool water_ssr_enabled = true;
+global uniform float water_ssr_step_scale = 1.0;
 
 uniform vec3 albedo : source_color = vec3(0.05, 0.20, 0.28);
 uniform vec3 albedo2 : source_color = vec3(0.02, 0.10, 0.14);
@@ -136,7 +137,8 @@ bool ssr_trace(vec3 view_pos, vec3 refl_dir, mat4 proj, mat4 inv_proj, out vec2 
 	float thickness = max(ssr_thickness, 0.0001);
 	float t = max(ssr_start_offset, 0.0);
 
-	for (int i = 0; i < ssr_max_steps; i++) {
+	int step_limit = clamp(int(float(ssr_max_steps) * water_ssr_step_scale), 1, 128);
+	for (int i = 0; i < step_limit; i++) {
 		t += stride;
 		if (t > max_distance) {
 			break;

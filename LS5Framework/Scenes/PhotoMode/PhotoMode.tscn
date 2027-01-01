@@ -452,6 +452,53 @@ layout_mode = 2
 text = "Animate sky layers"
 tooltip_text = "Preview independent and wind motion while paused. Day-clock layers follow the hour slider."
 
+[node name="SkyHeightControls" type="VBoxContainer" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SkyHeightLabel" type="Label" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sky height"
+
+[node name="SkyHeightSource" type="OptionButton" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+fit_to_longest_item = false
+clip_text = true
+tooltip_text = "Stage holds the entry height. Player and camera use world Y. Manual uses the height slider."
+
+[node name="ManualSkyHeight" type="HSlider" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+step = 0.1
+tooltip_text = "Choose a world height within this profile’s elevation range."
+
+[node name="FreezeSkyHeight" type="CheckButton" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Freeze sky height"
+tooltip_text = "Hold the source height while moving the camera. The offset remains adjustable."
+
+[node name="SkyOffsetLabel" type="Label" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Height offset  0 m"
+
+[node name="SkyHeightOffset" type="HSlider" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+step = 0.1
+tooltip_text = "Add metres to the selected height without moving the camera."
+
+[node name="ResetSkyHeight" type="Button" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls/SkyHeightControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reset sky height"
+
 [node name="Capture" type="ScrollContainer" parent="Panel/Content/Tabs"]
 layout_mode = 2
 follow_focus = true

@@ -57,6 +57,7 @@ persistent_weather_enabled = false
 
 [node name="MovingCloud" parent="ENVIRONMENT" unique_id=1715610544 instance=ExtResource("3_25yp2")]
 transform = Transform3D(255.305, 0, 0, 0, 255.305, 0, 0, 0, 255.305, -991.3341, -83.151886, 323.63983)
+visible = false
 material_override = SubResource("ShaderMaterial_25yp2")
 mesh = SubResource("PlaneMesh_qa2s8")
 

@@ -18,10 +18,12 @@ horizontal_repetitions = 6
 horizontal_wrap = 1
 elevation = -6.599999999999994
 angular_height = 80.0
-top_fade = 0.1
 lighting_mode = 1
 lighting_influence = 0.38
 lightning_influence = 0.2
+elevation_mode = 1
+low_elevation = 2.0
+high_elevation = -8.0
 cloud_cover_influence = 0.65
 precipitation_influence = 0.35
 
@@ -34,10 +36,13 @@ projection = 1
 opacity = 0.85
 elevation = 45.80000000000001
 angular_height = 91.7
-bottom_fade = 0.186
 lighting_mode = 1
 lighting_influence = 0.38
 lightning_influence = 0.2
+anchor = 1
+follow_layer = &"Sky"
+boundary_overlap = 0.0
+boundary_fade = 0.0
 cloud_cover_influence = 0.65
 precipitation_influence = 0.35
 
@@ -55,6 +60,10 @@ horizon_cutoff = 16.0
 lighting_mode = 2
 lighting_influence = 0.45
 lightning_influence = 0.35
+anchor = 2
+follow_layer = &"Terrain"
+boundary_overlap = 11.0
+boundary_fade = 5.0
 fog_distance = 170.0
 
 [sub_resource type="Resource" id="layer_Terrain"]
@@ -70,6 +79,9 @@ bottom_fade = 0.1
 lighting_mode = 2
 lighting_influence = 0.38
 lightning_influence = 0.65
+elevation_mode = 1
+low_elevation = 4.0
+high_elevation = -16.0
 solid_silhouette = true
 atmospheric_haze = 0.04
 fog_distance = 480.0
@@ -81,3 +93,5 @@ minimum_visibility = 0.42
 [resource]
 script = ExtResource("1_profile")
 layers = Array[ExtResource("2_layer")]([SubResource("layer_Sky"), SubResource("layer_Top"), SubResource("layer_Bottom"), SubResource("layer_Terrain")])
+elevation_enabled = true
+height_range = Vector2(-100, 300)

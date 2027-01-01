@@ -653,6 +653,10 @@ water_depth_effects_enabled={
 "type": "bool",
 "value": true
 }
+water_ssr_step_scale={
+"type": "float",
+"value": 1.0
+}
 water_ssr_enabled={
 "type": "bool",
 "value": true

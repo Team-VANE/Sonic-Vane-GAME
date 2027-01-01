@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cp4ddglf8pv8j" path="res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxLayer.gd" id="1_bykma"]
 [ext_resource type="Texture2D" uid="uid://ukpsdensuyrc" path="res://LS5Framework/Images/Skies/IceCap/IceCap_Mountain.png" id="2_hha6w"]
 [ext_resource type="Script" uid="uid://c40kmg6qh2cae" path="res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxProfile.gd" id="3_r2cmg"]
+[ext_resource type="Texture2D" uid="uid://d0p06patso52m" path="res://LS5Framework/Images/Skies/Clouds_Seamless.png" id="4_cloud"]
 
 [sub_resource type="CanvasTexture" id="CanvasTexture_uf88q"]
 
@@ -12,7 +13,57 @@ script = ExtResource("1_bykma")
 texture = SubResource("CanvasTexture_uf88q")
 tint = Color(0.2504193, 0.41815782, 0.6102513, 1)
 elevation = -50.3
+anchor = 2
+follow_layer = &"IceCapMountains"
+boundary_overlap = 16.0
 metadata/_custom_type_script = "uid://cp4ddglf8pv8j"
+
+[sub_resource type="Resource" id="CloudSea"]
+resource_name = "IceCapCloudSea"
+script = ExtResource("1_bykma")
+texture = ExtResource("4_cloud")
+projection = 3
+opacity = 0.55
+vertical_wrap = 0
+track_world_height = true
+world_height = -95.0
+plane_tile_size = 2200.0
+plane_radius = 12500.0
+plane_crossing = 3
+crossing_fade = 85.0
+handoff_distance = 40.0
+horizon_cutoff = 2.0
+horizon_fade = 6.0
+motion_source = 2
+wind_influence = 0.25
+lighting_mode = 1
+lighting_influence = 0.65
+lightning_influence = 0.4
+fog_distance = 400.0
+
+[sub_resource type="Resource" id="CloudBank"]
+resource_name = "IceCapCloudBank"
+script = ExtResource("1_bykma")
+texture = ExtResource("4_cloud")
+projection = 2
+opacity = 0.38
+horizontal_repetitions = 3
+vertical_wrap = 0
+angular_height = 19.0
+angular_width = 86.0
+height_uv_enabled = true
+low_uv_offset = Vector2(0, 0.18)
+high_uv_offset = Vector2(0, -0.18)
+track_world_height = true
+world_height = 430.0
+tracking_distance = 1500.0
+scale_with_distance = true
+side_fade = 0.25
+top_fade = 0.38
+bottom_fade = 0.35
+lighting_mode = 1
+lighting_influence = 0.65
+cloud_cover_influence = 0.65
 
 [sub_resource type="Resource" id="Resource_3x7ns"]
 resource_name = "IceCapMountains"
@@ -26,6 +77,10 @@ bottom_fade = 0.214
 lighting_mode = 1
 minimum_brightness = 0.52
 lightning_influence = 1.0
+elevation_mode = 1
+height_range = Vector2(-500, 8000)
+low_elevation = 16.0
+high_elevation = -10.0
 weather_visibility = 1
 solid_silhouette = true
 atmospheric_haze = 0.12
@@ -34,5 +89,7 @@ metadata/_custom_type_script = "uid://cp4ddglf8pv8j"
 
 [resource]
 script = ExtResource("3_r2cmg")
-layers = Array[ExtResource("1_bykma")]([SubResource("Resource_6p7lx"), SubResource("Resource_3x7ns")])
+layers = Array[ExtResource("1_bykma")]([SubResource("Resource_6p7lx"), SubResource("CloudSea"), SubResource("CloudBank"), SubResource("Resource_3x7ns")])
+elevation_enabled = true
+height_range = Vector2(-630, 770)
 metadata/_custom_type_script = "uid://c40kmg6qh2cae"

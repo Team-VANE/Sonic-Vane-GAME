@@ -4,6 +4,9 @@ extends Resource
 
 const Layer = preload("res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxLayer.gd")
 const MAX_LAYERS: int = 8
+enum HeightSource { LOCAL_PLAYER, ACTIVE_CAMERA, FIXED, CUSTOM_NODE, PLAYER_CAMERA_BLEND }
+enum SpectatorSource { TRACKED_PLAYER, CAMERA, KEEP_PROFILE }
+enum Smoothing { IMMEDIATE, EXPONENTIAL, SPEED_ADAPTIVE }
 
 ## Preview independent scrolling and rotation in the editor. Clock and wind layers follow the environment inputs.
 @export var preview_motion: bool = false:
@@ -36,6 +39,86 @@ const MAX_LAYERS: int = 8
 		refresh_connections()
 		emit_changed()
 
+@export_group("Elevation")
+
+## Enable world-height response and linked cap boundaries for this profile.
+@export var elevation_enabled: bool = false:
+	set(value):
+		elevation_enabled = value
+		emit_changed()
+
+## Active Camera follows the rendered viewpoint. Local Player falls back to the camera when no local character is available.
+@export var height_source: HeightSource = HeightSource.ACTIVE_CAMERA:
+	set(value):
+		height_source = value
+		emit_changed()
+
+## Height source when a camera rig follows another player or the active camera belongs to SpectatorCamera. Free views fall back to camera height.
+@export var spectator_source: SpectatorSource = SpectatorSource.CAMERA:
+	set(value):
+		spectator_source = value
+		emit_changed()
+
+## Shared world Y limits in metres, low then high.
+@export var height_range: Vector2 = Vector2(-500.0, 1500.0):
+	set(value):
+		height_range = value
+		emit_changed()
+
+## Fixed source height and editor preview height in metres.
+@export var fixed_height: float = 0.0:
+	set(value):
+		fixed_height = value
+		emit_changed()
+
+## Camera contribution when blending the player and camera positions.
+@export_range(0,1,0.01) var camera_weight: float = 0.5:
+	set(value):
+		camera_weight = value
+		emit_changed()
+
+## Filter world height before applying layer curves.
+@export var height_smoothing: Smoothing = Smoothing.SPEED_ADAPTIVE:
+	set(value):
+		height_smoothing = value
+		emit_changed()
+
+## Time constant in seconds for normal vertical travel.
+@export_range(0,5,0.01) var smoothing_seconds: float = 0.25:
+	set(value):
+		smoothing_seconds = value
+		emit_changed()
+
+## Time constant in seconds at or above the adaptive speed threshold.
+@export_range(0,5,0.01) var fast_smoothing_seconds: float = 0.08:
+	set(value):
+		fast_smoothing_seconds = value
+		emit_changed()
+
+## Vertical speed in metres per second at which fast smoothing applies.
+@export_range(1,1000,1,"or_greater") var adaptive_speed: float = 40.0:
+	set(value):
+		adaptive_speed = value
+		emit_changed()
+
+## Ignore small changes from the last accepted height in metres.
+@export_range(0,20,0.1) var height_dead_zone: float = 1.0:
+	set(value):
+		height_dead_zone = value
+		emit_changed()
+
+## Snap when a vertical jump exceeds this distance plus expected travel in the frame. Zero disables distance detection.
+@export_range(0,2000,1,"or_greater") var teleport_distance: float = 100.0:
+	set(value):
+		teleport_distance = value
+		emit_changed()
+
+## Skip smoothing above this vertical speed in metres per second. Zero disables speed detection. Camera cuts always snap.
+@export_range(0,2000,10,"or_greater") var snap_speed: float = 600.0:
+	set(value):
+		snap_speed = value
+		emit_changed()
+
 var _observed: Array[Layer] = []
 
 
@@ -62,18 +145,31 @@ func active_layers(solo: int = -1) -> Array[Layer]:
 	return result
 
 
-func apply_to(material: ShaderMaterial, solo: int = -1) -> int:
-	var active: Array[Layer] = active_layers(solo)
+func apply_to(material: ShaderMaterial, solo: int = -1, render_order: Array[Layer] = []) -> int:
+	var authored: Array[Layer] = active_layers(solo)
+	var limit: int = mini(authored.size(), MAX_LAYERS)
+	# Apply the layer limit before grouping to preserve authored priority.
+	render_order.clear()
+	var ends: Vector2i = Vector2i.ZERO
+	for stage in Layer.Placement.size():
+		for i in limit:
+			if authored[i].placement == stage:
+				render_order.append(authored[i])
+		if stage < Layer.Placement.IN_FRONT_OF_CLOUDS:
+			ends[stage] = render_order.size()
+	var count: int = render_order.size()
+	material.set_shader_parameter("sky_stage_ends", ends)
 	var sources: int = 0
-	var count: int = mini(active.size(), MAX_LAYERS)
 	var data := PackedVector4Array()
 	data.resize(MAX_LAYERS * 9)
 	for i in MAX_LAYERS:
-		material.set_shader_parameter("sky_image_%d" % i, active[i].texture if i < count else null)
+		material.set_shader_parameter("sky_image_%d" % i, render_order[i].texture if i < count else null)
 		if i >= count:
 			continue
-		var layer: Layer = active[i]
+		var layer: Layer = render_order[i]
 		var axes: Basis = Basis.from_euler(Vector3(deg_to_rad(layer.pitch), deg_to_rad(global_rotation + layer.yaw), deg_to_rad(layer.roll)))
+		if elevation_enabled and layer.projection == Layer.ProjectionMode.PLANAR and layer.track_world_height:
+			axes = Basis(Vector3.UP, deg_to_rad(global_rotation + layer.yaw))
 		var tint: Color = layer.tint.srgb_to_linear() * (master_brightness * layer.brightness)
 		var scale: Vector2 = layer.uv_scale * Vector2(layer.horizontal_repetitions, layer.vertical_repetitions)
 		var height: float = deg_to_rad(maxf(0.1, layer.angular_height))
@@ -108,6 +204,8 @@ func apply_to(material: ShaderMaterial, solo: int = -1) -> int:
 		data[base + 5] = Vector4(tint.r, tint.g, tint.b, layer.opacity)
 		data[base + 6] = Vector4(layer.blend, float(layer.flip_horizontal), float(layer.flip_vertical), layer.projection)
 		data[base + 7] = Vector4(width, 1.0 if layer.above_horizon else -1.0, sin(deg_to_rad(cutoff)), sin(deg_to_rad(minf(90.0, cutoff + layer.horizon_fade))))
+		if layer.projection == Layer.ProjectionMode.DIRECTIONAL:
+			data[base + 7] = Vector4(width, layer.side_fade, 0.0, 0.0)
 		data[base + 8] = motion
 	material.set_shader_parameter("sky_layer_data", data)
 	material.set_shader_parameter("sky_layer_count", count)

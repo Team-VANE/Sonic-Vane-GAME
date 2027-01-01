@@ -15,7 +15,7 @@ enum RotationDirection { FORWARD, REVERSE, ENTRY }
 enum Motion { IDLE, WAITING, RISING, HOLDING, RETURNING, BROKEN }
 
 const DEFAULTS = {
-	"free_swing": false, "momentum_retention": 0.0, "reel_speed": 0.0,
+	"free_swing": false, "momentum_retention": 1.0, "reel_speed": 0.0,
 	"motor": Motor.OFF, "rotation_direction": RotationDirection.FORWARD,
 	"rotation_speed": 180.0, "rotation_acceleration": 360.0, "continuous_rotation": false,
 	"moving_anchor": false, "break_time": 0.0, "break_speed": 0.0, "repair_delay": 3.0,
@@ -109,7 +109,7 @@ signal released(player: PlayerController, launch_velocity: Vector3)
 		free_swing = value
 		_refresh_rest_pose()
 ## Fraction of angular momentum conservation applied as line length changes.
-@export_range(0.0, 1.0, 0.01) var momentum_retention: float = 0.0
+@export_range(0.0, 1.0, 0.01) var momentum_retention: float = 1.0
 ## Manual winding speed. Slot 07 reels in and slot 06 pays out. Replaces automatic retraction.
 @export_range(0.0, 60.0, 0.5, "suffix:m/s") var reel_speed: float = 0.0
 ## Maximum angle from local down. 180 degrees allows continuous loops.

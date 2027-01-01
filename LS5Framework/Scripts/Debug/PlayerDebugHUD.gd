@@ -1,6 +1,23 @@
 extends "res://LS5Framework/Scripts/UI/HUDResolutionScale.gd"
 class_name PlayerDebugHUD
 
+const HISTORY: int = 180
+const GPU_COLOR: Color = Color("#58e2ff")
+const FRAME_COLOR: Color = Color("#c9b0ff")
+const RESIZE_COLOR: Color = Color("#ffbd57")
+## Frame intervals and viewport GPU times with scale change markers.
+@onready var render_graph: Control = $SafeArea/MainFrame/Content/Rendering/Row/Timeline/Graph
+## Live graphics settings and viewport counters.
+@onready var render_values: Label = $SafeArea/MainFrame/Content/Rendering/Row/Values
+var _timing_active: bool = false
+var _history := PackedVector3Array()
+var _cursor: int = 0
+var _samples: int = 0
+var _previous_us: int = 0
+var _refresh_us: int = 0
+var _previous_scale: float = 0.0
+var _peak_ms: float = 0.0
+
 ## Diagnostics frame used to dock adjacent debug overlays.
 @onready var main_frame: Control = $SafeArea/MainFrame
 var _sidecar_width: float = 0.0
@@ -23,6 +40,123 @@ func _ready() -> void:
 	super._ready()
 	main_frame.resized.connect(_queue_scale_update)
 	rail_guide.draw.connect(_draw_rail_guide)
+	render_graph.draw.connect(_draw_render_graph)
+	_history.resize(HISTORY)
+	visibility_changed.connect(_sync_timing)
+	_sync_timing()
+
+
+func _exit_tree() -> void:
+	if _timing_active:
+		SettingsManager.track_render_diagnostics(false)
+		_timing_active = false
+
+
+func _sync_timing() -> void:
+	var active: bool = is_visible_in_tree()
+	set_process(active)
+	if active == _timing_active:
+		return
+	_timing_active = active
+	SettingsManager.track_render_diagnostics(active)
+	_cursor = 0
+	_samples = 0
+	_previous_us = 0
+	_refresh_us = 0
+	_previous_scale = get_viewport().scaling_3d_scale
+
+
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_usec()
+	var interval: float = (now - _previous_us) * 0.001 if _previous_us else 0.0
+	_previous_us = now
+	var vp: Viewport = get_viewport()
+	var gpu: float = RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+	if not is_finite(gpu) or gpu < 0.0:
+		gpu = 0.0
+	var ratio: float = vp.scaling_3d_scale
+	_history[_cursor] = Vector3(interval, gpu, 0.0 if is_equal_approx(ratio, _previous_scale) else 1.0)
+	_previous_scale = ratio
+	_cursor = (_cursor + 1) % HISTORY
+	_samples = mini(_samples + 1, HISTORY)
+	if now < _refresh_us:
+		return
+	_refresh_us = now + 100000
+	_peak_ms = 0.0
+	for i in _samples:
+		_peak_ms = maxf(_peak_ms, _history[i].x)
+	_update_render_values(vp, interval, gpu)
+	render_graph.queue_redraw()
+
+
+func _update_render_values(vp: Viewport, interval: float, gpu: float) -> void:
+	var output: Vector2i = vp.get_texture().get_size()
+	var internal: Vector2i = Vector2i(Vector2(output) * vp.scaling_3d_scale)
+	var cpu: float = RenderingServer.viewport_get_measured_render_time_cpu(vp.get_viewport_rid())
+	var draws: int = vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var shadows: int = vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var video: float = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
+	var textures: float = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0
+	var aa: String = "Off"
+	if vp.msaa_3d:
+		aa = "MSAA %d×" % (1 << vp.msaa_3d)
+	elif vp.use_taa:
+		aa = "TAA"
+	elif vp.screen_space_aa:
+		aa = "FXAA"
+	var target: int = SettingsManager.dynamic_target
+	var state: String = SettingsManager.resolution_status()
+	var shadow_quality: String = "Off"
+	if SettingsManager.shadows:
+		var cascades: String = "Single" if SettingsManager.shadow_cascades == 1 else "%d cascades" % SettingsManager.shadow_cascades
+		shadow_quality = "%d / %d m / %s" % [SettingsManager.get_shadow_resolution_size(), SettingsManager.shadow_distance, cascades]
+	var ssr: String = ["Off", "Low", "Medium", "High", "Ultra"][SettingsManager.ssr_quality]
+	if target:
+		state = "%s   %d FPS   %d–%d%%" % [state, target, SettingsManager.dynamic_minimum, roundi(SettingsManager.render_scale_ratio * 100)]
+	var lines: PackedStringArray = [
+		"%d FPS   Frame %.2f ms   Peak %.2f ms" % [Engine.get_frames_per_second(), interval, _peak_ms],
+		"Render CPU %.2f ms   GPU %s" % [cpu, "%.2f ms" % gpu if gpu else "N/A"],
+		"3D %d×%d  →  %d×%d   %d%% %s" % [internal.x, internal.y, output.x, output.y, roundi(vp.scaling_3d_scale * 100), "FSR" if vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR else "Direct"],
+		"Scale   " + state,
+		"Draws %d   Shadow draws %d   %s" % [draws, shadows, aa],
+		"Shadows %s   SSR %s" % [shadow_quality, ssr],
+		"Video %.0f MiB   Textures %.0f MiB" % [video, textures],
+	]
+	_set_section_text(render_values, "\n".join(lines))
+
+
+func _draw_render_graph() -> void:
+	var font: Font = render_values.get_theme_font("font")
+	var width: float = render_graph.size.x
+	var height: float = render_graph.size.y - 24.0
+	var target: int = SettingsManager.dynamic_target
+	var budget: float = 1000.0 / (target if target else 60)
+	var limit: float = maxf(budget * 1.5, minf(100.0, ceilf(_peak_ms / 10.0) * 10.0))
+	var y: float = height * (1.0 - budget / limit)
+	render_graph.draw_rect(Rect2(0, 0, width, height), Color("#061020"))
+	render_graph.draw_dashed_line(Vector2(0, y), Vector2(width, y), Color("#8396ab"), 1.0, 4.0)
+	var frames := PackedVector2Array()
+	var gpu := PackedVector2Array()
+	for i in _samples:
+		var sample: Vector3 = _history[(_cursor - _samples + HISTORY + i) % HISTORY]
+		var x: float = width * (HISTORY - _samples + i) / (HISTORY - 1)
+		if sample.z:
+			render_graph.draw_line(Vector2(x, 0), Vector2(x, height), RESIZE_COLOR, 2.0)
+		frames.append(Vector2(x, height * (1.0 - minf(sample.x / limit, 1.0))))
+		if sample.y:
+			gpu.append(Vector2(x, height * (1.0 - minf(sample.y / limit, 1.0))))
+	if frames.size() > 1:
+		render_graph.draw_polyline(frames, FRAME_COLOR, 1.5)
+	if gpu.size() > 1:
+		render_graph.draw_polyline(gpu, GPU_COLOR, 1.5)
+	var baseline: float = height + 18.0
+	var last_set: float = SettingsManager.last_scale_set_ms
+	var caption: String = "Last DRS call %.1f ms" % last_set if last_set else "%d frames" % HISTORY
+	render_graph.draw_string(font, Vector2(0, 14), caption, HORIZONTAL_ALIGNMENT_RIGHT, width - 4.0, 12, RESIZE_COLOR if last_set else Color("#aec1d4"))
+	render_graph.draw_string(font, Vector2(0, baseline), "Frame", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, FRAME_COLOR)
+	render_graph.draw_string(font, Vector2(64, baseline), "GPU", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GPU_COLOR)
+	render_graph.draw_string(font, Vector2(112, baseline), "Resize", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, RESIZE_COLOR)
+	render_graph.draw_string(font, Vector2(182, baseline), "– –  %.2f ms" % budget, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#aec1d4"))
 
 
 func update_rail_guide(required: float, lean: float) -> void:
@@ -98,11 +232,12 @@ func set_sidecar_width(width: float) -> void:
 
 func _update_scale() -> void:
 	super._update_scale()
-	if _sidecar_width <= 0.0 or not is_instance_valid(main_frame):
+	if not is_instance_valid(main_frame):
 		return
 	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var logical_right: float = get_diagnostics_frame_rect().end.x / maxf(scale.x, 0.001)
 	var fitted_scale: float = minf(scale.x, viewport_size.x / maxf(logical_right + _sidecar_width + 18.0, 1.0))
+	fitted_scale = minf(fitted_scale, viewport_size.y / (main_frame.size.y + 36.0))
 	size = viewport_size / fitted_scale
 	scale = Vector2.ONE * fitted_scale
 

@@ -39,6 +39,13 @@ signal weather_extension_updated(preset: DynamicWeatherPreset, duration_seconds:
 		_skybox_changed()
 ## Additional sky profiles shared by triggers and multiplayer peers. Slot zero always uses the level default.
 @export var skybox_variants: Array[SkyProfileResource] = []
+## World Y reference for skybox profiles using Custom Node as their height source.
+@export var skybox_height_reference: Node3D:
+	set(value):
+		skybox_height_reference = value
+		if is_instance_valid(_day_night_cycle):
+			_day_night_cycle.skybox_height_reference = value
+		_skybox_changed()
 ## Chooses a fixed or uniformly random initial game-clock hour when no persistent time exists.
 @export_enum("Fixed", "Random") var initial_time_mode: int = InitialTimeMode.FIXED
 ## Initial local solar time used in Fixed mode and as the persistence fallback.
@@ -169,8 +176,8 @@ var _clock_settings: Dictionary = {}
 	set(value):
 		solo_layer = value
 		_preview_skybox()
-## Isolate raw texture colour, source alpha or UV coordinates in the editor viewport.
-@export_custom(PROPERTY_HINT_ENUM, "Composite,Texture,Alpha,UV", PROPERTY_USAGE_EDITOR) var skybox_view: int = 0:
+## Boundaries show upper edges in green, lower edges in blue, overlaps in yellow, gaps in red and clamped links in purple.
+@export_custom(PROPERTY_HINT_ENUM, "Composite,Texture,Alpha,UV,Boundaries", PROPERTY_USAGE_EDITOR) var skybox_view: int = 0:
 	set(value):
 		skybox_view = value
 		_preview_skybox()
@@ -179,12 +186,91 @@ var _clock_settings: Dictionary = {}
 ## Restore the full layer stack and normal lighting.
 @export_tool_button("Show All Layers") var show_sky_layers: Callable = _show_sky_layers
 
+@export_group("Elevation Preview")
+## Override the profile's fixed height in the editor only. Disable to stop animation and restore the profile.
+@export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR) var preview_elevation: bool = false:
+	set(value):
+		preview_elevation = value
+		if not value:
+			animate_elevation = false
+		_apply_height_preview()
+## Preview player world Y in metres. The slider spans the profile height range.
+@export_custom(PROPERTY_HINT_RANGE, "-500,1500,0.1,or_less,or_greater", PROPERTY_USAGE_EDITOR) var preview_world_height: float = 0.0:
+	get:
+		return _display_height
+	set(value):
+		_display_height = value
+		animate_elevation = false
+		preview_elevation = true
+## Relative altitude within the profile height range.
+@export_custom(PROPERTY_HINT_RANGE, "0,1,0.001", PROPERTY_USAGE_EDITOR) var preview_fraction: float:
+	get:
+		var limits: Vector2 = _height_limits()
+		return clampf(inverse_lerp(limits.x, limits.y, preview_world_height), 0.0, 1.0)
+	set(value):
+		var limits: Vector2 = _height_limits()
+		preview_world_height = lerpf(limits.x, limits.y, value)
+## Preview the lower endpoint.
+@export_tool_button("Minimum Height") var preview_low: Callable = _preview_endpoint.bind(0.0)
+## Preview the middle of the height range.
+@export_tool_button("Midpoint") var preview_mid: Callable = _preview_endpoint.bind(0.5)
+## Preview the upper endpoint.
+@export_tool_button("Maximum Height") var preview_high: Callable = _preview_endpoint.bind(1.0)
+## Sweep from minimum to maximum and back. Stop to hold the displayed height.
+@export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR) var animate_elevation: bool = false:
+	set(value):
+		animate_elevation = value
+		if value:
+			_preview_phase = acos(clampf(1.0 - 2.0 * preview_fraction, -1.0, 1.0))
+			preview_elevation = true
+## Duration of a complete up and down preview in seconds.
+@export_custom(PROPERTY_HINT_RANGE, "1,120,0.1,or_greater", PROPERTY_USAGE_EDITOR) var preview_duration: float = 10.0
+## Restore the profile's fixed height and composite view.
+@export_tool_button("Reset Elevation Preview") var reset_elevation_preview: Callable = _reset_height_preview
+
+var _preview_phase: float = 0.0
+var _display_height: float = 0.0
+var _preview_limits: Vector2 = Vector2.ZERO
+
 var _sky_slot: int = 0
 var _sky_target: int = 0
 var _sky_duration: float = 0.0
 var _sky_elapsed: float = 0.0
 var _sky_initial: float = 1.0
 var _sky_strength: float = 1.0
+
+
+func _height_limits() -> Vector2:
+	if skybox_profile and skybox_profile.height_range.y > skybox_profile.height_range.x:
+		return skybox_profile.height_range
+	return Vector2(-500.0, 1500.0)
+
+
+func _validate_property(property: Dictionary) -> void:
+	if property.name == &"preview_world_height":
+		var limits: Vector2 = _height_limits()
+		property.hint_string = "%s,%s,0.1,or_less,or_greater" % [limits.x, limits.y]
+
+
+func _preview_endpoint(fraction: float) -> void:
+	preview_fraction = fraction
+
+
+func _reset_height_preview() -> void:
+	preview_elevation = false
+	_show_sky_layers()
+
+
+func _apply_height_preview() -> void:
+	if Engine.is_editor_hint() and is_instance_valid(_day_night_cycle):
+		_day_night_cycle.set_skybox_height_preview(preview_world_height if preview_elevation else INF)
+
+
+func _advance_height_preview(delta: float) -> void:
+	_preview_phase = fposmod(_preview_phase + TAU * delta / maxf(preview_duration, 1.0), TAU)
+	var limits: Vector2 = _height_limits()
+	_display_height = lerpf(limits.x, limits.y, 0.5 - 0.5 * cos(_preview_phase))
+	_day_night_cycle.set_skybox_height_preview(_display_height)
 
 
 func _preview_skybox() -> void:
@@ -205,6 +291,10 @@ func _show_sky_layers() -> void:
 
 func _skybox_changed() -> void:
 	if Engine.is_editor_hint() and is_inside_tree():
+		if _height_limits() != _preview_limits:
+			_preview_limits = _height_limits()
+			notify_property_list_changed()
+		_apply_height_preview()
 		update_configuration_warnings()
 
 
@@ -217,6 +307,12 @@ func _get_configuration_warnings() -> PackedStringArray:
 		if variant and variant.active_layers().size() > SkyProfileResource.MAX_LAYERS:
 			warnings.append("Skybox variant %d exceeds the eight visible layer limit." % (i + 1))
 	if skybox_profile:
+		if skybox_profile.elevation_enabled:
+			var resolver := DayNightCycle.ElevationResolver.new()
+			resolver.configure(skybox_profile)
+			warnings.append_array(resolver.warnings)
+			if skybox_profile.height_source == SkyProfileResource.HeightSource.CUSTOM_NODE and not skybox_height_reference:
+				warnings.append("Assign Skybox Height Reference or the profile will use Fixed Height.")
 		if skybox_profile.active_layers().size() > SkyProfileResource.MAX_LAYERS:
 			warnings.append("Only the first eight visible skybox layers will render.")
 		for layer in skybox_profile.layers:
@@ -272,6 +368,7 @@ func _ready() -> void:
 	_resolve_nodes()
 	if Engine.is_editor_hint():
 		_preview_skybox()
+		_apply_height_preview()
 		return
 	if use_weather_presets and weather_presets.is_empty():
 		apply_prepared_weather_resources()
@@ -367,7 +464,11 @@ func on_level_preparation_ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or not _level_preparation_ready:
+	if Engine.is_editor_hint():
+		if animate_elevation and _day_night_cycle and _day_night_cycle.editor_preview_enabled:
+			_advance_height_preview(delta)
+		return
+	if not _level_preparation_ready:
 		return
 	if _sky_duration > 0.0:
 		_sky_elapsed = minf(_sky_elapsed + delta, _sky_duration)
@@ -709,6 +810,8 @@ func clear_persistent_time_state() -> void:
 
 func _resolve_nodes() -> void:
 	_day_night_cycle = get_node_or_null(day_night_cycle_path) as DayNightCycle
+	if _day_night_cycle:
+		_day_night_cycle.skybox_height_reference = skybox_height_reference
 	if _day_night_cycle and skybox_profile and _day_night_cycle.skybox_profile != skybox_profile:
 		_day_night_cycle.skybox_profile = skybox_profile
 	_rain_system = get_node_or_null(rain_system_path) as RainSystem

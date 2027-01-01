@@ -148,6 +148,21 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
+[node name="HBoxGraphicsPreset" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxGraphicsPreset"]
+layout_mode = 2
+text = "Graphics preset"
+
+[node name="OptionGraphicsPreset" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxGraphicsPreset" groups=["MenuButtons"]]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "Sets scaling, anti-aliasing, reflections, shadow quality and particle quality. Apply to confirm."
+
 [node name="HBoxResolution" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
 layout_mode = 2
 theme_override_constants/separation = 12
@@ -173,18 +188,70 @@ layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Select direct bilinear scaling or AMD FidelityFX Super Resolution 1.0."
 
+[node name="HBoxDynamicTarget" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDynamicTarget"]
+layout_mode = 2
+text = "Dynamic resolution"
+
+[node name="OptionDynamicTarget" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDynamicTarget" groups=["MenuButtons"]]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "Adjusts 3D resolution under sustained GPU load. The target is a GPU time budget, not an FPS limit."
+
 [node name="HBoxRenderScaleRatio" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="LabelRenderScaleRatio" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxRenderScaleRatio"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Rendering Ratio"
 
 [node name="OptionRenderScaleRatio" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxRenderScaleRatio" groups=["MenuButtons"]]
+tooltip_text = "Lower internal resolution reduces GPU load. Menus stay at the output resolution."
 layout_mode = 2
 size_flags_horizontal = 3
-tooltip_text = "Scale only the 3D scene while keeping menus and HUD at native resolution."
+
+[node name="HBoxDynamicMinimum" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDynamicMinimum"]
+layout_mode = 2
+text = "Minimum ratio"
+
+[node name="OptionDynamicMinimum" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDynamicMinimum" groups=["MenuButtons"]]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "Lowest internal resolution allowed under load. A higher floor keeps more detail."
+
+[node name="HBoxDynamicPhoto" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDynamicPhoto"]
+layout_mode = 2
+text = "Photo Mode resolution"
+
+[node name="OptionDynamicPhoto" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDynamicPhoto" groups=["MenuButtons"]]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "Use native output resolution in Photo Mode or freeze the current gameplay scale until you return."
+
+[node name="InternalResolution" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+horizontal_alignment = 2
 
 [node name="HBoxAntiAliasing" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
 layout_mode = 2
@@ -199,7 +266,23 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 fit_to_longest_item = false
-tooltip_text = "Smooths edges in the 3D scene. TAA requires Forward+. FXAA requires Forward+ or Mobile."
+tooltip_text = "MSAA smooths geometry edges. TAA reduces shimmer in motion. FXAA costs less but softens detail."
+
+[node name="HBoxSSR" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxSSR"]
+layout_mode = 2
+text = "Screen-space reflections"
+
+[node name="OptionSSR" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxSSR" groups=["MenuButtons"]]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "Higher quality traces more steps for scene and water reflections. Off disables both."
+
 
 [node name="ButtonApplyResolution" type="Button" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent" groups=["MenuButtons"]]
 layout_mode = 2
@@ -280,17 +363,35 @@ text = "Shadow Distance"
 [node name="OptionShadowDistance" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxShadowDistance" groups=["MenuButtons"]]
 layout_mode = 2
 size_flags_horizontal = 3
-tooltip_text = "Sets how far directional lights cast shadows from the camera."
-item_count = 4
-selected = 1
-popup/item_0/text = "Low (100)"
-popup/item_0/id = 100
-popup/item_1/text = "Medium (250)"
-popup/item_1/id = 250
-popup/item_2/text = "High (500)"
-popup/item_2/id = 500
-popup/item_3/text = "Juiced (800)"
-popup/item_3/id = 800
+tooltip_text = "Sets how far sun and moon shadows reach. Shorter ranges concentrate detail near the camera."
+
+[node name="HBoxShadowCascades" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxShadowCascades"]
+layout_mode = 2
+text = "Shadow cascades"
+
+[node name="OptionShadowCascades" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxShadowCascades" groups=["MenuButtons"]]
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "More cascades preserve nearby detail across long shadow distances but draw geometry more times."
+
+[node name="HBoxDetailShadowDistance" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDetailShadowDistance"]
+layout_mode = 2
+text = "Distant object shadows"
+
+[node name="OptionDetailShadowDistance" type="OptionButton" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/HBoxDetailShadowDistance" groups=["MenuButtons"]]
+layout_mode = 2
+size_flags_horizontal = 3
+fit_to_longest_item = false
+tooltip_text = "Limits shadow casting for rings and tagged props. Terrain and characters keep their normal shadows."
 
 [node name="HBoxParticleQuality" type="HBoxContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
 layout_mode = 2
@@ -308,10 +409,6 @@ tooltip_text = "Controls the density of 3D particle effects without changing HUD
 [node name="GridGraphics" type="GridContainer" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent"]
 layout_mode = 2
 columns = 2
-
-[node name="CheckSSR" type="CheckBox" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/GridGraphics" groups=["MenuButtons"]]
-layout_mode = 2
-text = "SSR"
 
 [node name="CheckSSAO" type="CheckBox" parent="Panel/VBoxOptions/TabsOptions/TabGraphics/ScrollGraphics/GraphicsContent/GridGraphics" groups=["MenuButtons"]]
 layout_mode = 2

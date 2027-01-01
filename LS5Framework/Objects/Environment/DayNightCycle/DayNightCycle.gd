@@ -3,6 +3,7 @@ extends Node3D
 class_name DayNightCycle
 
 const SkyProfileResource = preload("res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxProfile.gd")
+const ElevationResolver = preload("res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxElevation.gd")
 
 signal time_changed(hour: float, normalized_time: float)
 signal phase_changed(phase: StringName)
@@ -139,6 +140,10 @@ var _skybox_layers: Array[SkyProfileResource.Layer] = []
 var _skybox_lighting := PackedVector4Array()
 var _solid_alpha := PackedFloat32Array()
 var _projection_data := PackedVector4Array()
+var _elevation := ElevationResolver.new()
+var _height_preview: float = INF
+## Optional world-height reference supplied by the containing environment.
+var skybox_height_reference: Node3D
 var _flare_masks: Dictionary = {}
 var _skybox_flash: float = 0.0
 var _skybox_has_lightning: bool = false
@@ -146,6 +151,8 @@ var _skybox_overcast: float = 0.0
 ## Blended precipitation intensity supplied by the environment independently of shelter culling.
 var skybox_precipitation: Callable
 var _skybox_last_motion: Vector4 = Vector4.INF
+var _rotating_slots := PackedInt32Array()
+var _layer_rotations := PackedVector2Array()
 var _skybox_seconds: float = 0.0
 var _skybox_elapsed: float = 0.0
 var _skybox_frozen: bool = false
@@ -226,6 +233,7 @@ func _process(delta: float) -> void:
 		return
 
 	var time_changed_this_frame: bool = _advance_time(delta)
+	_update_skybox_elevation(delta)
 	if _skybox_flash > 0.0:
 		_skybox_flash = move_toward(_skybox_flash, 0.0, delta / 0.42)
 		_apply_skybox_flash()
@@ -510,8 +518,9 @@ func set_skybox_preview(show_layers: bool, yaw: float, solo: int = -1, debug_vie
 func _apply_skybox_view() -> void:
 	if _sky_material:
 		_sky_material.set_shader_parameter("sky_layer_strength", _skybox_strength if _preview_visible else 0.0)
-		_sky_material.set_shader_parameter("sky_preview_yaw", _preview_yaw)
+		_sky_material.set_shader_parameter("sky_preview_rotation", Vector2(cos(_preview_yaw), sin(_preview_yaw)))
 		_sky_material.set_shader_parameter("sky_debug_view", _skybox_debug)
+		_update_boundary_preview()
 
 
 func advance_photo_skybox(delta: float) -> void:
@@ -528,6 +537,7 @@ func advance_photo_skybox(delta: float) -> void:
 func clear_photo_skybox() -> void:
 	_preview_seconds = 0.0
 	_preview_wind = Vector2.ZERO
+	set_skybox_height_preview(INF)
 	set_skybox_preview(true, 0.0)
 	_apply_skybox_motion()
 
@@ -581,6 +591,12 @@ func _apply_skybox_motion() -> void:
 		motion.z = _cloud_offset.x + _preview_wind.x
 		motion.w = _cloud_offset.y + _preview_wind.y
 	if motion != _skybox_last_motion:
+		if not _rotating_slots.is_empty() and (motion.x != _skybox_last_motion.x or motion.y != _skybox_last_motion.y):
+			for slot: int in _rotating_slots:
+				var speed: Vector4 = _projection_data[slot * 9 + 8]
+				var angle: float = speed.z * (motion.y if speed.w == 1.0 else motion.x)
+				_layer_rotations[slot] = Vector2(cos(angle), sin(angle))
+			_sky_material.set_shader_parameter("sky_layer_rotation", _layer_rotations)
 		_skybox_last_motion = motion
 		_sky_material.set_shader_parameter("sky_motion", motion)
 
@@ -639,7 +655,7 @@ func get_skybox_flare_visibility(direction: Vector3) -> float:
 		var mask: Image = _flare_masks.get(layer.texture)
 		if not mask and layer.blend != SkyProfileResource.Layer.Blend.REPLACE:
 			continue
-		visibility *= 1.0 - _skybox_strength * alpha * layer.flare_coverage(ray, _projection_data, i * 9, motion, mask)
+		visibility *= 1.0 - _skybox_strength * alpha * layer.flare_coverage(ray, _projection_data, i * 9, motion, mask, _layer_rotations[i])
 		if visibility <= 0.0001:
 			return 0.0
 	return visibility
@@ -673,18 +689,64 @@ func refresh_skybox_lighting() -> void:
 		_sky_material.set_shader_parameter("sky_layer_lighting", lighting)
 
 
+func skybox_height() -> float:
+	return _elevation.current_height()
+
+
+func set_skybox_height_preview(height: float) -> void:
+	if height == _height_preview:
+		return
+	_height_preview = height
+	if not is_finite(height):
+		_elevation.snap()
+	_update_skybox_elevation(0.0)
+
+
+func _update_boundary_preview() -> void:
+	if _skybox_debug != 4 or not _sky_material:
+		return
+	var boundaries := PackedVector4Array()
+	boundaries.resize(SkyProfileResource.MAX_LAYERS)
+	for i in mini(_skybox_layers.size(), SkyProfileResource.MAX_LAYERS):
+		boundaries[i] = _elevation.boundary_info(_skybox_layers[i])
+	_sky_material.set_shader_parameter("sky_boundary_info", boundaries)
+
+
+func snap_skybox_elevation() -> void:
+	_elevation.snap()
+	_update_skybox_elevation(0.0)
+
+
+func _update_skybox_elevation(delta: float) -> void:
+	if not skybox_profile or not skybox_profile.elevation_enabled or not _sky_material or _skybox_layers.is_empty():
+		return
+	if not _elevation.advance(self, skybox_profile, skybox_height_reference, delta, _height_preview):
+		return
+	for i in mini(_skybox_layers.size(), SkyProfileResource.MAX_LAYERS):
+		_elevation.project(_skybox_layers[i], _projection_data, i * 9)
+	_sky_material.set_shader_parameter("sky_layer_data", _projection_data)
+	_update_boundary_preview()
+
+
 func _apply_skybox() -> void:
 	if not _sky_material:
 		return
 	_apply_skybox_view()
 	_skybox_layers = []
+	_rotating_slots.clear()
 	_skybox_lighting = PackedVector4Array()
 	_solid_alpha = PackedFloat32Array()
 	_skybox_has_lightning = false
+	_elevation.configure(skybox_profile)
 	if skybox_profile:
-		_skybox_layers = skybox_profile.active_layers(_skybox_solo)
-		_skybox_sources = skybox_profile.apply_to(_sky_material, _skybox_solo)
+		_skybox_sources = skybox_profile.apply_to(_sky_material, _skybox_solo, _skybox_layers)
 		_projection_data = _sky_material.get_shader_parameter("sky_layer_data")
+		_layer_rotations.resize(SkyProfileResource.MAX_LAYERS)
+		_layer_rotations.fill(Vector2.RIGHT)
+		for i in _skybox_layers.size():
+			if _projection_data[i * 9 + 8].z:
+				_rotating_slots.append(i)
+		_update_skybox_elevation(0.0)
 		_cache_flare_masks()
 		if is_node_ready():
 			refresh_skybox_lighting()
@@ -694,6 +756,7 @@ func _apply_skybox() -> void:
 		_skybox_sources = 0
 		_flare_masks.clear()
 		_sky_material.set_shader_parameter("sky_layer_count", 0)
+		_sky_material.set_shader_parameter("sky_stage_ends", Vector2i.ZERO)
 		for i in SkyProfileResource.MAX_LAYERS:
 			_sky_material.set_shader_parameter("sky_image_%d" % i, null)
 

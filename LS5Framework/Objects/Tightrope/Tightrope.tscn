@@ -63,24 +63,24 @@ unit_size = 60.0
 max_distance = 60.0
 bus = &"SFX"
 
-[node name="Left" type="MeshInstance3D" parent="."]
+[node name="Left" type="MeshInstance3D" parent="." groups=["DetailShadow"]]
 position = Vector3(-8, 0, 0)
 mesh = SubResource("Post")
 
 [node name="Collar" type="MeshInstance3D" parent="Left"]
 mesh = SubResource("Collar")
 
-[node name="Right" type="MeshInstance3D" parent="."]
+[node name="Right" type="MeshInstance3D" parent="." groups=["DetailShadow"]]
 position = Vector3(8, 0, 0)
 mesh = SubResource("Post")
 
 [node name="Collar" type="MeshInstance3D" parent="Right"]
 mesh = SubResource("Collar")
 
-[node name="BandA" type="MeshInstance3D" parent="."]
+[node name="BandA" type="MeshInstance3D" parent="." groups=["DetailShadow"]]
 transform = Transform3D(0, 8, 0, -1, 0, 0, 0, 0, 1, -4, 0, 0)
 mesh = SubResource("Band")
 
-[node name="BandB" type="MeshInstance3D" parent="."]
+[node name="BandB" type="MeshInstance3D" parent="." groups=["DetailShadow"]]
 transform = Transform3D(0, 8, 0, -1, 0, 0, 0, 0, 1, 4, 0, 0)
 mesh = SubResource("Band")
