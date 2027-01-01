@@ -183,20 +183,6 @@ enum WallLiftPhase { NONE, SETTLING, HOLD, RELEASE }
 @export var landing_roll_passive_drop_min_impact_speed: float = 1.0
 ## Minimum incoming tangential speed required for a landing roll.
 @export var landing_roll_min_tangential_speed: float = 8.0
-## Fraction of incoming tangential speed added back by a successful landing roll.
-@export_range(0.0, 1.0, 0.01) var landing_roll_tangential_recovery: float = 0.6
-## Maximum additional tangential speed recovered by a landing roll.
-@export var landing_roll_recovery_limit: float = 23.0
-## Fraction of incoming tangential speed added back during Barrier Blast.
-@export_range(0.0, 1.0, 0.01) var landing_roll_barrier_blast_tangential_recovery: float = 0.5
-## Maximum additional tangential speed recovered during Barrier Blast.
-@export var landing_roll_barrier_blast_recovery_limit: float = 28.0
-## Cooldown after receiving landing-roll speed recovery before it can be granted again.
-@export var landing_roll_speed_benefit_cooldown: float = 0.7
-## Minimum uninterrupted airborne time after a jump or other action required for landing-roll speed recovery.
-@export var landing_roll_speed_benefit_min_airborne_time: float = 0.7
-## Time spent using only the main collision sphere after a successful landing roll.
-@export var landing_roll_compact_collision_duration: float = 0.7
 ## Minimum radial approach angle required for rough-landing feedback.
 @export_range(0.0, 90.0, 0.1, "suffix:Â°") var rough_landing_min_approach_angle: float = 35.0
 ## Minimum ground collision strength required for rough-landing feedback.
@@ -482,17 +468,11 @@ var _landing_roll_requires_airborne_time: bool = false
 var _landing_roll_last_action_id: StringName = &""
 var _landing_roll_animation_grace_until_msec: int = 0
 var _rough_landing_feat_pending: bool = false
-var _landing_roll_speed_benefit_cooldown_remaining: float = 0.0
 var _debug_landing_roll_performed: bool = false
-var _debug_landing_roll_speed_benefit: bool = false
 var _debug_landing_roll_rejection_reason: StringName = &""
-var _debug_landing_roll_recovered_speed: float = 0.0
 var _debug_landing_roll_airborne_time: float = 0.0
 var _debug_landing_roll_airborne_time_required: bool = false
 var _debug_landing_roll_tangential_speed: float = 0.0
-var _debug_landing_roll_effectiveness_multiplier: float = 1.0
-var _debug_landing_roll_recovery_strength: float = 0.0
-var _debug_landing_roll_recovery_limit: float = 0.0
 var _wall_kick_coyote_remaining: float = 0.0
 var _wall_kick_coyote_normal: Vector3 = Vector3.ZERO
 var _wall_kick_coyote_mode: WallMode = WallMode.CLING
@@ -608,20 +588,10 @@ func get_parkour_debug_snapshot() -> Dictionary:
 		"wall_lift_inward_turn": _wall_lift_inward_turn,
 		"wall_lift_last_refresh_reason": _wall_lift_last_refresh_reason,
 		"landing_roll_performed": _debug_landing_roll_performed,
-		"landing_roll_speed_benefit": _debug_landing_roll_speed_benefit,
 		"landing_roll_rejection_reason": _debug_landing_roll_rejection_reason,
-		"landing_roll_recovered_speed": _debug_landing_roll_recovered_speed,
 		"landing_roll_airborne_time": _debug_landing_roll_airborne_time,
 		"landing_roll_airborne_time_required": _debug_landing_roll_airborne_time_required,
 		"landing_roll_tangential_speed": _debug_landing_roll_tangential_speed,
-		"landing_roll_recovery_strength": _debug_landing_roll_recovery_strength,
-		"landing_roll_barrier_blast_recovery_strength": landing_roll_barrier_blast_tangential_recovery,
-		"landing_roll_effectiveness_multiplier": _debug_landing_roll_effectiveness_multiplier,
-		"landing_roll_recovery_limit": _debug_landing_roll_recovery_limit,
-		"landing_roll_barrier_blast_recovery_limit": landing_roll_barrier_blast_recovery_limit,
-		"landing_roll_min_airborne_time": landing_roll_speed_benefit_min_airborne_time,
-		"landing_roll_speed_benefit_cooldown": _landing_roll_speed_benefit_cooldown_remaining,
-		"landing_roll_speed_benefit_cooldown_duration": landing_roll_speed_benefit_cooldown,
 	}
 
 
@@ -886,10 +856,6 @@ func prepare_priority_input(delta: float) -> bool:
 		if _rough_landing_feat_pending:
 			_register_landing_feedback_feat(&"hard_landing")
 		_clear_landing_roll_memory()
-	_landing_roll_speed_benefit_cooldown_remaining = max(
-		_landing_roll_speed_benefit_cooldown_remaining - max(delta, 0.0),
-		0.0
-	)
 	if not owner_player.attached:
 		_clear_landing_roll_memory()
 	_kick_input_influence_elapsed += max(delta, 0.0)
@@ -1068,9 +1034,7 @@ func resolve_landing_momentum(landing_normal: Vector3, incoming_velocity: Vector
 	if invalid_reason != &"":
 		if input_was_buffered:
 			_debug_landing_roll_performed = false
-			_debug_landing_roll_speed_benefit = false
 			_debug_landing_roll_rejection_reason = invalid_reason
-			_debug_landing_roll_recovered_speed = 0.0
 			_debug_landing_roll_airborne_time = landing_airborne_time
 			_debug_landing_roll_airborne_time_required = requires_airborne_time
 			_debug_landing_roll_tangential_speed = incoming_velocity.slide(landing_normal.normalized()).length()
@@ -1154,87 +1118,16 @@ func _apply_landing_roll(
 		_debug_landing_roll_rejection_reason = invalid_reason
 		return false
 	_debug_landing_roll_performed = true
-	_debug_landing_roll_speed_benefit = false
 	_debug_landing_roll_rejection_reason = &""
-	_debug_landing_roll_recovered_speed = 0.0
 	_debug_landing_roll_airborne_time = max(airborne_time, 0.0)
 	_debug_landing_roll_airborne_time_required = requires_airborne_time
 	var normal: Vector3 = landing_normal.normalized()
 	var incoming_tangent: Vector3 = incoming_velocity.slide(normal)
 	var incoming_tangent_speed: float = incoming_tangent.length()
 	_debug_landing_roll_tangential_speed = incoming_tangent_speed
-	var current_outward_speed: float = max(owner_player.velocity.dot(normal), 0.0)
-	var current_tangent_speed: float = owner_player.velocity.slide(normal).length()
-	var effectiveness_multiplier: float = 1.0
-	if owner_player.has_method("get_combo_landing_roll_effectiveness_multiplier"):
-		effectiveness_multiplier = maxf(
-			float(owner_player.call("get_combo_landing_roll_effectiveness_multiplier")),
-			1.0
-		)
-	_debug_landing_roll_effectiveness_multiplier = effectiveness_multiplier
-	var barrier_blast_active: bool = (
-		owner_player.has_method("is_barrier_blast_active")
-		and bool(owner_player.call("is_barrier_blast_active"))
-	)
-	var recovery_strength: float = landing_roll_tangential_recovery
-	var recovery_limit: float = landing_roll_recovery_limit
-	if barrier_blast_active:
-		recovery_strength = landing_roll_barrier_blast_tangential_recovery
-		recovery_limit = landing_roll_barrier_blast_recovery_limit
-	_debug_landing_roll_recovery_strength = recovery_strength
-	_debug_landing_roll_recovery_limit = recovery_limit
-	var recovery: float = min(
-		incoming_tangent_speed * clamp(recovery_strength, 0.0, 1.0),
-		max(recovery_limit, 0.0)
-	)
-	recovery *= effectiveness_multiplier
-	var speed_benefit_available: bool = (
-		_landing_roll_speed_benefit_cooldown_remaining <= 0.0
-		and (not requires_airborne_time or airborne_time >= max(landing_roll_speed_benefit_min_airborne_time, 0.0))
-	)
-	if not speed_benefit_available:
-		_debug_landing_roll_rejection_reason = &"cooldown" if _landing_roll_speed_benefit_cooldown_remaining > 0.0 else &"airborne_time"
-	var ground_direction: Vector3 = owner_player.velocity.slide(normal)
-	if ground_direction.length_squared() < 0.001:
-		ground_direction = incoming_tangent
-	if ground_direction.length_squared() < 0.001:
-		ground_direction = owner_player._move_direction.slide(normal)
-	if ground_direction.length_squared() >= 0.001:
-		ground_direction = ground_direction.normalized()
-		owner_player.snap_model_to_normal(normal, ground_direction)
-	if speed_benefit_available:
-		var recovered_speed: float = min(
-			current_tangent_speed + recovery,
-			incoming_velocity.length()
-		)
-		if recovered_speed > current_tangent_speed + 0.001 and ground_direction.length_squared() >= 0.001:
-			owner_player.velocity = ground_direction * recovered_speed + normal * current_outward_speed
-			_landing_roll_speed_benefit_cooldown_remaining = max(landing_roll_speed_benefit_cooldown, 0.0)
-			_debug_landing_roll_speed_benefit = true
-			_debug_landing_roll_recovered_speed = recovered_speed - current_tangent_speed
-		else:
-			_debug_landing_roll_rejection_reason = &"no_speed_gain"
-	var effectiveness_strength: float = clamp(
-		(effectiveness_multiplier - 1.0) / max(effectiveness_multiplier, 1.0),
-		0.0,
-		1.0
-	)
-	var success_strength: float = clamp(
-		0.25 + owner_player.get_ground_hit_strength() * 0.55 + effectiveness_strength * 0.2,
-		0.0,
-		1.0
-	)
-	var feedback_result: StringName = &"accepted" if _debug_landing_roll_speed_benefit else &"rejected"
-	_notify_landing_roll_speedometer_effect(feedback_result, success_strength)
-	if feedback_result == &"rejected":
-		_register_landing_feedback_feat(feedback_result)
 	if landing_roll_animation_command != &"":
 		owner_player._trigger_anim_command_immediate(landing_roll_animation_command)
-	if owner_player.has_method("request_compact_collision"):
-		owner_player.request_compact_collision(landing_roll_compact_collision_duration)
 	play_landing_roll_feedback_sound()
-	if _debug_landing_roll_speed_benefit and owner_player.has_method("register_combo_feat"):
-		owner_player.register_combo_feat(&"landing_roll", "Landing Roll", 250.0, 1.0)
 	return true
 
 

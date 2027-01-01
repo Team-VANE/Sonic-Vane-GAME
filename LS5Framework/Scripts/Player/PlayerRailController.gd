@@ -20,6 +20,13 @@ var _balance_grace_side: float = 0.0
 var _crouch_imbalance_side: float = 0.0
 var _crouch_imbalance_peak: float = 0.0
 var _crouch_imbalance_recovery: float = 0.0
+var _pump_tangent: Vector3 = Vector3.ZERO
+var _pump_distance: float = 0.0
+var _pump_bend: float = 0.0
+var _pump_bend_age: float = INF
+var _pump_release_age: float = INF
+var _pump_cooldown: float = 0.0
+var _pump_grip: float = 1.0
 const TARGET_SCAN_INTERVAL_SECONDS: float = 0.05
 var _path_snap_scan_remaining: float = 0.0
 var _path_snap_previous_position: Vector3 = Vector3.ZERO
@@ -1280,7 +1287,68 @@ func _clear_attack_state_for_rail_landing() -> void:
 	p._set_attack_source(p.AttackSource.MANUAL, false)
 
 
+func _reset_rail_pump() -> void:
+	_pump_tangent = Vector3.ZERO
+	_pump_bend = 0.0
+	_pump_bend_age = INF
+	_pump_release_age = INF
+
+
+func _apply_rail_pump(speed: float, tangent: Vector3, up: Vector3, balance_error: float, delta: float) -> float:
+	var p = _owner
+	var action: RailGrindAction = p._rail_grind_action
+	var reference: float = p.run_top_speed
+	if speed < maxf(reference * action.rail_pump_min_speed_fraction, 0.01):
+		_reset_rail_pump()
+		return speed
+	if not _pump_tangent:
+		if p._rail_crouching:
+			_pump_tangent = tangent
+			_pump_distance = maxf(p.get_main_collision_world_radius(), 0.1) * action.rail_pump_bend_distance
+		return speed
+
+	var timer_delta: float = p.get_gameplay_timer_delta(delta)
+	var window: float = action.rail_pump_timing_window
+	_pump_bend_age += timer_delta
+	if p._rail_crouching:
+		_pump_release_age = INF
+	elif is_inf(_pump_release_age):
+		_pump_release_age = 0.0
+		_pump_grip = 1.0 - action.rail_pump_balance_penalty * smoothstep(0.0, 0.8, balance_error)
+	else:
+		_pump_release_age += timer_delta
+		if _pump_release_age > window:
+			_reset_rail_pump()
+			return speed
+
+	# Compare both pitches in the current gravity frame, independent of path tilt.
+	var bend: float = asin(clampf(tangent.dot(up), -1.0, 1.0)) - asin(clampf(_pump_tangent.dot(up), -1.0, 1.0))
+	_pump_tangent = tangent
+	var threshold: float = deg_to_rad(action.rail_pump_bend_degrees)
+	_pump_bend = clampf(_pump_bend * exp(-speed * delta / _pump_distance) + bend, 0.0, threshold * 2.0)
+	if bend > 0.0001 and _pump_bend >= threshold:
+		_pump_bend_age = 0.0
+	if p._rail_crouching or _pump_bend_age > window:
+		return speed
+
+	var timing: float = maxf(_pump_bend_age, _pump_release_age) / window
+	var full_gain: float = reference * action.rail_pump_limit_fraction
+	var gain: float = minf(speed * action.rail_pump_speed_fraction, full_gain)
+	gain *= _pump_grip * lerpf(1.0, 0.5, timing)
+	if p.max_speed > 0.0:
+		gain = minf(gain, p.max_speed - speed)
+	_reset_rail_pump()
+	if gain <= 0.0:
+		return speed
+	_pump_cooldown = action.rail_pump_cooldown
+	p.register_combo_feat(&"rail_pump", "Rail Pumping", action.rail_pump_score, action.rail_pump_combo_time)
+	p.play_launch_feedback(gain, full_gain)
+	return speed + gain
+
+
 func _reset_rail_balance() -> void:
+	_reset_rail_pump()
+	_pump_cooldown = 0.0
 	_owner._rail_crouching = false
 	_owner._rail_lean_input = 0.0
 	_owner._rail_lean_required = 0.0
@@ -1601,6 +1669,20 @@ func _update_rail_motion(delta: float, world_up: Vector3) -> void:
 			elif not p._rail_allow_reverse and signed_speed < 0.0:
 				signed_speed = 0.0
 
+	if _pump_cooldown > 0.0:
+		_pump_cooldown = maxf(_pump_cooldown - p.get_gameplay_timer_delta(delta), 0.0)
+	elif (
+		(p._rail_crouching or _pump_tangent) and input_allowed
+		and p._rail_grind_action.rail_pump_enabled and p.rail_crouch_enabled and p.roll_enabled
+		and not (braking or p._rail_locked_speed or spindash_on_rail or p._spindash_release_requested)
+		and travel_sign == prev_travel_sign and signed_speed * travel_sign > 0.0
+	):
+		signed_speed = travel_sign * _apply_rail_pump(
+			absf(signed_speed), rail_dir * travel_sign, gravity_up, balance.x, delta
+		)
+	elif _pump_tangent:
+		_reset_rail_pump()
+
 	if p._spindash_release_requested:
 		var release_sign: float = _get_rail_spindash_release_sign(rail_dir, world_up)
 		var target_speed: float = max(p._spindash_release_speed, 0.0)
@@ -1717,6 +1799,15 @@ func _update_rail_motion(delta: float, world_up: Vector3) -> void:
 	p._refresh_carried_object_target_after_external_motion()
 
 
+func _can_launch_from_end() -> bool:
+	var p = _owner
+	return (
+		p._jump_action and p._jump_action.rail_launch_enabled and p._rail_allow_jump_exit
+		and not p._rail_switch_active and is_instance_valid(p._rail_path)
+		and p._rail_path.curve and not p._rail_path.curve.closed
+	)
+
+
 func _end_rail(jumped: bool, world_up: Vector3) -> void:
 	var p = _owner
 	if not p._rail_active:
@@ -1737,15 +1828,22 @@ func _end_rail(jumped: bool, world_up: Vector3) -> void:
 
 	p.velocity = exit_dir * abs(p._rail_speed)
 	p.attached = false
-	if exit_dir.length() > 0.001:
-		p._model_forward = exit_dir.normalized()
 
 	if jumped:
 		p.remove_coyote_jump_eligibility()
 		var jump_dir: Vector3 = p.visual_up.normalized()
 		if jump_dir.length() < 0.001:
 			jump_dir = world_up.normalized()
-		p.velocity += jump_dir * p.rail_jump_vertical_speed
+		var ordinary: Vector3 = p.velocity + jump_dir * p.rail_jump_vertical_speed
+		if _can_launch_from_end():
+			var remaining: float = p._rail_distance if p._rail_speed < 0.0 else p._rail_total_length - p._rail_distance
+			var buffer: float = clampf(p._rail_end_detach_distance, 0.0, p._rail_total_length * 0.5)
+			var travel_speed: float = absf(p._rail_speed) * p.get_movement_time_scale()
+			var seconds: float = maxf(remaining - buffer, 0.0) / maxf(travel_speed, 0.001)
+			var normal: Vector3 = _sample_rail_up(p._rail_distance, exit_dir, world_up)
+			p._jump_action.remember_rail_exit(p.velocity, normal, seconds)
+			ordinary = p._jump_action.resolve_rail_launch(ordinary, p.velocity, world_up, false)
+		p.velocity = ordinary
 		p._activate_jump_action_for_launch(&"rail_jump")
 		p._begin_jump_hold_state(true)
 		p._just_jumped = true
@@ -1765,6 +1863,8 @@ func _end_rail(jumped: bool, world_up: Vector3) -> void:
 			p.refresh_coyote_jump_window_custom(p.coyote_jump_duration)
 
 	p.visual_up = world_up
+	if not p._rail_switch_active:
+		p.align_to_launch_velocity(world_up)
 
 	if p._trick_detector != null:
 		p._trick_detector.reset()
@@ -1804,6 +1904,8 @@ func _finish_rail_endpoint(world_up: Vector3) -> void:
 	_end_rail(false, world_up)
 	if not hit.is_empty():
 		_apply_surface_handoff(hit, up, world_up)
+	elif _can_launch_from_end() and p.can_consume_coyote_jump():
+		p._jump_action.remember_rail_exit(p.velocity, up, 0.0)
 
 
 func _find_handoff_surface(origin: Vector3, rail_up: Vector3, extra_length: float, world_up: Vector3) -> Dictionary:

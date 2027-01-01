@@ -375,6 +375,132 @@ vec4 cloud_layer(vec3 direction) {
 }
 
 
+uniform int sky_layer_count = 0;
+uniform float sky_layer_strength = 1.0;
+uniform float sky_preview_yaw = 0.0;
+uniform int sky_debug_view = 0;
+uniform vec4 sky_layer_data[72];
+uniform vec4 sky_motion = vec4(0.0);
+uniform vec4 sky_layer_lighting[16];
+uniform float sky_solid_alpha[8];
+uniform float sky_lightning = 0.0;
+uniform sampler2D sky_image_0 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_1 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_2 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_3 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_4 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_5 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_6 : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sky_image_7 : source_color, filter_linear_mipmap, repeat_disable;
+
+float layer_wrap(float coord, int mode) {
+	if (mode == 0) return fract(coord);
+	if (mode == 1) return 1.0 - abs(mod(coord, 2.0) - 1.0);
+	return clamp(coord, 0.0, 1.0);
+}
+
+vec4 sample_sky_image(int slot, vec2 uv) {
+	if (slot == 0) return texture(sky_image_0, uv);
+	if (slot == 1) return texture(sky_image_1, uv);
+	if (slot == 2) return texture(sky_image_2, uv);
+	if (slot == 3) return texture(sky_image_3, uv);
+	if (slot == 4) return texture(sky_image_4, uv);
+	if (slot == 5) return texture(sky_image_5, uv);
+	if (slot == 6) return texture(sky_image_6, uv);
+	return texture(sky_image_7, uv);
+}
+
+vec3 composite_layers(vec3 color, vec3 direction, int stage, inout vec3 celestial) {
+	if (sky_layer_strength <= 0.0) return color;
+	if (sky_preview_yaw != 0.0) {
+		float c = cos(sky_preview_yaw);
+		float s = sin(sky_preview_yaw);
+		direction.xz = mat2(vec2(c, s), vec2(-s, c)) * direction.xz;
+	}
+	for (int i = 0; i < sky_layer_count; i++) {
+		int base = 9 * i;
+		vec4 axis_x = sky_layer_data[base];
+		if (int(axis_x.w) != stage) continue;
+		vec4 lighting = sky_layer_lighting[i * 2];
+		float solid = sky_solid_alpha[i];
+		if (lighting.a <= 0.0 && solid <= 0.0 && sky_debug_view == 0) continue;
+		vec4 axis_y = sky_layer_data[base + 1];
+		vec4 axis_z = sky_layer_data[base + 2];
+		vec4 transform_uv = sky_layer_data[base + 3];
+		vec4 wrap = sky_layer_data[base + 4];
+		vec4 tint = sky_layer_data[base + 5];
+		vec4 options = sky_layer_data[base + 6];
+		vec4 mapping = sky_layer_data[base + 7];
+		vec4 motion = sky_layer_data[base + 8];
+		float clock_value = motion.w == 1.0 ? sky_motion.y : sky_motion.x;
+		vec2 drift = motion.xy * (motion.w == 2.0 ? sky_motion.zw : vec2(clock_value));
+		vec3 view_ray = direction;
+		if (motion.z != 0.0) {
+			float angle = clock_value * motion.z;
+			float c = cos(angle);
+			float s = sin(angle);
+			view_ray.xz = mat2(vec2(c, s), vec2(-s, c)) * direction.xz;
+		}
+		vec3 ray = view_ray * mat3(axis_x.xyz, axis_y.xyz, axis_z.xyz);
+		float height = axis_z.w;
+		float coverage = 1.0;
+		vec2 coords;
+		if (options.w >= 3.0) {
+			float depth = ray.y * mapping.y;
+			if (depth < mapping.z) continue;
+			if (mapping.w > mapping.z) coverage = smoothstep(mapping.z, mapping.w, depth);
+			// Perspective plane or angle-preserving stereographic cap.
+			coords = ray.xz * 0.5 / (options.w == 3.0 ? max(depth, 0.0001) : 1.0 + depth);
+		} else if (options.w == 2.0) {
+			if (ray.z >= -0.000001) continue;
+			coords = vec2(ray.x, -ray.y) / (-ray.z * vec2(mapping.x, height));
+			if (any(greaterThan(abs(coords), vec2(0.5)))) continue;
+		} else {
+			float latitude = asin(clamp(ray.y, -1.0, 1.0)) - axis_y.w;
+			if (height < 0.0 && abs(latitude) >= PI * 0.5) continue;
+			coords.y = height < 0.0 ? tan(latitude) / height : -latitude / height;
+			if (abs(coords.y) > 0.5) continue;
+			coords.x = dot(ray.xz, ray.xz) < 1e-12 ? 0.0 : atan(ray.x, -ray.z) / TAU;
+		}
+		float v = coords.y + 0.5;
+		vec2 uv = coords * transform_uv.xy + 0.5 + transform_uv.zw + drift;
+		if ((wrap.x == 2.0 && (uv.x < 0.0 || uv.x > 1.0)) ||
+			(wrap.y == 2.0 && (uv.y < 0.0 || uv.y > 1.0))) continue;
+		uv = vec2(layer_wrap(uv.x, int(wrap.x)), layer_wrap(uv.y, int(wrap.y)));
+		uv = mix(uv, 1.0 - uv, options.yz);
+		vec4 texel = sample_sky_image(i, uv);
+		if (sky_debug_view != 0) {
+			if (sky_debug_view == 1) color = texel.rgb;
+			if (sky_debug_view == 2) color = vec3(texel.a);
+			if (sky_debug_view == 3) color = vec3(uv, 0.0);
+			continue;
+		}
+		coverage *= sky_layer_strength * tint.a * (options.x == 4.0 ? 1.0 : texel.a);
+		if (options.w < 3.0 && wrap.z > 0.0) coverage *= smoothstep(0.0, wrap.z, v);
+		if (options.w < 3.0 && wrap.w > 0.0) coverage *= smoothstep(0.0, wrap.w, 1.0 - v);
+		float weight = coverage * lighting.a;
+		vec4 scatter = sky_layer_lighting[i * 2 + 1];
+		vec3 illumination = lighting.rgb + vec3(0.78, 0.88, 1.0) * scatter.a * sky_lightning;
+		vec3 image_color = texel.rgb * tint.rgb * illumination + scatter.rgb;
+		if (stage != 0) {
+			if (solid >= 0.0) {
+				celestial *= 1.0 - coverage * solid;
+			} else if (options.x == 2.0) {
+				celestial *= mix(vec3(1.0), image_color, weight);
+			} else if (options.x == 3.0) {
+				celestial -= weight * image_color * (clamp(color + celestial, 0.0, 1.0) - clamp(color, 0.0, 1.0));
+			} else if (options.x != 1.0) {
+				celestial *= 1.0 - weight;
+			}
+		}
+		if (options.x == 1.0) image_color += color;
+		if (options.x == 2.0) image_color *= color;
+		if (options.x == 3.0) image_color = color + image_color * (1.0 - clamp(color, 0.0, 1.0));
+		color = mix(color, image_color, weight);
+	}
+	return color;
+}
+
 void sky() {
 	vec3 direction = normalize(EYEDIR);
 	if (AT_HALF_RES_PASS) {
@@ -386,8 +512,15 @@ void sky() {
 		vec3 sky_color = atmosphere_color(direction);
 		vec3 grounded_color = mix(ground_color, sky_color, ground_mask);
 		vec3 color = mix(sky_color, grounded_color, ground_visibility);
-		color = celestial_color(direction, color);
-		color = mix(color, HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
-		COLOR = color;
+		vec3 celestial = vec3(0.0);
+		color = composite_layers(sky_debug_view == 0 ? color : vec3(0.0), direction, 0, celestial);
+		if (sky_debug_view == 0) celestial = celestial_color(direction, vec3(0.0));
+		color = composite_layers(color, direction, 1, celestial);
+		if (sky_debug_view == 0) {
+			color = mix(color, HALF_RES_COLOR.rgb, HALF_RES_COLOR.a);
+			celestial *= 1.0 - HALF_RES_COLOR.a;
+		}
+		color = composite_layers(color, direction, 2, celestial);
+		COLOR = color + celestial;
 	}
 }

@@ -1140,9 +1140,6 @@ func _build_overview_debug_text(gravity_up: Vector3) -> String:
 
 func _build_movement_debug_text(gravity_up: Vector3, parkour_snapshot: Dictionary) -> String:
 	var p = _owner
-	var roll_bonus: String = "none"
-	if bool(parkour_snapshot.get("landing_roll_performed", false)):
-		roll_bonus = _debug_yes_no(bool(parkour_snapshot.get("landing_roll_speed_benefit", false)))
 	return "\n".join(PackedStringArray([
 		"Input       (%+.2f, %+.2f)  %.2f" % [p._move_input.x, p._move_input.y, p._move_input.length()],
 		"Velocity    (%+.1f, %+.1f, %+.1f)" % [p.velocity.x, p.velocity.y, p.velocity.z],
@@ -1167,26 +1164,9 @@ func _build_movement_debug_text(gravity_up: Vector3, parkour_snapshot: Dictionar
 			String(parkour_snapshot.get("wall_lift_last_refresh_reason", &"")),
 		],
 		"Lift carry  +%.2f" % float(parkour_snapshot.get("wall_lift_entry_parallel_gain", 0.0)),
-		"Roll bonus  %s  +%.2f" % [
-			roll_bonus,
-			float(parkour_snapshot.get("landing_roll_recovered_speed", 0.0)),
-		],
-		"Roll result %s" % String(parkour_snapshot.get("landing_roll_rejection_reason", &"")),
-		"Roll strength %.2f x%.2f  cap %.1f" % [
-			float(parkour_snapshot.get("landing_roll_recovery_strength", 0.0)),
-			float(parkour_snapshot.get("landing_roll_effectiveness_multiplier", 1.0)),
-			float(parkour_snapshot.get("landing_roll_recovery_limit", 0.0)),
-		],
-		"Roll tangent %.2f" % float(parkour_snapshot.get("landing_roll_tangential_speed", 0.0)),
-		"Roll air     %.2f / %.2f  required %s" % [
-			float(parkour_snapshot.get("landing_roll_airborne_time", 0.0)),
-			float(parkour_snapshot.get("landing_roll_min_airborne_time", 0.0)),
-			_debug_yes_no(bool(parkour_snapshot.get("landing_roll_airborne_time_required", false))),
-		],
-		"Roll cooldown %.2f / %.2f" % [
-			float(parkour_snapshot.get("landing_roll_speed_benefit_cooldown", 0.0)),
-			float(parkour_snapshot.get("landing_roll_speed_benefit_cooldown_duration", 0.0)),
-		],
+		"Launch      %.2f  air %.2fs" % [p._landing_launch_speed, p._landing_flight_time],
+		"Air drag    %.2f" % p._landing_drag_loss,
+		"Recovery    %.2f  %.2fs left" % [p._landing_recovery_target, p._landing_recovery_remaining],
 	]))
 
 

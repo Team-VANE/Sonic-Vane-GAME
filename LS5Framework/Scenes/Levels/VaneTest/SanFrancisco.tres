@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="SkyboxProfile" format=3 uid="uid://bx4wvb5tbinwg"]
+
+[ext_resource type="Script" uid="uid://c40kmg6qh2cae" path="res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxProfile.gd" id="1_profile"]
+[ext_resource type="Script" uid="uid://cp4ddglf8pv8j" path="res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxLayer.gd" id="2_layer"]
+[ext_resource type="Texture2D" uid="uid://cl2spu1mhdjyt" path="res://LS5Framework/Images/Skies/SanFrancisco_Bottom.png" id="tex_Bottom"]
+[ext_resource type="Texture2D" uid="uid://byv41lbihfl68" path="res://LS5Framework/Images/Skies/SanFrancisco_Sky.png" id="tex_Sky"]
+[ext_resource type="Texture2D" uid="uid://bkn0vmh6ivh4a" path="res://LS5Framework/Images/Skies/SanFrancisco_Terrain.png" id="tex_Terrain"]
+[ext_resource type="Texture2D" uid="uid://b2j1pqqiouo7f" path="res://LS5Framework/Images/Skies/SanFrancisco_Top.png" id="tex_Top"]
+
+[sub_resource type="Resource" id="layer_Sky"]
+resource_name = "Sky"
+script = ExtResource("2_layer")
+texture = ExtResource("tex_Sky")
+placement = 0
+projection = 1
+opacity = 0.85
+horizontal_repetitions = 6
+horizontal_wrap = 1
+elevation = -6.599999999999994
+angular_height = 80.0
+top_fade = 0.1
+lighting_mode = 1
+lighting_influence = 0.38
+lightning_influence = 0.2
+cloud_cover_influence = 0.65
+precipitation_influence = 0.35
+
+[sub_resource type="Resource" id="layer_Top"]
+resource_name = "Top"
+script = ExtResource("2_layer")
+texture = ExtResource("tex_Top")
+placement = 0
+projection = 1
+opacity = 0.85
+elevation = 45.80000000000001
+angular_height = 91.7
+bottom_fade = 0.186
+lighting_mode = 1
+lighting_influence = 0.38
+lightning_influence = 0.2
+cloud_cover_influence = 0.65
+precipitation_influence = 0.35
+
+[sub_resource type="Resource" id="layer_Bottom"]
+resource_name = "Bottom"
+script = ExtResource("2_layer")
+texture = ExtResource("tex_Bottom")
+placement = 2
+projection = 4
+horizontal_repetitions = 10
+vertical_repetitions = 10
+horizontal_wrap = 1
+vertical_wrap = 1
+horizon_cutoff = 16.0
+lighting_mode = 2
+lighting_influence = 0.45
+lightning_influence = 0.35
+fog_distance = 170.0
+
+[sub_resource type="Resource" id="layer_Terrain"]
+resource_name = "Terrain"
+script = ExtResource("2_layer")
+texture = ExtResource("tex_Terrain")
+placement = 2
+horizontal_repetitions = 8
+horizontal_wrap = 1
+elevation = -5.0
+angular_height = 50.0
+bottom_fade = 0.1
+lighting_mode = 2
+lighting_influence = 0.38
+lightning_influence = 0.65
+solid_silhouette = true
+atmospheric_haze = 0.04
+fog_distance = 480.0
+fog_visibility_loss = 0.4
+cloud_cover_influence = 0.12
+precipitation_influence = 0.38
+minimum_visibility = 0.42
+
+[resource]
+script = ExtResource("1_profile")
+layers = Array[ExtResource("2_layer")]([SubResource("layer_Sky"), SubResource("layer_Top"), SubResource("layer_Bottom"), SubResource("layer_Terrain")])

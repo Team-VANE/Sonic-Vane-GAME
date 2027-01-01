@@ -141,6 +141,8 @@ func _parse_resource_arguments(resource_name: String, marker_index: int) -> Dict
 func _get_target_alpha() -> float:
 	if _animation_tree == null or not _animation_tree.active:
 		return 0.0
+	if _player is PlayerController and _player.is_movement_pose_overridden():
+		return 0.0
 	var target_alpha: float = 0.0
 	for route: Dictionary in _activation_routes:
 		if not _is_route_active(route):

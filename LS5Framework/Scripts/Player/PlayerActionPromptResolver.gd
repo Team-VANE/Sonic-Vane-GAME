@@ -16,6 +16,13 @@ func get_prompts() -> Array[Dictionary]:
 	if not router:
 		return prompts
 	var claimed: Dictionary = {}
+	if _owner._spline_active:
+		if _owner._spline_path.get_meta(&"perfect_release").call(false):
+			var slot: StringName = _owner.get_ability_input_slot(&"jump", &"ability_slot_01")
+			_append_presentation(prompts, claimed, &"perfect_release", {}, {
+				"input_action": slot, "label": "Perfect Release", "contextual": true
+			}, true)
+		return prompts
 	if _owner._rail_active:
 		_append_rail_prompts(prompts, claimed)
 		return prompts

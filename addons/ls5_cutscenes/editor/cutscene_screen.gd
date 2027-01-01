@@ -39,6 +39,10 @@ var _transport: Array[BaseButton] = []
 var _document: Document = Document.new()
 var _workspace_active: bool = false
 var _selected_beat: int = -1
+## Toggles preview looping over the selected time range.
+var _loop_button: CheckButton
+## Number of clips affected by group commands.
+var _selection_count: Label
 var _timeline_view: Timeline
 var _clip_fields: VBoxContainer
 var _sequence_fields: VBoxContainer
@@ -62,6 +66,14 @@ var _timeline_area: HBoxContainer
 var _rebuilding_form: bool = false
 var _can_auto_open: bool = true
 var _staging_view: Staging
+## Viewport overlay for first-person shot controls.
+var _shot_input: Control
+## Opens the selected camera endpoint for editing.
+var _edit_button: Button
+## Commit and discard controls for the active shot edit.
+var _shot_actions: HFlowContainer
+var _saved_shot: Transform3D
+var _saved_lens: float
 var _view_picker: OptionButton
 var _staging_tools: HFlowContainer
 var _view_help: Label
@@ -197,6 +209,7 @@ func _rebuild_preview() -> void:
 	_preview = Preview.new()
 	_frame.add_child(_preview)
 	_frame.move_child(_staging_view, -1)
+	_frame.move_child(_shot_input, -1)
 	var problem: String = _preview.setup(level, director, _characters[_character_menu.selected], _document.data if resource_director else null, _characters[_buddy_menu.selected])
 	if not problem.is_empty():
 		_release_preview()
@@ -231,6 +244,8 @@ func _selected_director() -> Node:
 
 
 func _release_preview() -> void:
+	_finish_shot()
+	_edit_button.hide()
 	_set_playing(false)
 	if _preview:
 		_preview.silence()
@@ -266,7 +281,14 @@ func _edit_timeline() -> void:
 
 
 func _process(delta: float) -> void:
-	if _time + delta >= _preview.duration:
+	if _shot_input.visible:
+		_fly_shot(delta)
+		return
+	var bounds: Vector2 = _timeline_view.loop_range
+	if bounds and _time + delta >= bounds.y:
+		_preview.silence()
+		_sample(bounds.x + fposmod(_time + delta - bounds.x, bounds.y - bounds.x))
+	elif _time + delta >= _preview.duration:
 		_seek(_preview.duration)
 	else:
 		_sample(_time + delta)
@@ -289,6 +311,8 @@ func _sample(time: float) -> void:
 	_playhead.set_value_no_signal(_time)
 	_timecode.text = "%.2f / %.2f s" % [_time, _preview.duration]
 	_preview.seek(_time, _playing and _audio.button_pressed)
+	if _staging_view.visible and _beat() and _beat().aim != Beat.Aim.FREE:
+		_staging_view.queue_redraw()
 	_show_movement(_preview.gameplay_active)
 
 
@@ -307,10 +331,34 @@ func _toggle_playback() -> void:
 		_set_playing(false)
 		return
 	_set_playing(true)
-	_sample(0.0 if _time >= _preview.duration else _time)
+	var bounds: Vector2 = _timeline_view.loop_range
+	if bounds and (_time < bounds.x or _time >= bounds.y):
+		_sample(bounds.x)
+	else:
+		_sample(0.0 if _time >= _preview.duration else _time)
+
+
+func _step_frame(direction: int) -> void:
+	_seek(_time + direction * FRAME_TIME)
+	_timeline_view.grab_focus()
+
+
+func _toggle_loop(enabled: bool) -> void:
+	if not enabled:
+		_timeline_view.set_loop(Vector2.ZERO)
+		return
+	var data: SequenceData = _document.data
+	var start: float = data.duration
+	var stop: float = 0.0
+	for i: int in _timeline_view.selected:
+		var beat: Beat = data.beats[i]
+		start = minf(start, beat.start)
+		stop = maxf(stop, RuntimeDirector.authored_end(beat))
+	_timeline_view.set_loop(Vector2(start, stop) if stop > start else Vector2(0.0, data.duration))
 
 
 func _set_playing(playing: bool) -> void:
+	_finish_shot()
 	_playing = playing
 	_play.text = "Pause" if playing else "Play"
 	set_process(playing)
@@ -330,7 +378,15 @@ func _input(event: InputEvent) -> void:
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if focus and focus.get_window() != get_window():
 		return
-	if event.pressed and event.keycode == KEY_ESCAPE and _timeline_view.cancel_easing():
+	if _shot_input.visible and focus == _shot_input:
+		if event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+			if event.pressed and not event.echo:
+				_finish_shot(event.keycode != KEY_ESCAPE)
+		elif event.physical_keycode not in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_Z, KEY_X]:
+			return
+		get_viewport().set_input_as_handled()
+		return
+	if event.pressed and event.keycode == KEY_ESCAPE and _timeline_view.cancel_drag():
 		get_viewport().set_input_as_handled()
 		return
 	if event.pressed and event.keycode == KEY_ESCAPE and _staging_view.visible and _staging_view.cancel_drag():
@@ -349,6 +405,15 @@ func _input(event: InputEvent) -> void:
 				_undo()
 		return
 	if command:
+		if event.keycode == KEY_A and focus == _timeline_view and _document.data:
+			get_viewport().set_input_as_handled()
+			if event.pressed and not event.echo:
+				var indices: Array[int] = []
+				for i: int in _document.data.beats.size():
+					if _document.data.beats[i]:
+						indices.append(i)
+				_timeline_view.select_indices(indices)
+			return
 		if event.keycode == KEY_D and focus == _timeline_view:
 			get_viewport().set_input_as_handled()
 			if event.pressed and not event.echo:
@@ -382,7 +447,7 @@ func _input(event: InputEvent) -> void:
 			if not event.echo:
 				_toggle_playback()
 		KEY_LEFT, KEY_RIGHT:
-			if focus != _playhead:
+			if focus != _playhead and focus != _timeline_view:
 				return
 			_seek(_time + FRAME_TIME * (-1.0 if event.keycode == KEY_LEFT else 1.0))
 		KEY_ESCAPE:
@@ -440,10 +505,16 @@ func _build_layout() -> void:
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_frame.add_child(_message)
+	_shot_input = Control.new()
+	_shot_input.focus_mode = Control.FOCUS_ALL
+	_shot_input.mouse_force_pass_scroll_events = false
+	_shot_input.gui_input.connect(_shot_mouse)
+	_shot_input.hide()
+	_frame.add_child(_shot_input)
 	_staging_view = Staging.new()
 	_frame.add_child(_staging_view)
 	_staging_view.hide()
-	_staging_view.beat_picked.connect(_select_beat)
+	_staging_view.beat_picked.connect(func(index: int) -> void: _timeline_view.select_indices([index]))
 	_staging_view.beat_picked.connect(func(_index: int) -> void: _timeline_view.reveal_selection())
 	_staging_view.pose_committed.connect(_commit_view_pose)
 	_staging_view.path_committed.connect(_commit_path)
@@ -529,6 +600,13 @@ func _build_view_toolbar(parent: VBoxContainer) -> void:
 	_view_picker.tooltip_text = "Watch the authored shot or work from an independent editor camera."
 	_view_picker.item_selected.connect(func(_index: int) -> void: _apply_view())
 	bar.add_child(_view_picker)
+	_edit_button = _button(bar, "Edit Shot", _edit_shot, "Select a camera clip to move and rotate its endpoint from inside the shot.")
+	_edit_button.hide()
+	_shot_actions = HFlowContainer.new()
+	bar.add_child(_shot_actions)
+	_button(_shot_actions, "Apply ↵", _finish_shot.bind(true), "Save this shot pose as one edit.")
+	_button(_shot_actions, "Cancel Esc", _finish_shot, "Discard the preview pose.")
+	_shot_actions.hide()
 	_staging_tools = HFlowContainer.new()
 	_staging_tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_staging_tools)
@@ -565,7 +643,6 @@ func _build_view_toolbar(parent: VBoxContainer) -> void:
 	_movement_status.hide()
 	_view_help = Label.new()
 	_view_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_view_help.text = "RMB orbit   ·   MMB pan   ·   Wheel zoom   ·   Ctrl invert snap   ·   Esc cancel"
 	_view_help.modulate.a = 0.85
 	_view_help.hide()
 	parent.add_child(_view_help)
@@ -577,7 +654,85 @@ func _set_tool(index: int) -> void:
 	_tool_buttons[index].button_pressed = true
 
 
+func _edit_shot() -> void:
+	var beat: Beat = _beat()
+	if not _preview or not beat or beat.kind != Beat.Kind.CAMERA:
+		return
+	_seek(beat.start + beat.duration)
+	var camera: Camera3D = _preview.get_shot_camera()
+	_saved_shot = camera.global_transform
+	_saved_lens = camera.fov
+	if RuntimeDirector.has_pose_binding(_selected_director(), beat):
+		camera.global_transform = _staging_view.selected_pose()
+	if beat.override_fov:
+		camera.fov = beat.fov
+	_shot_input.show()
+	_shot_input.grab_focus()
+	_edit_button.hide()
+	_shot_actions.show()
+	_view_help.text = "RMB look · MMB pan · Wheel dolly · WASD fly · Q/E down/up · Z/X roll · Shift fast · Ctrl fine"
+	_view_help.show()
+	set_process(true)
+
+
+func _finish_shot(apply: bool = false) -> void:
+	if not _shot_input.visible:
+		return
+	var camera: Camera3D = _preview.get_shot_camera()
+	var pose: Transform3D = camera.global_transform
+	camera.global_transform = _saved_shot
+	camera.fov = _saved_lens
+	_shot_input.hide()
+	_shot_actions.hide()
+	_edit_button.show()
+	_view_help.hide()
+	set_process(false)
+	if apply:
+		_commit_view_pose(_selected_beat, pose)
+
+
+func _shot_speed() -> float:
+	return 0.15 if Input.is_key_pressed(KEY_CTRL) else (4.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+
+
+func _fly_shot(delta: float) -> void:
+	if not _shot_input.has_focus() or not get_window().has_focus():
+		return
+	var direction: Vector3 = Vector3(
+		int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
+		int(Input.is_physical_key_pressed(KEY_E)) - int(Input.is_physical_key_pressed(KEY_Q)),
+		int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
+	var roll: int = int(Input.is_physical_key_pressed(KEY_Z)) - int(Input.is_physical_key_pressed(KEY_X))
+	var camera: Camera3D = _preview.get_shot_camera()
+	var step: float = minf(delta, 0.1) * _shot_speed()
+	if direction:
+		camera.translate_object_local(direction.normalized() * step * 6.0)
+	if roll:
+		camera.rotate_object_local(Vector3.BACK, roll * step)
+
+
+func _shot_mouse(event: InputEvent) -> void:
+	var camera: Camera3D = _preview.get_shot_camera()
+	if event is InputEventMouseButton and event.pressed:
+		_shot_input.grab_focus()
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var distance: float = 0.5 * _shot_speed() * (1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			camera.translate_object_local(Vector3.FORWARD * distance)
+	elif event is InputEventMouseMotion and _shot_input.has_focus():
+		var movement: Vector2 = event.relative * _shot_speed() / maxf(_shot_input.size.y, 100.0)
+		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			camera.rotate_object_local(Vector3.UP, -movement.x * 2.0)
+			camera.rotate_object_local(Vector3.RIGHT, -movement.y * 2.0)
+			camera.orthonormalize()
+		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+			camera.translate_object_local(Vector3(-movement.x, movement.y, 0.0) * 6.0)
+	if event is InputEventMouse:
+		_shot_input.accept_event()
+
+
 func _apply_view() -> void:
+	_finish_shot()
+	_view_help.text = "RMB orbit   ·   MMB pan   ·   Wheel zoom   ·   Ctrl invert snap   ·   Esc cancel"
 	var staging: bool = _view_picker.selected == 1
 	_staging_tools.visible = staging and is_instance_valid(_preview)
 	_view_help.visible = _staging_tools.visible
@@ -588,6 +743,9 @@ func _apply_view() -> void:
 
 
 func _refresh_staging() -> void:
+	_finish_shot()
+	_edit_button.visible = _preview != null and _document.data != null and _view_picker.selected == 0
+	_edit_button.disabled = not _beat() or _beat().kind != Beat.Kind.CAMERA
 	var director: Node3D = _selected_director() as Node3D
 	_staging_view.configure(_preview, director, _document.data if _is_resource_director(director) else null, _selected_beat)
 
@@ -726,8 +884,17 @@ func _build_authoring_timeline(layout: VBoxContainer) -> void:
 		_add_beat_menu.get_popup().add_item(title, index)
 	_add_beat_menu.get_popup().id_pressed.connect(_add_beat)
 	_draft_toolbar.add_child(_add_beat_menu)
-	_duplicate_button = _button(_draft_toolbar, "Duplicate", _duplicate_beat, "Make a copy of the selected clip with a new ID.")
-	_delete_button = _button(_draft_toolbar, "Delete", _delete_beat, "Remove the selected clip.")
+	_duplicate_button = _button(_draft_toolbar, "Duplicate", _duplicate_beat, "Duplicate selected clips together with new IDs. Extends the sequence if necessary.")
+	_delete_button = _button(_draft_toolbar, "Delete", _delete_beat, "Remove all selected clips.")
+	_selection_count = Label.new()
+	_draft_toolbar.add_child(_selection_count)
+	_button(_draft_toolbar, "−1f", _step_frame.bind(-1), "Step back one frame at 30 fps. Left arrow on the timeline.")
+	_button(_draft_toolbar, "+1f", _step_frame.bind(1), "Step forward one frame at 30 fps. Right arrow on the timeline.")
+	_loop_button = CheckButton.new()
+	_loop_button.text = "Loop"
+	_loop_button.tooltip_text = "Loop the selection or entire draft. Shift-drag on the ruler to set a custom range."
+	_loop_button.toggled.connect(_toggle_loop)
+	_draft_toolbar.add_child(_loop_button)
 	var snap: CheckButton = CheckButton.new()
 	snap.button_pressed = true
 	snap.tooltip_text = "Snap timeline edits to 30 fps."
@@ -772,8 +939,15 @@ func _build_authoring_timeline(layout: VBoxContainer) -> void:
 	scroller.get_v_scroll_bar().value_changed.connect(func(value: float) -> void: lane_scroll.scroll_vertical = int(value))
 	_timeline_view = Timeline.new()
 	_timeline_view.focus_mode = Control.FOCUS_ALL
+	_timeline_view.mouse_filter = Control.MOUSE_FILTER_PASS
+	_timeline_view.mouse_force_pass_scroll_events = false
 	_timeline_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroller.add_child(_timeline_view)
+	_timeline_view.group_moved.connect(_move_group)
+	_timeline_view.zoom_changed.connect(zoom.set_value_no_signal)
+	_timeline_view.loop_changed.connect(func(bounds: Vector2) -> void:
+		_loop_button.set_pressed_no_signal(bounds != Vector2.ZERO)
+		_loop_button.text = "Loop %.2f–%.2f" % [bounds.x, bounds.y] if bounds else "Loop")
 	_timeline_view.seek_requested.connect(_seek)
 	_timeline_view.beat_selected.connect(_select_beat)
 	_timeline_view.beat_changed.connect(_move_beat)
@@ -851,6 +1025,7 @@ func _replace_draft(source: SequenceData, path: String = "") -> void:
 
 func _load_document(source: SequenceData, path: String) -> void:
 	_can_auto_open = false
+	_timeline_view.set_loop(Vector2.ZERO)
 	_document.load_draft(source, path)
 	_selected_beat = -1
 	_time = 0.0
@@ -933,6 +1108,10 @@ func _refresh_document(rebuild_forms: bool = true) -> void:
 	_timeline_area.visible = data != null
 	_playhead.visible = data == null
 	_timeline_view.configure(data, _selected_beat)
+	if data and _timeline_view.loop_range.y > data.duration:
+		_timeline_view.set_loop(_timeline_view.loop_range)
+	var count: int = _timeline_view.selected.size()
+	_selection_count.text = "%d selected" % count if count > 1 else ""
 	_refresh_staging()
 	_timeline_view.set_playhead(_time)
 	_duplicate_button.disabled = _beat() == null
@@ -1033,6 +1212,8 @@ func _refresh_clip_fields() -> void:
 	if not beat:
 		_form_label(_clip_fields, "Select a clip on the timeline." if _document.data else "Open or create a sequence.")
 		return
+	if _timeline_view.selected.size() > 1:
+		_form_label(_clip_fields, "Inspector edits the gold clip. Move, duplicate and delete affect the selection.")
 	_form_label(_clip_fields, Timeline.LABELS[beat.kind])
 	_text_field(_clip_fields, "Clip ID", String(beat.id), func(value: String) -> void: _change_beat(&"id", StringName(value)))
 	_number_field(_clip_fields, "Start", beat.start, 0.0, _document.data.duration, func(value: float) -> void: _change_beat(&"start", value))
@@ -1096,6 +1277,7 @@ func _refresh_clip_fields() -> void:
 					_clip_checkbox("Use takeoff up", &"jump_takeoff_up", beat.jump_takeoff_up)
 				_form_label(_clip_fields, "R edits the path in Staging View. Zero duration places the pose instantly.")
 		if beat.kind == Beat.Kind.CAMERA:
+			_target_fields(beat)
 			_clip_checkbox("Override FOV", &"override_fov", beat.override_fov)
 			if beat.override_fov:
 				_number_field(_clip_fields, "Field of view", beat.fov, 1.0, 179.0, func(value: float) -> void: _change_beat(&"fov", value), "°")
@@ -1163,6 +1345,9 @@ func _motion_fields(beat: Beat) -> void:
 		field.tooltip_text = "Right-drag the left half of a clip for ease in or the right half for ease out."
 		fields.append(field)
 	_sync_easing_fields(fields, beat)
+	var momentum: SpinBox = _number_field(_clip_fields, "Momentum blend", beat.momentum_time, 0.0, 3.0, func(value: float) -> void:
+		_change_beat(&"momentum_time", value))
+	momentum.tooltip_text = "Match speed, turn and zoom from a touching previous move. Zero disables. Cuts, gaps and snapped attachments break continuity."
 
 
 func _sync_easing_fields(fields: Array[SpinBox], beat: Beat) -> void:
@@ -1246,6 +1431,10 @@ func _role_field(beat: Beat, title: String) -> void:
 		if beat.actor_role != StringName(value):
 			_change_beat(&"actor_role", StringName(value))
 			_refresh_clip_fields.call_deferred())
+	_choice_field("Choose actor…", _actor_choices(), &"actor_role")
+
+
+func _actor_choices() -> PackedStringArray:
 	var choices: PackedStringArray = ["player", "buddy"]
 	var director: Node = _selected_director()
 	if director:
@@ -1258,7 +1447,29 @@ func _role_field(beat: Beat, title: String) -> void:
 		for role: StringName in roots:
 			if not choices.has(role):
 				choices.append(role)
-	_choice_field("Choose actor…", choices, &"actor_role")
+	return choices
+
+
+func _target_fields(beat: Beat) -> void:
+	_enum_field("Camera target", ["Free rotation", "Actor", "Marker", "World point"], beat.aim, &"aim")
+	if beat.aim == Beat.Aim.FREE:
+		return
+	if beat.aim == Beat.Aim.ACTOR:
+		_text_field(_clip_fields, "Target role", String(beat.aim_role), func(value: String) -> void: _change_beat(&"aim_role", StringName(value)))
+		_choice_field("Choose actor…", _actor_choices(), &"aim_role")
+	elif beat.aim == Beat.Aim.MARKER:
+		_text_field(_clip_fields, "Target marker", String(beat.aim_marker), func(value: String) -> void: _change_beat(&"aim_marker", StringName(value)))
+		var director: Node = _selected_director()
+		if director is RuntimeDirector:
+			_choice_field("Choose target marker…", PackedStringArray(director.marker_paths.keys()), &"aim_marker")
+	_vector_fields("World point" if beat.aim == Beat.Aim.POINT else "Target offset", beat.aim_offset, 0.001, "World coordinates for a fixed point, local axes for an actor or marker.", func(value: float, axis: int) -> void:
+		var offset: Vector3 = beat.aim_offset
+		offset[axis] = value
+		_change_beat(&"aim_offset", offset))
+	_number_field(_clip_fields, "Tracking strength", beat.aim_strength * 100.0, 0.0, 100.0, func(value: float) -> void: _change_beat(&"aim_strength", value / 100.0), "%")
+	_number_field(_clip_fields, "Track in", beat.aim_in, 0.0, 60.0, func(value: float) -> void: _change_beat(&"aim_in", value))
+	_number_field(_clip_fields, "Track out", beat.aim_out, 0.0, 60.0, func(value: float) -> void: _change_beat(&"aim_out", value))
+	_form_label(_clip_fields, "Edit Shot adjusts the base pose. Zero track out keeps tracking until the next shot.")
 
 
 func _choice_field(prompt: String, choices: PackedStringArray, property: StringName) -> void:
@@ -1489,21 +1700,72 @@ func _append_beat(beat: Beat) -> void:
 	_inspector_tabs.current_tab = 0
 
 
+func _move_group(delta: float) -> void:
+	if not _beat() or is_zero_approx(delta):
+		return
+	_document.remember()
+	for index: int in _timeline_view.selected:
+		_document.data.beats[index].start += delta
+	_document_changed()
+	_seek(_beat().start)
+
+
 func _duplicate_beat() -> void:
-	var original: Beat = _beat()
-	if original:
-		var beat: Beat = original.duplicate() as Beat
-		beat.id = _unique_beat_id(beat.kind)
-		beat.start = minf(beat.start + maxf(beat.duration, FRAME_TIME), maxf(0.0, _document.data.duration - maxf(beat.duration, FRAME_TIME)))
-		_append_beat(beat)
+	if not _beat():
+		return
+	var data: SequenceData = _document.data
+	var first: float = data.duration
+	var last: float = 0.0
+	var originals: Array[int] = _timeline_view.selected.duplicate()
+	for index: int in originals:
+		var beat: Beat = data.beats[index]
+		first = minf(first, beat.start)
+		last = maxf(last, maxf(RuntimeDirector.authored_end(beat), beat.start + FRAME_TIME))
+	# Advance past occupied intervals on the affected channels.
+	var offset: float = last - first
+	var blocked: Array[Vector2] = []
+	for occupied: Beat in data.beats:
+		if not occupied:
+			continue
+		for index: int in originals:
+			var source: Beat = data.beats[index]
+			if source.kind != occupied.kind or (source.kind == Beat.Kind.ACTOR_MOVE and source.actor_role != occupied.actor_role):
+				continue
+			var end: float = maxf(RuntimeDirector.authored_end(occupied), occupied.start + FRAME_TIME)
+			if end - source.start > offset:
+				var source_end: float = maxf(RuntimeDirector.authored_end(source), source.start + FRAME_TIME)
+				blocked.append(Vector2(occupied.start - source_end, end - source.start))
+	blocked.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	for interval: Vector2 in blocked:
+		if interval.x >= offset - 0.00001:
+			break
+		offset = maxf(offset, interval.y)
+	_document.remember()
+	_timeline_view.selected.clear()
+	for index: int in originals:
+		var copy: Beat = data.beats[index].duplicate() as Beat
+		copy.id = _unique_beat_id(copy.kind)
+		copy.start += offset
+		_timeline_view.selected.append(data.beats.size())
+		data.beats.append(copy)
+	data.duration = maxf(data.duration, last + offset)
+	_selected_beat = _timeline_view.selected.back()
+	_document_changed()
+	_seek(_beat().start)
+	_timeline_view.reveal_selection.call_deferred()
 
 
 func _delete_beat() -> void:
 	if not _beat():
 		return
 	_document.remember()
-	_document.data.beats.remove_at(_selected_beat)
-	_selected_beat = mini(_selected_beat, _document.data.beats.size() - 1)
+	var indices: Array[int] = _timeline_view.selected.duplicate()
+	indices.sort()
+	indices.reverse()
+	for index: int in indices:
+		_document.data.beats.remove_at(index)
+	_timeline_view.selected.clear()
+	_selected_beat = -1
 	_document_changed()
 
 

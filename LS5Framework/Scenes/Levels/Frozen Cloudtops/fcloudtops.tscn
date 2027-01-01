@@ -2,6 +2,46 @@
 
 [ext_resource type="PackedScene" uid="uid://dfxtce44p1ci" path="res://LS5Framework/Scenes/Levels/Frozen Cloudtops/FCloudtops.glb" id="2_alu5k"]
 [ext_resource type="PackedScene" path="res://LS5Framework/Objects/Environment/WeatherSystem/EnvironmentWeatherSystem.tscn" id="2_jexa7"]
+[ext_resource type="Resource" uid="uid://dby0hmuo6l6yu" path="res://LS5Framework/Resources/Skyboxes/IceCap.tres" id="2_ss12t"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Environment/MovingCloud/MovingCloud.tscn" id="3_25yp2"]
+[ext_resource type="Shader" uid="uid://k17ceh0wjvfw" path="res://LS5Framework/Objects/Environment/MovingCloud/MovingCloud.gdshader" id="4_qa2s8"]
+[ext_resource type="Texture2D" uid="uid://d0p06patso52m" path="res://LS5Framework/Images/Skies/Clouds_Seamless.png" id="5_gkgfk"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_25yp2"]
+resource_local_to_scene = true
+render_priority = 0
+shader = ExtResource("4_qa2s8")
+shader_parameter/cloud_texture = ExtResource("5_gkgfk")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/brightness = 1.0
+shader_parameter/repetitions = Vector2(7, 7)
+shader_parameter/texture_offset = Vector2(0, 0)
+shader_parameter/edge_fade = 0.2
+shader_parameter/density = 0.43600002071
+shader_parameter/threshold = 0.42000001995
+shader_parameter/softness = 0.35
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_qa2s8"]
+resource_local_to_scene = true
+size = Vector2(120, 120)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_gkgfk"]
+resource_local_to_scene = true
+render_priority = 0
+shader = ExtResource("4_qa2s8")
+shader_parameter/cloud_texture = ExtResource("5_gkgfk")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/brightness = 1.0
+shader_parameter/repetitions = Vector2(5.5, 5.5)
+shader_parameter/texture_offset = Vector2(0, 0)
+shader_parameter/edge_fade = 0.2
+shader_parameter/density = 0.8
+shader_parameter/threshold = 0.0
+shader_parameter/softness = 0.35
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_xuber"]
+resource_local_to_scene = true
+size = Vector2(120, 120)
 
 [node name="TestLevel" type="Node3D" unique_id=8420253]
 
@@ -10,5 +50,21 @@
 [node name="ENVIRONMENT" type="Node3D" parent="." unique_id=962165829]
 
 [node name="EnvironmentWeatherSystem" parent="ENVIRONMENT" unique_id=1089935898 instance=ExtResource("2_jexa7")]
+skybox_profile = ExtResource("2_ss12t")
+weather_preset_paths = Array[String](["res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Clear.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/PartlyCloudy.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Overcast.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/LightSnow.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Snow.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/HeavySnow.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Blizzard.tres"])
+initial_weather_id = &"snow"
+persistent_weather_enabled = false
+
+[node name="MovingCloud" parent="ENVIRONMENT" unique_id=1715610544 instance=ExtResource("3_25yp2")]
+transform = Transform3D(255.305, 0, 0, 0, 255.305, 0, 0, 0, 255.305, -991.3341, -83.151886, 323.63983)
+material_override = SubResource("ShaderMaterial_25yp2")
+mesh = SubResource("PlaneMesh_qa2s8")
+
+[node name="MovingCloud2" parent="ENVIRONMENT" unique_id=1397553505 instance=ExtResource("3_25yp2")]
+transform = Transform3D(255.305, 0, 0, 0, 255.305, 0, 0, 0, 255.305, -991.3341, -106.54718, 323.63983)
+material_override = SubResource("ShaderMaterial_gkgfk")
+mesh = SubResource("PlaneMesh_xuber")
+scroll_speed = Vector2(0.014, 0.001)
+travel_offset = Vector3(3.145, 0, 0)
 
 [node name="FCloudtops" parent="." unique_id=1171405215 instance=ExtResource("2_alu5k")]

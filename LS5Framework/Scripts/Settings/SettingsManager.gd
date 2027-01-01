@@ -668,7 +668,7 @@ func _apply_audio() -> void:
 		AudioServer.set_bus_mute(bus_music, _audio_pause_applied or _music_muted_by_hotkey or effective_music <= 0.0)
 		AudioServer.set_bus_volume_db(bus_music, _percent_to_db(effective_music, MUSIC_MIN_DB, MUSIC_MAX_DB))
 
-	var bus_sfx: int = AudioServer.get_bus_index("SFX")
+	var bus_sfx: int = AudioServer.get_bus_index("SFXMix")
 	if bus_sfx != -1:
 		var sfx_percent: float = get_sfx_volume_percent()
 		var master_mix: float = get_master_volume_percent()
@@ -950,7 +950,7 @@ func get_particle_quality_multiplier() -> float:
 
 func _on_scene_node_added(node: Node) -> void:
 	if node is DirectionalLight3D or node is GPUParticles3D or node is CPUParticles3D:
-		call_deferred("_apply_graphics_quality_to_node", node)
+		call_deferred("_apply_added_node_quality", weakref(node))
 	if node.is_in_group(&"HUD"):
 		call_deferred("_apply_hud_visibility_to_node", node)
 
@@ -972,6 +972,12 @@ func _apply_scene_graphics_quality() -> void:
 	if get_tree() == null:
 		return
 	_apply_graphics_quality_to_node(get_tree().root)
+
+
+func _apply_added_node_quality(reference: WeakRef) -> void:
+	var node: Node = reference.get_ref() as Node
+	if node and node.is_inside_tree():
+		_apply_graphics_quality_to_node(node)
 
 
 func _apply_graphics_quality_to_node(node: Node) -> void:

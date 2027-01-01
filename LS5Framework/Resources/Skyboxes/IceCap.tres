@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="SkyboxProfile" format=3 uid="uid://dby0hmuo6l6yu"]
+
+[ext_resource type="Script" uid="uid://cp4ddglf8pv8j" path="res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxLayer.gd" id="1_bykma"]
+[ext_resource type="Texture2D" uid="uid://ukpsdensuyrc" path="res://LS5Framework/Images/Skies/IceCap/IceCap_Mountain.png" id="2_hha6w"]
+[ext_resource type="Script" uid="uid://c40kmg6qh2cae" path="res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxProfile.gd" id="3_r2cmg"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_uf88q"]
+
+[sub_resource type="Resource" id="Resource_6p7lx"]
+resource_name = "IceCapGround"
+script = ExtResource("1_bykma")
+texture = SubResource("CanvasTexture_uf88q")
+tint = Color(0.2504193, 0.41815782, 0.6102513, 1)
+elevation = -50.3
+metadata/_custom_type_script = "uid://cp4ddglf8pv8j"
+
+[sub_resource type="Resource" id="Resource_3x7ns"]
+resource_name = "IceCapMountains"
+script = ExtResource("1_bykma")
+texture = ExtResource("2_hha6w")
+horizontal_repetitions = 6
+horizontal_wrap = 1
+elevation = -4.900000000000006
+angular_height = 57.6
+bottom_fade = 0.214
+lighting_mode = 1
+minimum_brightness = 0.52
+lightning_influence = 1.0
+weather_visibility = 1
+solid_silhouette = true
+atmospheric_haze = 0.12
+cloud_cover_influence = 1.0
+metadata/_custom_type_script = "uid://cp4ddglf8pv8j"
+
+[resource]
+script = ExtResource("3_r2cmg")
+layers = Array[ExtResource("1_bykma")]([SubResource("Resource_6p7lx"), SubResource("Resource_3x7ns")])
+metadata/_custom_type_script = "uid://c40kmg6qh2cae"

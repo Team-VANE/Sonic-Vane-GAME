@@ -114,7 +114,7 @@ animation_speed_falloff_time = 1.2
 
 [node name="Sonic_NeoAdv_Root" unique_id=1917975666 instance=ExtResource("1_f4e4o")]
 
-[node name="Skeleton3D" parent="Sonic Game Scale/Armature" parent_id_path=PackedInt32Array(687941079) index="0" unique_id=1766296661]
+[node name="Skeleton3D" parent="Sonic Game Scale/Armature" parent_id_path=PackedInt32Array(1770184866) index="0" unique_id=1226744485]
 bones/7/rotation = Quaternion(0.8767722, 1.1345704e-13, 4.1807763e-07, -0.48090583)
 bones/17/rotation = Quaternion(-0.13198742, 0.0017788656, 0.017034559, 0.9911034)
 bones/19/rotation = Quaternion(-0.5041621, -0.44965068, -0.47583464, 0.5632195)
@@ -150,10 +150,10 @@ bones/163/rotation = Quaternion(0.07539688, -0.0066151647, 0.00050020654, 0.9971
 bones/168/rotation = Quaternion(0.9906162, -0.0966044, 0.0005044173, 0.09667914)
 bones/169/rotation = Quaternion(0.07539688, 0.006615175, -0.0005002222, 0.9971315)
 
-[node name="Eyeglobe" parent="Sonic Game Scale/Armature/Skeleton3D" index="3" unique_id=1874150400]
+[node name="Eyeglobe" parent="Sonic Game Scale/Armature/Skeleton3D" index="3" unique_id=815966942]
 surface_material_override/0 = SubResource("ShaderMaterial_wtut0")
 
-[node name="SpinBall" parent="Sonic Game Scale/Armature/Skeleton3D" index="7" unique_id=505653424]
+[node name="SpinBall" parent="Sonic Game Scale/Armature/Skeleton3D" index="7" unique_id=1701844378]
 visible = false
 
 [node name="GazeTrackingModifier3D" type="SkeletonModifier3D" parent="Sonic Game Scale/Armature/Skeleton3D" index="10" unique_id=104063011 node_paths=PackedStringArray("facial_animation_player")]
@@ -226,10 +226,10 @@ right_animation = &"CAMMOD_Quills_Right"
 bone_roots = Array[StringName]([&"ROT-quill_top.R", &"ROT-quill_top.L", &"ROT-quill_bottom.R", &"ROT-quill_mid", &"ROT-quill_bottom.L", &"ROT-quill_top"])
 yaw_fade_end = 1.3089969389957472
 
-[node name="WheelRunImage" parent="Sonic Game Scale/Armature/Skeleton3D" index="13" unique_id=170176370]
+[node name="WheelRunImage" parent="Sonic Game Scale/Armature/Skeleton3D" index="13" unique_id=845921853]
 surface_material_override/0 = ExtResource("18_neo_afterimage_material")
 
-[node name="AnimationPlayer" parent="." index="3" unique_id=2121898651]
+[node name="AnimationPlayer" parent="." index="3" unique_id=282057618]
 libraries/ = ExtResource("14_neo_animations")
 script = ExtResource("28_animation_player")
 
@@ -247,7 +247,7 @@ attenuation_filter_db = 0.0
 volume_db = 60.0
 unit_size = 60.0
 max_db = 6.0
-bus = &"Voice"
+bus = &"WorldVoice"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = 0.0
 
@@ -268,21 +268,21 @@ attenuation_filter_db = -2.0
 [node name="Footstep_Player_Water" type="AudioStreamPlayer3D" parent="PlayerAudio" index="4" unique_id=280228996]
 unit_size = 60.0
 max_distance = 450.0
-bus = &"SFX"
+bus = &"WaterSFX"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = -2.0
 
 [node name="Drowning_Player" type="AudioStreamPlayer3D" parent="PlayerAudio" index="5" unique_id=1413914117]
 unit_size = 60.0
 max_distance = 450.0
-bus = &"SFX"
+bus = &"WaterSFX"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = -2.0
 
 [node name="Water_Sounds" type="AudioStreamPlayer3D" parent="PlayerAudio" index="6" unique_id=179897589]
 unit_size = 60.0
 max_distance = 450.0
-bus = &"SFX"
+bus = &"WaterSFX"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = -2.0
 
@@ -506,6 +506,8 @@ parameters/StateMachine/Motion/Ground/conditions/StartMoving = false
 parameters/StateMachine/Motion/Ground/conditions/StopLeft = false
 parameters/StateMachine/Motion/Ground/conditions/StopRight = false
 parameters/StateMachine/Motion/Ground/GroundMove/blend_position = Vector2(0, 0)
+parameters/StateMachine/Motion/Ground/GroundMove/Jog/blend_position = 0.0
+parameters/StateMachine/Motion/Ground/IDLE_TO_MOVE/blend_position = 0.0
 parameters/StateMachine/Motion/Ground/LandHard/blend_position = 0.0
 parameters/StateMachine/Motion/Air/conditions/Falling = false
 parameters/StateMachine/Motion/Air/FallBlend/blend_position = Vector2(0, 0)

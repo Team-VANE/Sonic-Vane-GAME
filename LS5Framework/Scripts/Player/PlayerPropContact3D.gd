@@ -116,6 +116,12 @@ func _physics_process(_delta: float) -> void:
 			var target: CollisionObject3D = result.get("collider") as CollisionObject3D
 			if not target or seen.has(target.get_instance_id()):
 				continue
+			if expanded_attack and target.is_in_group(&"PulleyGrip"):
+				seen[target.get_instance_id()] = true
+				if not _is_attack_obstructed(space, point + offset, target) and target.get_parent()._try_attach_player(_player):
+					_previous = _player.global_position
+					return
+				continue
 			if target is PropBody3D and target.is_destroyed:
 				continue
 			if not target is PropBody3D and not (expanded_attack and (target is ActorHurtbox3D or target is ItemMonitor)):

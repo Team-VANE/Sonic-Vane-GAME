@@ -1,0 +1,45 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dxkk4ybwlee47"
+path.s3tc="res://.godot/imported/FrigidFortune_cas_keiji02.png-aad794a913f0c63afedc1f220bdf9634.s3tc.ctex"
+path.etc2="res://.godot/imported/FrigidFortune_cas_keiji02.png-aad794a913f0c63afedc1f220bdf9634.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "08a3b31fd70f1891d6a5b3ebdd62560e"
+}
+
+[deps]
+
+source_file="res://LS5Framework/Scenes/Levels/_STORY/FrigidFortune/FrigidFortune_cas_keiji02.png"
+dest_files=["res://.godot/imported/FrigidFortune_cas_keiji02.png-aad794a913f0c63afedc1f220bdf9634.s3tc.ctex", "res://.godot/imported/FrigidFortune_cas_keiji02.png-aad794a913f0c63afedc1f220bdf9634.etc2.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

@@ -6,6 +6,8 @@ extends CharacterAbility
 @export var tornado_refresh_coyote: bool = false
 @export var tornado_refresh_duration: float = 1.2
 @export var air_forward_min_speed: float = 75.0
+## Fraction of rising speed redirected forward once at Tornado Kick startup. Unused rise is retained.
+@export_range(0.0, 1.0, 0.01) var tornado_rise_conversion_ratio: float = 0.5
 @export var ground_decel_per_sec: float = 24.0
 @export var ground_duration: float = 0.8
 @export var air_duration: float = 0.8
@@ -263,8 +265,12 @@ func physics_update_action(delta: float) -> void:
 				lateral_len = min_spd
 			if vertical < 0.0:
 				vertical = 0.0
-			elif vertical > 0.0:
-				vertical *= 0.5
+			elif vertical > 0.0 and dir.length_squared() > 0.000001:
+				var transfer: float = vertical * clampf(tornado_rise_conversion_ratio, 0.0, 1.0)
+				if owner_player.max_speed > 0.0:
+					transfer = minf(transfer, maxf(owner_player.max_speed - lateral_len, 0.0))
+				lateral += dir * transfer
+				vertical -= transfer
 			v = compose_gravity_vector(lateral, vertical)
 			owner_player.velocity = v
 			if tornado_refresh_coyote:

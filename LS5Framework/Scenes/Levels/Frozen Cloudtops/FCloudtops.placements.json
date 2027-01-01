@@ -42,6 +42,52 @@
       "variant": "core:gun_beetle"
     },
     {
+      "id": "009d6825-d597-4169-9dc1-0af5bef8c199",
+      "type": "item_monitor",
+      "label": "Item Monitor Floating.002",
+      "position": [
+        -3539.728515625,
+        382.985107421875,
+        -4475.62890625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "monitor_style": "floating",
+        "monitor_reward": "speed_shoes",
+        "monitor_ring_amount": 30,
+        "size": 2.0
+      }
+    },
+    {
+      "id": "00a06423-f46b-47f2-81f9-a8130ba65c9a",
+      "type": "pulley",
+      "label": "Pulley.002",
+      "position": [
+        -1854.3209228515625,
+        142.13902282714844,
+        -5126.79296875
+      ],
+      "rotation": [
+        -0.0,
+        -0.9848077893257141,
+        -0.0,
+        0.1736481487751007
+      ],
+      "properties": {
+        "pulley_rest_length": 93.44999694824219,
+        "pulley_retraction_speed": 47.0,
+        "pulley_auto_release": false,
+        "pulley_return_speed": 40.0,
+        "pulley_maximum_stretch": 5.519999980926514,
+        "pulley_compression_distance": 3.0
+      }
+    },
+    {
       "id": "00c368f3-b52b-4c1c-98b8-057c95a68edb",
       "type": "enemy",
       "label": "Rhino Tank.005",
@@ -79,6 +125,27 @@
       }
     },
     {
+      "id": "037786bd-3a9e-4a9c-b263-589adb8c67a6",
+      "type": "spring",
+      "label": "Spring.044",
+      "position": [
+        1729.769287109375,
+        -54.271854400634766,
+        -3772.593994140625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 71.0,
+        "stop_momentum": false
+      }
+    },
+    {
       "id": "03b0e2be-d368-439f-96a0-941e236667eb",
       "type": "enemy",
       "label": "GUN Beetle.007",
@@ -95,6 +162,36 @@
       ],
       "properties": {},
       "variant": "core:gun_beetle"
+    },
+    {
+      "id": "03d2f436-a3fc-4046-b2b6-18aa3bf64050",
+      "type": "pulley",
+      "label": "Pulley.006",
+      "position": [
+        -2842.228759765625,
+        270.637451171875,
+        -4648.32080078125
+      ],
+      "rotation": [
+        0.007107002194970846,
+        -0.7070626020431519,
+        0.007912805303931236,
+        0.7070710062980652
+      ],
+      "properties": {
+        "pulley_rest_length": 82.55999755859375,
+        "pulley_resting_rotation": 28.59000015258789,
+        "pulley_minimum_length": 55.0,
+        "pulley_swing_enabled": true,
+        "pulley_momentum_retention": 1.0,
+        "pulley_reel_speed": 5.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_swing_gravity": 0.6000000238418579,
+        "pulley_pump_strength": 91.58000183105469,
+        "pulley_entry_assist": 0.8399999737739563,
+        "pulley_entry_multiplier": 1.149999976158142,
+        "pulley_speed_limit": 200.0
+      }
     },
     {
       "id": "042de694-1e32-4239-a6d6-a73df5909924",
@@ -181,6 +278,27 @@
       ],
       "properties": {
         "size": 1.0
+      }
+    },
+    {
+      "id": "073a719f-4b82-47ec-b898-cd9feb5128c0",
+      "type": "spring",
+      "label": "Spring.052",
+      "position": [
+        -2661.61474609375,
+        308.5394592285156,
+        -3669.6904296875
+      ],
+      "rotation": [
+        0.03814879432320595,
+        0.09304075688123703,
+        0.1390945017337799,
+        0.9851602911949158
+      ],
+      "properties": {
+        "size": 2.0,
+        "strength": 105.0,
+        "stop_momentum": false
       }
     },
     {
@@ -897,6 +1015,26 @@
       }
     },
     {
+      "id": "08bce7bf-f485-46d9-b83c-2f4aadc59bfd",
+      "type": "dash_panel",
+      "label": "Dash Panel.030",
+      "position": [
+        -199.96365356445312,
+        62.548614501953125,
+        -5573.45703125
+      ],
+      "rotation": [
+        -0.002587182680144906,
+        -0.6959518194198608,
+        -0.010861965827643871,
+        0.7180017232894897
+      ],
+      "properties": {
+        "size": 1.5,
+        "dash_strength": 170.0
+      }
+    },
+    {
       "id": "08dd858e-f030-486f-bd63-6e5f44b28dc3",
       "type": "camera_constraint",
       "label": "Fixed Camera Constraint.001",
@@ -1207,18 +1345,21 @@
       "label": "Dash Panel.024",
       "position": [
         900.2687377929688,
-        141.8214569091797,
-        -1362.232177734375
+        142.29794311523438,
+        -1366.4197998046875
       ],
       "rotation": [
-        1.5454311608209537e-08,
-        1.5454311608209537e-08,
-        0.7071068286895752,
-        0.7071068286895752
+        -0.04393269121646881,
+        0.043932702392339706,
+        0.7057406902313232,
+        0.7057406902313232
       ],
       "properties": {
         "size": 2.0,
-        "dash_strength": 80.0
+        "dash_strength": 80.0,
+        "movement_lock_time": 0.20000000298023224,
+        "action_lock_time": 0.20000000298023224,
+        "align_camera_yaw_roll": false
       }
     },
     {
@@ -2221,6 +2362,27 @@
         ],
         "trajectory_arc_enabled": true,
         "trajectory_arc_height": 0.0
+      }
+    },
+    {
+      "id": "0f9f786e-bf4b-4f7b-a2c8-406113937f21",
+      "type": "spring",
+      "label": "Spring.049",
+      "position": [
+        1896.561767578125,
+        -36.07843780517578,
+        -3773.594482421875
+      ],
+      "rotation": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 65.0,
+        "stop_momentum": false
       }
     },
     {
@@ -3763,7 +3925,7 @@
         0.5
       ],
       "properties": {
-        "size": 2.0,
+        "size": 2.5,
         "strength": 85.0,
         "use_trajectory_solver": true,
         "trajectory_target_offset": [
@@ -3967,6 +4129,30 @@
       }
     },
     {
+      "id": "1c972fce-77d2-41da-9b4f-af85d6a17540",
+      "type": "ramp",
+      "label": "Ramp.017",
+      "position": [
+        -3843.461669921875,
+        2150.117431640625,
+        -4321.4140625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "size": 2.0,
+        "ramp_forward_speed": 300.0,
+        "ramp_up_speed": 80.0,
+        "hold_forward_time": 2.0,
+        "ramp_movement_lock": 3.0,
+        "ramp_action_lock": 3.0
+      }
+    },
+    {
       "id": "1d66b926-8088-4249-b279-f52e376cb0d6",
       "type": "spike_ball",
       "label": "Spike Ball.009",
@@ -4021,6 +4207,29 @@
         1612.119140625,
         57.354454040527344,
         -3108.76806640625
+      ],
+      "rotation": [
+        0.0,
+        1.0,
+        0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "enemy_locomotion_enabled": true,
+        "follow_target": false,
+        "attacks_enabled": false
+      },
+      "variant": "core:gun_beetle"
+    },
+    {
+      "id": "1e72e0a2-2004-45fc-80ae-edbb451e204d",
+      "type": "enemy",
+      "label": "GUN Beetle.020",
+      "position": [
+        1615.9949951171875,
+        61.44264221191406,
+        -3147.85693359375
       ],
       "rotation": [
         0.0,
@@ -4753,6 +4962,28 @@
       }
     },
     {
+      "id": "358f952d-de1d-4067-9898-d0594a1a584a",
+      "type": "item_monitor",
+      "label": "Item Monitor Floating.003",
+      "position": [
+        -3322.35595703125,
+        370.0845642089844,
+        -4597.9921875
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "monitor_style": "floating",
+        "monitor_reward": "rings",
+        "monitor_ring_amount": 25,
+        "size": 2.0
+      }
+    },
+    {
       "id": "3619858f-d47f-422a-ad9f-efca3eb4e848",
       "type": "spike_ball",
       "label": "Spike Ball.092",
@@ -4769,6 +5000,36 @@
       ],
       "properties": {
         "size": 2.5
+      }
+    },
+    {
+      "id": "37294d00-8e21-4341-b543-b6dfc6b450af",
+      "type": "pulley",
+      "label": "Pulley.005",
+      "position": [
+        1513.6370849609375,
+        132.7748565673828,
+        -4666.98388671875
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "pulley_rest_length": 86.58000183105469,
+        "pulley_retraction_speed": 0.0,
+        "pulley_swing_enabled": true,
+        "pulley_free_swing": false,
+        "pulley_momentum_retention": 1.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_swing_gravity": 0.8799999952316284,
+        "pulley_pump_strength": 50.73999786376953,
+        "pulley_entry_assist": 0.75,
+        "pulley_speed_limit": 195.0,
+        "pulley_maximum_stretch": 1.1700000762939453,
+        "pulley_spring_damping": 1.0
       }
     },
     {
@@ -4814,15 +5075,15 @@
       "type": "spike_strip",
       "label": "Spike Strip.017",
       "position": [
-        -191.7860870361328,
-        62.34706497192383,
-        -5572.81689453125
+        -276.44036865234375,
+        57.9248161315918,
+        -5570.65234375
       ],
       "rotation": [
         0.0,
         0.0,
-        -0.011733987368643284,
-        0.9999311566352844
+        0.07361019402742386,
+        0.9972870945930481
       ],
       "properties": {
         "size": 2.0,
@@ -4885,6 +5146,36 @@
       ],
       "properties": {
         "size": 2.5
+      }
+    },
+    {
+      "id": "3dfadbca-832f-43a3-bbac-c16e97e722ee",
+      "type": "pulley",
+      "label": "Pulley.007",
+      "position": [
+        -3844.624267578125,
+        310.9349670410156,
+        -4092.93212890625
+      ],
+      "rotation": [
+        -0.0005697897868230939,
+        6.066316473152256e-06,
+        0.010620610788464546,
+        0.9999435544013977
+      ],
+      "properties": {
+        "pulley_rest_length": 86.97000122070312,
+        "pulley_resting_rotation": 28.59000015258789,
+        "pulley_minimum_length": 55.0,
+        "pulley_swing_enabled": true,
+        "pulley_momentum_retention": 1.0,
+        "pulley_reel_speed": 5.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_swing_gravity": 0.6000000238418579,
+        "pulley_pump_strength": 91.58000183105469,
+        "pulley_entry_assist": 0.8399999737739563,
+        "pulley_entry_multiplier": 1.149999976158142,
+        "pulley_speed_limit": 200.0
       }
     },
     {
@@ -5044,6 +5335,32 @@
       }
     },
     {
+      "id": "43b90207-ce8d-4fbf-9bf2-854ae150489d",
+      "type": "pulley",
+      "label": "Pulley",
+      "position": [
+        970.4642944335938,
+        54.440696716308594,
+        -5768.5751953125
+      ],
+      "rotation": [
+        -0.002914542332291603,
+        -0.7071008086204529,
+        0.002914858516305685,
+        0.7071007490158081
+      ],
+      "properties": {
+        "pulley_rest_length": 33.47999954223633,
+        "pulley_retraction_speed": 0.0,
+        "pulley_swing_enabled": true,
+        "pulley_momentum_retention": 1.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_pump_strength": 50.099998474121094,
+        "pulley_release_action_lock": 0.25,
+        "pulley_moving_anchor": false
+      }
+    },
+    {
       "id": "44590ba4-1099-4742-8ba3-9ac395fbaef0",
       "type": "spike_ball",
       "label": "Spike Ball.070",
@@ -5060,6 +5377,27 @@
       ],
       "properties": {
         "size": 3.0
+      }
+    },
+    {
+      "id": "44ba11a5-624a-4248-bac0-f0a043a25b1a",
+      "type": "spike_strip",
+      "label": "Spike Strip.020",
+      "position": [
+        -724.277587890625,
+        161.0540771484375,
+        -5889.5771484375
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        -0.032379258424043655,
+        0.9994756579399109
+      ],
+      "properties": {
+        "size": 2.0,
+        "start_raised": true,
+        "stay_up": true
       }
     },
     {
@@ -5285,6 +5623,26 @@
             "tilt": 0.0
           }
         ]
+      }
+    },
+    {
+      "id": "4cb2c994-d568-450a-a307-2ee0152e05fc",
+      "type": "spring",
+      "label": "Spring.043",
+      "position": [
+        1540.9820556640625,
+        -32.34499740600586,
+        -3570.050537109375
+      ],
+      "rotation": [
+        0.017895352095365524,
+        0.00029783215723000467,
+        -0.016638025641441345,
+        0.9997014999389648
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 78.0
       }
     },
     {
@@ -5535,6 +5893,27 @@
       ],
       "properties": {
         "size": 2.0
+      }
+    },
+    {
+      "id": "554ec432-27d0-41ee-a8f9-d61158106856",
+      "type": "spring",
+      "label": "Spring.053",
+      "position": [
+        -3074.396240234375,
+        382.7987976074219,
+        -4153.78857421875
+      ],
+      "rotation": [
+        0.09697414934635162,
+        -0.038602057844400406,
+        0.08209453523159027,
+        0.9911440014839172
+      ],
+      "properties": {
+        "size": 2.0,
+        "strength": 105.0,
+        "stop_momentum": false
       }
     },
     {
@@ -6413,6 +6792,27 @@
             "tilt": 0.0
           }
         ]
+      }
+    },
+    {
+      "id": "5a8835fb-1467-43f7-8aab-cd5138d96a0e",
+      "type": "spike_strip",
+      "label": "Spike Strip.019",
+      "position": [
+        -724.277587890625,
+        161.0540771484375,
+        -5881.5771484375
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        -0.032379258424043655,
+        0.9994756579399109
+      ],
+      "properties": {
+        "size": 2.0,
+        "start_raised": true,
+        "stay_up": true
       }
     },
     {
@@ -8077,19 +8477,49 @@
       }
     },
     {
+      "id": "646cc50e-f766-4efe-a8e6-c27ef19f6019",
+      "type": "pulley",
+      "label": "Pulley.008",
+      "position": [
+        -3843.85546875,
+        168.33059692382812,
+        -3791.74072265625
+      ],
+      "rotation": [
+        -0.0005697897868230939,
+        6.066316473152256e-06,
+        0.010620610788464546,
+        0.9999435544013977
+      ],
+      "properties": {
+        "pulley_rest_length": 86.97000122070312,
+        "pulley_resting_rotation": 28.59000015258789,
+        "pulley_minimum_length": 55.0,
+        "pulley_swing_enabled": true,
+        "pulley_momentum_retention": 1.0,
+        "pulley_reel_speed": 5.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_swing_gravity": 0.6000000238418579,
+        "pulley_pump_strength": 91.58000183105469,
+        "pulley_entry_assist": 0.8399999737739563,
+        "pulley_entry_multiplier": 1.149999976158142,
+        "pulley_speed_limit": 200.0
+      }
+    },
+    {
       "id": "672e4c1e-6ace-452c-a417-b1adfd25be60",
       "type": "spike_strip",
       "label": "Spike Strip.016",
       "position": [
-        -191.7860870361328,
-        62.34706497192383,
-        -5564.81689453125
+        -276.44036865234375,
+        57.9248161315918,
+        -5562.65234375
       ],
       "rotation": [
         0.0,
         0.0,
-        -0.011733987368643284,
-        0.9999311566352844
+        0.07361019402742386,
+        0.9972870945930481
       ],
       "properties": {
         "size": 2.0,
@@ -8211,6 +8641,29 @@
       ],
       "properties": {
         "size": 1.0
+      }
+    },
+    {
+      "id": "6f74e929-cce0-482f-bc9a-8e9d30b2a882",
+      "type": "carryable_respawn",
+      "label": "Carryable Respawn Volume",
+      "position": [
+        -1370.9580078125,
+        3.4172120094299316,
+        -3772.38818359375
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "carryable_respawn_size": [
+          783.0199584960938,
+          30.029998779296875,
+          695.0599365234375
+        ]
       }
     },
     {
@@ -8393,6 +8846,29 @@
       }
     },
     {
+      "id": "754fe592-fbb7-4206-aa42-641e6707568f",
+      "type": "enemy",
+      "label": "GUN Beetle.018",
+      "position": [
+        1607.1357421875,
+        54.317447662353516,
+        -3070.234375
+      ],
+      "rotation": [
+        0.0,
+        1.0,
+        0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "enemy_locomotion_enabled": true,
+        "follow_target": false,
+        "attacks_enabled": false
+      },
+      "variant": "core:gun_beetle"
+    },
+    {
       "id": "757fd194-6210-4ff9-8faf-641c49a561e3",
       "type": "enemy",
       "label": "Rhino Tank.004",
@@ -8427,6 +8903,27 @@
       ],
       "properties": {
         "size": 3.0
+      }
+    },
+    {
+      "id": "768a04c3-5ddf-43db-a196-875fb38af86f",
+      "type": "spring",
+      "label": "Spring.039",
+      "position": [
+        1543.47021484375,
+        -56.78105926513672,
+        -3367.005859375
+      ],
+      "rotation": [
+        -0.049882061779499054,
+        0.004252191167324781,
+        -0.02017887309193611,
+        0.998542308807373
+      ],
+      "properties": {
+        "size": 2.0,
+        "strength": 78.0,
+        "stop_momentum": false
       }
     },
     {
@@ -8731,6 +9228,27 @@
         ],
         "trajectory_arc_enabled": true,
         "trajectory_arc_height": 0.09999942779541016
+      }
+    },
+    {
+      "id": "7c6ca9d4-7321-4851-89d8-28cbda3d1e79",
+      "type": "spring",
+      "label": "Spring.048",
+      "position": [
+        1896.561767578125,
+        -36.07843780517578,
+        -3769.594482421875
+      ],
+      "rotation": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 65.0,
+        "stop_momentum": false
       }
     },
     {
@@ -10212,7 +10730,7 @@
       ],
       "properties": {
         "spring_style": "dash_ring",
-        "size": 1.0,
+        "size": 1.25,
         "strength": 120.0,
         "use_trajectory_solver": true,
         "trajectory_target_offset": [
@@ -10290,6 +10808,27 @@
       ],
       "properties": {
         "size": 1.0
+      }
+    },
+    {
+      "id": "8ddb6fdc-4721-40fd-baaa-d9170766b810",
+      "type": "spring",
+      "label": "Spring.047",
+      "position": [
+        1896.561767578125,
+        -36.07843780517578,
+        -3765.594482421875
+      ],
+      "rotation": [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 65.0,
+        "stop_momentum": false
       }
     },
     {
@@ -11276,6 +11815,27 @@
       }
     },
     {
+      "id": "8ee39821-caa8-470c-afd8-3d036eb4fab6",
+      "type": "spring",
+      "label": "Spring.041",
+      "position": [
+        1550.4642333984375,
+        -57.06612014770508,
+        -3367.05126953125
+      ],
+      "rotation": [
+        -0.049882061779499054,
+        0.004252191167324781,
+        -0.02017887309193611,
+        0.998542308807373
+      ],
+      "properties": {
+        "size": 2.0,
+        "strength": 78.0,
+        "stop_momentum": false
+      }
+    },
+    {
       "id": "8ff35ae2-467d-4ce7-bc5d-f3fab1cb488d",
       "type": "spike_ball",
       "label": "Spike Ball.026",
@@ -11356,6 +11916,62 @@
         "projectiles_enabled": false
       },
       "variant": "core:gun_beetle"
+    },
+    {
+      "id": "94b205a5-f4ec-4a52-a29e-d6ac68234661",
+      "type": "spring",
+      "label": "Spring.051",
+      "position": [
+        -1400.66162109375,
+        199.33868408203125,
+        -3927.353271484375
+      ],
+      "rotation": [
+        0.5576997995376587,
+        0.4127141535282135,
+        0.5741663575172424,
+        0.4347079396247864
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 180.0,
+        "use_trajectory_solver": true,
+        "trajectory_target_offset": [
+          43.49702453613281,
+          68.52613830566406,
+          -72.1710205078125
+        ],
+        "trajectory_arc_enabled": true
+      }
+    },
+    {
+      "id": "958075de-2161-4c1e-8dcf-ff56693ce132",
+      "type": "pulley",
+      "label": "Pulley.003",
+      "position": [
+        -1478.4578857421875,
+        273.21881103515625,
+        -3849.372802734375
+      ],
+      "rotation": [
+        -0.0,
+        -0.7071068286895752,
+        -0.0,
+        0.7071067094802856
+      ],
+      "properties": {
+        "pulley_rest_length": 51.959999084472656,
+        "pulley_retraction_speed": 0.0,
+        "pulley_swing_enabled": true,
+        "pulley_free_swing": false,
+        "pulley_momentum_retention": 1.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_pump_strength": 55.0,
+        "pulley_entry_assist": 0.75,
+        "pulley_speed_limit": 150.0,
+        "pulley_maximum_stretch": 6.0,
+        "pulley_spring_damping": 1.0
+      }
     },
     {
       "id": "9595980c-cc86-49a8-8632-407f6ddb339b",
@@ -12861,6 +13477,67 @@
               0.6330795288085938
             ],
             "tilt": 0.5699999928474426
+          }
+        ]
+      }
+    },
+    {
+      "id": "99dd40f7-51ee-4d86-b2cf-b9f3d37aa496",
+      "type": "ring_spline",
+      "label": "Ring Trail.009",
+      "position": [
+        -3358.49267578125,
+        268.2411804199219,
+        -4814.78515625
+      ],
+      "rotation": [
+        -1.454804277045696e-07,
+        -1.7759394215638435e-14,
+        -1.2207411259623768e-07,
+        1.0
+      ],
+      "properties": {
+        "ring_spacing": 13.0,
+        "terrain_warp_enabled": true
+      },
+      "curve": {
+        "closed": false,
+        "points": [
+          {
+            "position": [
+              -44.37715148925781,
+              2.5692405700683594,
+              74.8678970336914
+            ],
+            "in": [
+              -24.911163330078125,
+              -0.7066673040390015,
+              29.757423400878906
+            ],
+            "out": [
+              24.911163330078125,
+              0.706667423248291,
+              -29.757423400878906
+            ],
+            "tilt": 0.0
+          },
+          {
+            "position": [
+              19.430295944213867,
+              4.379298210144043,
+              -1.352765440940857
+            ],
+            "in": [
+              -24.911165237426758,
+              -0.706667423248291,
+              29.75742530822754
+            ],
+            "out": [
+              24.911165237426758,
+              0.706667423248291,
+              -29.757423400878906
+            ],
+            "tilt": 0.0
           }
         ]
       }
@@ -16311,14 +16988,14 @@
       "label": "Dash Panel.025",
       "position": [
         900.2687377929688,
-        141.8214569091797,
-        -1344.232177734375
+        142.51426696777344,
+        -1341.3629150390625
       ],
       "rotation": [
-        -0.7071068286895752,
-        0.7071068286895752,
-        -5.338508302088485e-08,
-        5.3385093679025886e-08
+        -0.7046675086021423,
+        0.7046672701835632,
+        0.058684591203927994,
+        0.05868470296263695
       ],
       "properties": {
         "size": 2.0,
@@ -16519,6 +17196,28 @@
       "properties": {
         "size": 1.5,
         "strength": 45.0
+      }
+    },
+    {
+      "id": "b7854bd3-cbd8-4764-9743-3a5f2ac1b027",
+      "type": "item_monitor",
+      "label": "Item Balloon.014",
+      "position": [
+        -3200.1259765625,
+        384.0259094238281,
+        -4652.40625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "monitor_style": "balloon",
+        "monitor_reward": "rings",
+        "monitor_ring_amount": 30,
+        "size": 2.5
       }
     },
     {
@@ -18332,6 +19031,27 @@
       }
     },
     {
+      "id": "b7fbd693-846f-4e12-8d6c-ba3c2a53bdd3",
+      "type": "item_monitor",
+      "label": "Item Monitor.001",
+      "position": [
+        -3204.91015625,
+        415.2283020019531,
+        -4946.04296875
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "monitor_style": "grounded",
+        "monitor_reward": "invincibility",
+        "size": 2.0
+      }
+    },
+    {
       "id": "b9a5b0b1-4674-4820-86b5-551822ea3074",
       "type": "spring",
       "label": "Spring.005",
@@ -18515,6 +19235,26 @@
       }
     },
     {
+      "id": "bc33b500-6676-42db-b232-dce315aba8da",
+      "type": "spring",
+      "label": "Spring.042",
+      "position": [
+        1544.693359375,
+        -32.468482971191406,
+        -3570.054931640625
+      ],
+      "rotation": [
+        0.017895352095365524,
+        0.00029783215723000467,
+        -0.016638025641441345,
+        0.9997014999389648
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 78.0
+      }
+    },
+    {
       "id": "bd355d92-319c-4ccf-8d95-854ec2ee308a",
       "type": "spike_ball",
       "label": "Spike Ball.051",
@@ -18611,6 +19351,28 @@
       }
     },
     {
+      "id": "bf252c64-0dbf-48a0-8510-c96d99d9d007",
+      "type": "item_monitor",
+      "label": "Item Monitor Floating.004",
+      "position": [
+        -3409.6044921875,
+        379.1093444824219,
+        -4550.7822265625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "monitor_style": "floating",
+        "monitor_reward": "rings",
+        "monitor_ring_amount": 10,
+        "size": 2.0
+      }
+    },
+    {
       "id": "c2181ca6-099f-4b44-9ab6-3f2ce9ed2155",
       "type": "spring",
       "label": "Spring.011",
@@ -18683,34 +19445,6 @@
           23.70036506652832
         ],
         "trajectory_arc_enabled": true
-      }
-    },
-    {
-      "id": "c7fddb8b-a96a-4c69-aa7d-fcee42960b11",
-      "type": "spring",
-      "label": "Spring.039",
-      "position": [
-        -68.09306335449219,
-        -88.50807189941406,
-        -5582.8203125
-      ],
-      "rotation": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
-      ],
-      "properties": {
-        "size": 1.0,
-        "strength": 90.0,
-        "use_trajectory_solver": true,
-        "trajectory_target_offset": [
-          -5.768002033233643,
-          44.13996124267578,
-          -17.50821304321289
-        ],
-        "trajectory_arc_enabled": true,
-        "trajectory_arc_height": 0.0
       }
     },
     {
@@ -18813,6 +19547,27 @@
         "size": 2.0,
         "snap_to_center": false,
         "strength": 100.0,
+        "stop_momentum": false
+      }
+    },
+    {
+      "id": "cc09231a-44f1-4e64-9bdc-443cd766f94a",
+      "type": "spring",
+      "label": "Spring.045",
+      "position": [
+        1729.769287109375,
+        -54.271854400634766,
+        -3768.593994140625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 71.0,
         "stop_momentum": false
       }
     },
@@ -18968,6 +19723,26 @@
       }
     },
     {
+      "id": "d1163064-d09b-44af-a3ff-1442361e0274",
+      "type": "dash_panel",
+      "label": "Dash Panel.031",
+      "position": [
+        -199.80831909179688,
+        62.48863220214844,
+        -5568.4599609375
+      ],
+      "rotation": [
+        -0.002587182680144906,
+        -0.6959518194198608,
+        -0.010861965827643871,
+        0.7180017232894897
+      ],
+      "properties": {
+        "size": 1.5,
+        "dash_strength": 170.0
+      }
+    },
+    {
       "id": "d131bd56-9338-4581-87c2-6d490b9f32f6",
       "type": "dash_panel",
       "label": "Dash Panel.021",
@@ -18985,6 +19760,26 @@
       "properties": {
         "size": 2.0,
         "dash_strength": 130.0
+      }
+    },
+    {
+      "id": "d1518fad-2403-4de2-b226-08566670b5d1",
+      "type": "spring",
+      "label": "Spring.050",
+      "position": [
+        1987.0545654296875,
+        -13.500860214233398,
+        -3794.15283203125
+      ],
+      "rotation": [
+        0.21378768980503082,
+        -0.7339487075805664,
+        0.3488953113555908,
+        0.5421127080917358
+      ],
+      "properties": {
+        "size": 2.5,
+        "strength": 105.0
       }
     },
     {
@@ -19092,6 +19887,32 @@
       }
     },
     {
+      "id": "d486d24e-86bb-4d18-9b52-3b297aeaf9ba",
+      "type": "fan",
+      "label": "Fan.002",
+      "position": [
+        -1396.2879638671875,
+        32.41315841674805,
+        -3881.94580078125
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "active": false,
+        "column_radius": 13.40999984741211,
+        "column_height": 86.03999328613281,
+        "float_speed": 70.0,
+        "lift_acceleration": 180.0,
+        "exit_kick_speed": 68.0,
+        "fan_size": 2.200000047683716,
+        "manual_blade_speed": false
+      }
+    },
+    {
       "id": "d54c987d-1d35-440c-af63-72358d16df09",
       "type": "dash_panel",
       "label": "Dash Panel.008",
@@ -19192,6 +20013,34 @@
         "size": 2.0,
         "dash_strength": 130.0
       }
+    },
+    {
+      "id": "d68b2f2c-a09a-43bd-9082-f3a7f6d62530",
+      "type": "switch",
+      "label": "Switch",
+      "position": [
+        -1377.04248046875,
+        32.38417053222656,
+        -3881.8662109375
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "switch_starts_connected": false,
+        "switch_loose_spawn": [
+          -7.190251350402832,
+          0.7300000190734863,
+          22.666322708129883
+        ],
+        "loose_ball_capture_radius": 2.0
+      },
+      "activation_targets": [
+        "d486d24e-86bb-4d18-9b52-3b297aeaf9ba"
+      ]
     },
     {
       "id": "d77c3d0c-0b23-4de4-9c1a-3267662de220",
@@ -19405,6 +20254,58 @@
         "size": 2.0,
         "start_raised": true,
         "stay_up": true
+      }
+    },
+    {
+      "id": "e00ec98e-1012-4bd3-aa73-7e028b3d260a",
+      "type": "pulley",
+      "label": "Pulley.001",
+      "position": [
+        -52.51875305175781,
+        -10.451022148132324,
+        -5576.166015625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "pulley_rest_length": 51.14999771118164,
+        "pulley_minimum_length": 3.0,
+        "pulley_retraction_speed": 24.0,
+        "pulley_acceleration": 80.0,
+        "pulley_deceleration": 0.0,
+        "pulley_activation_delay": 0.11999999731779099,
+        "pulley_auto_release": false,
+        "pulley_return_delay": 0.6000000238418579,
+        "pulley_return_speed": 12.0,
+        "pulley_swing_enabled": false,
+        "pulley_free_swing": false,
+        "pulley_momentum_retention": 0.0,
+        "pulley_reel_speed": 0.0,
+        "pulley_swing_limit": 85.0,
+        "pulley_swing_damping": 0.07999999821186066,
+        "pulley_swing_gravity": 1.0,
+        "pulley_pump_strength": 36.0,
+        "pulley_entry_assist": 0.75,
+        "pulley_entry_multiplier": 1.0,
+        "pulley_speed_limit": 120.0,
+        "pulley_motor": "off",
+        "pulley_rotation_direction": "forward",
+        "pulley_rotation_speed": 180.0,
+        "pulley_rotation_acceleration": 360.0,
+        "pulley_continuous_rotation": false,
+        "pulley_moving_anchor": false,
+        "pulley_break_time": 0.0,
+        "pulley_break_speed": 0.0,
+        "pulley_repair_delay": 3.0,
+        "pulley_maximum_stretch": 6.0,
+        "pulley_compression_distance": 0.0,
+        "pulley_spring_strength": 100.0,
+        "pulley_spring_damping": 4.0,
+        "pulley_rebound_multiplier": 1.0
       }
     },
     {
@@ -20654,6 +21555,27 @@
       }
     },
     {
+      "id": "eaacfbd2-a185-40f2-a5f0-924272004347",
+      "type": "spring",
+      "label": "Spring.046",
+      "position": [
+        1729.769287109375,
+        -54.271854400634766,
+        -3764.593994140625
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "size": 1.0,
+        "strength": 71.0,
+        "stop_momentum": false
+      }
+    },
+    {
       "id": "ec2776c6-6dfa-4d2e-94fa-d2f1a6c68f8a",
       "type": "spike_ball",
       "label": "Spike Ball.018",
@@ -20677,15 +21599,15 @@
       "type": "spike_strip",
       "label": "Spike Strip.018",
       "position": [
-        -191.7860870361328,
-        62.34706497192383,
-        -5580.81689453125
+        -276.44036865234375,
+        57.9248161315918,
+        -5578.65234375
       ],
       "rotation": [
         0.0,
         0.0,
-        -0.011733987368643284,
-        0.9999311566352844
+        0.07361019402742386,
+        0.9972870945930481
       ],
       "properties": {
         "size": 2.0,
@@ -20793,11 +21715,11 @@
       ],
       "properties": {
         "size": 2.0,
-        "ramp_forward_speed": 300.0,
-        "ramp_up_speed": 80.0,
-        "hold_forward_time": 2.0,
-        "ramp_movement_lock": 3.0,
-        "ramp_action_lock": 3.0
+        "ramp_forward_speed": 175.0,
+        "ramp_up_speed": 110.0,
+        "hold_forward_time": 0.0,
+        "ramp_movement_lock": 0.20000000298023224,
+        "ramp_action_lock": 0.20000000298023224
       }
     },
     {
@@ -20962,6 +21884,50 @@
       }
     },
     {
+      "id": "f49522d3-b3cd-45af-b0c2-ce1e176f24c0",
+      "type": "enemy",
+      "label": "GUN Beetle.019",
+      "position": [
+        1603.212646484375,
+        45.05421447753906,
+        -3004.44921875
+      ],
+      "rotation": [
+        0.0,
+        1.0,
+        0.0,
+        4.371138828673793e-08
+      ],
+      "properties": {
+        "size": 2.0,
+        "enemy_locomotion_enabled": true,
+        "follow_target": false,
+        "attacks_enabled": false
+      },
+      "variant": "core:gun_beetle"
+    },
+    {
+      "id": "f5631987-99e1-46bb-a2e5-ef413d0b5a5c",
+      "type": "spike_strip",
+      "label": "Spike Strip.021",
+      "position": [
+        -724.277587890625,
+        161.0540771484375,
+        -5897.5771484375
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        -0.032379258424043655,
+        0.9994756579399109
+      ],
+      "properties": {
+        "size": 2.0,
+        "start_raised": true,
+        "stay_up": true
+      }
+    },
+    {
       "id": "f6747307-daf7-48b1-b352-af5dd6d2f5f6",
       "type": "spike_strip",
       "label": "Spike Strip",
@@ -21039,11 +22005,12 @@
         "column_radius": 30.0,
         "column_height": 59.980003356933594,
         "float_speed": 140.0,
-        "lift_acceleration": 160.0,
+        "lift_acceleration": 182.02000427246094,
         "fall_catch_strength": 319.42999267578125,
         "exit_kick_speed": 18.0,
         "fan_size": 3.0,
-        "manual_blade_speed": false
+        "manual_blade_speed": false,
+        "centering_strength": 0.8100000023841858
       }
     },
     {
@@ -21298,6 +22265,26 @@
       }
     },
     {
+      "id": "f9623471-1837-48a9-9fb5-a2566f22b411",
+      "type": "dash_panel",
+      "label": "Dash Panel.029",
+      "position": [
+        -200.11898803710938,
+        62.60859680175781,
+        -5578.4541015625
+      ],
+      "rotation": [
+        -0.002587182680144906,
+        -0.6959518194198608,
+        -0.010861965827643871,
+        0.7180017232894897
+      ],
+      "properties": {
+        "size": 1.5,
+        "dash_strength": 170.0
+      }
+    },
+    {
       "id": "fa87bcbf-be92-49e5-a7aa-5a1f1f089230",
       "type": "item_monitor",
       "label": "Item Balloon.009",
@@ -21335,6 +22322,35 @@
       ],
       "properties": {
         "size": 1.0
+      }
+    },
+    {
+      "id": "fcbe5040-e96e-47f4-81ac-b4f029444cc3",
+      "type": "pulley",
+      "label": "Pulley.004",
+      "position": [
+        1448.645751953125,
+        119.86189270019531,
+        -4383.50732421875
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "properties": {
+        "pulley_rest_length": 60.80999755859375,
+        "pulley_retraction_speed": 0.0,
+        "pulley_swing_enabled": true,
+        "pulley_free_swing": false,
+        "pulley_momentum_retention": 1.0,
+        "pulley_swing_limit": 180.0,
+        "pulley_pump_strength": 55.0,
+        "pulley_entry_assist": 0.75,
+        "pulley_speed_limit": 150.0,
+        "pulley_maximum_stretch": 1.4100003242492676,
+        "pulley_spring_damping": 1.0
       }
     },
     {

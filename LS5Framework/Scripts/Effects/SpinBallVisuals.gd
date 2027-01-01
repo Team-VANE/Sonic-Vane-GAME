@@ -103,7 +103,22 @@ func notify_rebound() -> void:
 	_bounce_stretch = 0.0
 	_forward_stretch = 0.0
 
+func _clear_pose_effects() -> void:
+	if _active:
+		_restore_mesh_visibility()
+	_active = false
+	_ball.visible = false
+	_shear = 0.0
+	_bounce_stretch = 0.0
+	_forward_stretch = 0.0
+	_rebound_elapsed = rebound_duration
+	_deformation.transform = _base_transform
+
+
 func _process(delta: float) -> void:
+	if not _reader._animation_tree.active or (_player is PlayerController and _player.is_movement_pose_overridden()):
+		_clear_pose_effects()
+		return
 	var settings: Dictionary = {}
 	var disabled: bool = false
 	for route: Dictionary in _reader._activation_routes:

@@ -416,6 +416,42 @@ step = 1
 tooltip_text = "Sun East Rotation"
 
 
+[node name="SkyboxControls" type="VBoxContainer" parent="Panel/Content/Tabs/Weather/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls"]
+layout_mode = 2
+text = "Sky scenery"
+
+[node name="PhotoSkyLayers" type="OptionButton" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls"]
+unique_name_in_owner = true
+layout_mode = 2
+fit_to_longest_item = false
+clip_text = true
+tooltip_text = "Show all layers, hide sky scenery or isolate one image."
+
+[node name="SkyRotationLabel" type="Label" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Sky rotation  0°"
+
+[node name="SkyRotation" type="HSlider" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+min_value = -180.0
+max_value = 180.0
+step = 1.0
+tooltip_text = "Rotate scenery independently of the sun and procedural clouds."
+
+[node name="LiveSky" type="CheckButton" parent="Panel/Content/Tabs/Weather/Settings/SkyboxControls"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Animate sky layers"
+tooltip_text = "Preview independent and wind motion while paused. Day-clock layers follow the hour slider."
+
 [node name="Capture" type="ScrollContainer" parent="Panel/Content/Tabs"]
 layout_mode = 2
 follow_focus = true

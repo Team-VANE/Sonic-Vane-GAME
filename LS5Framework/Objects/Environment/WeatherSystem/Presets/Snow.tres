@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DynamicWeatherPreset" format=3]
+
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/WeatherSystem/DynamicWeatherPreset.gd" id="1_preset"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/DayNightCycle/DayNightWeather.gd" id="2_weather"]
+[ext_resource type="Resource" path="res://LS5Framework/Objects/Environment/Rain/Profiles/Dry.tres" id="3_rain"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/Snow/SnowProfile.gd" id="4_snow"]
+
+[sub_resource type="Resource" id="Sky"]
+script = ExtResource("2_weather")
+cloud_coverage = 0.78
+cloud_density = 0.78
+cloud_softness = 0.18
+cloud_light_absorption = 0.68
+distance_haze_strength = 0.78
+wind_direction = Vector2(1, 0.2)
+wind_speed = 0.006
+overcast_light_multiplier = 0.38
+overcast_ambient_multiplier = 0.74
+fog_density_multiplier = 3.0
+saturation_multiplier = 0.94
+
+[sub_resource type="Resource" id="Snow"]
+script = ExtResource("4_snow")
+intensity = 0.6
+wind = Vector2(1.3, 0.26)
+fall_speed = 2.2
+gust_strength = 0.22
+wind_gain = 0.055
+
+[resource]
+script = ExtResource("1_preset")
+preset_id = &"snow"
+display_name = "Snow"
+description = "Steady snowfall and soft wind under overcast skies."
+feature_tags = Array[StringName]([&"clouds", &"snow"])
+sky_weather = SubResource("Sky")
+rain_profile = ExtResource("3_rain")
+snow_profile = SubResource("Snow")
+selection_weight = 1.4
+severity = 0.55
+duration_range_seconds = Vector2(100, 240)
+transition_range_seconds = Vector2(16, 32)

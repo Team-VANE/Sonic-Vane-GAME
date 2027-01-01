@@ -40,10 +40,14 @@ func _on_body_entered(body: Node3D) -> void:
 	if not cycle:
 		push_warning("%s requires the active level's EnvironmentWeatherSystem." % name)
 		return
-	if target_weather_id and not system.transition_to_weather_id(target_weather_id, weather_transition_seconds):
+	var change_weather: bool = target_weather_id != &"" and not system.is_weather_locked()
+	var change_time: bool = transition_time and not system.is_time_locked()
+	if not change_weather and not change_time and not target_profile:
+		return
+	if change_weather and not system.transition_to_weather_id(target_weather_id, weather_transition_seconds):
 		push_warning("%s references a weather preset outside the level's allowed list: %s." % [name, target_weather_id])
 		return
-	if transition_time:
+	if change_time:
 		cycle.transition_to_time(target_time_hours, time_transition_seconds, shortest_time_path)
 	if target_profile:
 		cycle.transition_to_profile(target_profile, profile_transition_seconds)

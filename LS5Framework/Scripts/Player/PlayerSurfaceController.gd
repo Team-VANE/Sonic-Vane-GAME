@@ -1816,6 +1816,7 @@ func _update_attachment_state_after_move(delta: float) -> void:
 					return
 		elif p._running_on_water_surface:
 			p._running_on_water_surface = false
+			p.refresh_jump_dash_and_kicks()
 
 		# Normal "happy path": allowed to stay attached.
 		# Smooth a bit so small normal noise doesn’t jitter.
@@ -2145,6 +2146,8 @@ func _start_detach(detach_normal: Vector3, world_up: Vector3) -> void:
 	elif p._follow_collider_prev != null and is_instance_valid(p._follow_collider_prev):
 		detach_collider = p._follow_collider_prev
 	if not _is_plain_rigid_body(detach_collider):
+		if p.velocity.dot(world_up) > 0.0 and det_n.dot(world_up) >= -0.02:
+			p.remember_landing_launch(p.velocity, det_n, world_up)
 		_apply_launch_from_surface(det_n, world_up)
 
 

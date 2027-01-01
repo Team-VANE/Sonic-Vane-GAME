@@ -1,19 +1,12 @@
-extends Node3D
+extends PrecipitationController
 class_name RainSystem
+const SnowLayers = preload("../Snow/SnowSystem.gd")
 
-signal cover_exposure_changed(exposure: float)
-signal cover_edge_distance_changed(distance: float)
 signal profile_transition_finished(profile: RainProfile)
 signal thunder_played(stream: AudioStream)
+signal lightning_struck
 
-const COVER_PROBE_MOVEMENT: float = 0.75
-const FAST_COVER_INTERVAL: float = 0.1
-const STATIONARY_COVER_INTERVAL: float = 1.25
-const COVER_EDGE_PROBE_MOVEMENT: float = 2.0
-const COVER_EDGE_INTERVAL: float = 1.0
-const STATIONARY_COVER_EDGE_INTERVAL: float = 3.0
 const COLLISION_RANGE_STEP: float = 16.0
-const RAIN_SHELTER_GROUP: StringName = &"rain_shelter_volume"
 
 @export_group("Rain")
 ## Rain appearance and motion settings applied to both distance-detail layers.
@@ -23,61 +16,6 @@ const RAIN_SHELTER_GROUP: StringName = &"rain_shelter_volume"
 ## Additional runtime multiplier for scripted intensity changes without modifying the profile resource.
 @export_range(0.0, 1.0, 0.01) var intensity_multiplier: float = 1.0
 
-@export_group("Camera Tracking")
-## Camera followed by the local rain volume. Leave empty to use the viewport's active Camera3D.
-@export_node_path("Camera3D") var camera_path: NodePath
-
-@export_group("Cover Occlusion")
-## Uses overhead and wind-aligned physics probes to measure camera exposure.
-@export var cover_detection_enabled: bool = true
-## Multiplies distant rain by camera exposure as well as suppressing it in deep shelter.
-@export var cover_suppresses_visual_emission: bool = false
-## Reduces nearby rain when the camera moves under cover.
-@export var cover_suppresses_near_emission: bool = true
-## Maximum vertical reach of the roof probe, independent of the particle spawn height.
-@export_range(1.0, 500.0, 1.0, "or_greater", "suffix:m") var roof_probe_height: float = 200.0
-## Physics layers treated as rain-blocking cover.
-@export_flags_3d_physics var cover_collision_mask: int = 1 | (1 << 29)
-## Physics layers used by deep-shelter volumes.
-@export_flags_3d_physics var shelter_collision_mask: int = 1 << 30
-## Minimum distance to open sky before a roof above the spawn plane suppresses distant rain.
-@export_range(1.0, 200.0, 1.0, "or_greater", "suffix:m") var deep_shelter_distance: float = 60.0
-## Allows Area3D nodes on the cover mask to block exposure probes.
-@export var cover_collide_with_areas: bool = false
-## Seconds between exposure samples during normal camera movement.
-@export_range(0.02, 1.0, 0.01) var cover_check_interval_seconds: float = 0.3
-## Odd number of probes per axis. Five creates a 5 by 5 grid.
-@export_range(1, 5, 2) var cover_grid_size: int = 3
-## Horizontal radius sampled around the camera for partial-cover detection.
-@export_range(0.0, 30.0, 0.25) var cover_probe_radius: float = 4.0
-## Additional far-rain radius and viewing distance used at complete shelter so rain beyond distant cover remains visible.
-@export_range(0.0, 200.0, 0.5) var sheltered_far_range_extension: float = 90.0
-## Height above the camera used as the lower endpoint of cover rays.
-@export_range(0.0, 10.0, 0.1) var cover_probe_height: float = 1.0
-## Extra wind-aligned ray length beyond the rain emission plane.
-@export_range(0.0, 30.0, 0.5) var cover_ray_margin: float = 4.0
-## Exposure values at or below this threshold report complete shelter.
-@export_range(0.0, 0.9, 0.01) var full_cover_exposure_threshold: float = 0.12
-## Speed at which measured exposure falls when moving beneath cover.
-@export_range(0.1, 30.0, 0.1) var cover_fade_out_speed: float = 10.0
-## Speed at which measured exposure rises after leaving cover.
-@export_range(0.1, 30.0, 0.1) var cover_fade_in_speed: float = 3.5
-
-@export_group("Particle Collision")
-## Visual layers captured by the camera-following rain collision heightfield.
-@export_flags_3d_render var collision_visual_mask: int = 1048575
-## Enables geometry collision for detailed rain close to the camera.
-@export var near_collision_enabled: bool = true
-## Enables geometry collision for distant rain.
-@export var far_collision_enabled: bool = true
-## World-space size of the camera-following particle collision heightfield.
-@export var collision_heightfield_size: Vector3 = Vector3(110.0, 70.0, 110.0)
-## Heightfield resolution. Higher values preserve smaller roof and terrain details at greater cost.
-@export_enum("256:0", "512:1", "1024:2", "2048:3") var collision_heightfield_resolution: int = 1
-## Rebuilds particle collision every frame for moving level meshes. Leave disabled for static geometry.
-@export var collision_update_always: bool = false
-## Camera travel required before the heightfield recenters and rebuilds for static geometry.
-@export_range(0.5, 30.0, 0.5) var collision_recenter_distance: float = 6.0
 
 @export_group("Performance")
 ## Maximum detailed drop allocation. Runtime intensity uses Amount Ratio and does not restart particles.
@@ -94,6 +32,10 @@ const RAIN_SHELTER_GROUP: StringName = &"rain_shelter_volume"
 @export var outdoor_rain_stream: AudioStream
 ## Dedicated audio bus containing the rain low-pass filter and routed through SFX.
 @export var audio_bus: StringName = &"Rain"
+## Weather low-pass cutoff while the active camera is underwater.
+@export_range(100.0, 5000.0, 10.0, "suffix:Hz") var underwater_cutoff_hz: float = 650.0
+## Additional rain, thunder and snow wind attenuation underwater.
+@export_range(-36.0, 0.0, 0.5, "suffix:dB") var underwater_gain_db: float = -10.0
 ## Additional volume applied after profile intensity and cover filtering.
 @export_range(-40.0, 12.0, 0.1) var audio_volume_offset_db: float = 0.0
 ## Exponent applied to rain intensity before calculating audible volume.
@@ -117,21 +59,6 @@ const RAIN_SHELTER_GROUP: StringName = &"rain_shelter_volume"
 ## Fixed random seed for repeatable thunder timing. Zero generates a random seed during scene loading.
 @export var thunder_random_seed: int = 0
 
-@export_group("Cover Audio")
-## Uses concentric wind-aligned probes to measure the nearest open-sky edge while sheltered.
-@export var cover_edge_audio_enabled: bool = true
-## Maximum number of edge-search rays cast each physics tick.
-@export_range(1, 32, 1) var cover_edge_rays_per_tick: int = 8
-## Maximum horizontal distance searched for an open-sky cover edge.
-@export_range(4.0, 200.0, 0.5) var cover_edge_probe_max_distance: float = 60.0
-## Distance between concentric cover-edge probe rings.
-@export_range(1.0, 20.0, 0.5) var cover_edge_probe_spacing: float = 5.0
-## Number of evenly distributed directions sampled on each probe ring.
-@export_range(4, 16, 1) var cover_edge_probe_directions: int = 8
-## Speed at which the measured cover-edge distance changes in world units per second.
-@export_range(1.0, 100.0, 0.5) var cover_edge_distance_smoothing_speed: float = 30.0
-## Distance beneath cover that reaches the fully sheltered filter settings.
-@export_range(1.0, 100.0, 0.5) var audio_full_filter_distance: float = 60.0
 ## Low-pass cutoff used in open rain or at the edge of cover.
 @export_range(500.0, 20500.0, 10.0) var audio_exposed_cutoff_hz: float = 18000.0
 ## Low-pass cutoff used at or beyond the full-filter distance.
@@ -168,18 +95,14 @@ const RAIN_SHELTER_GROUP: StringName = &"rain_shelter_volume"
 @export_node_path("GPUParticles3D") var near_particles_path: NodePath = NodePath("EmitterAnchor/NearRain")
 ## Simplified three-sided low-poly drop layer used at greater camera distances.
 @export_node_path("GPUParticles3D") var far_particles_path: NodePath = NodePath("EmitterAnchor/FarRain")
-## Camera-following heightfield that hides drops when they contact level geometry.
-@export_node_path("GPUParticlesCollisionHeightField3D") var collision_heightfield_path: NodePath = NodePath("RainCollisionHeightfield")
 ## Listener-centered outdoor rain ambience player.
 @export_node_path("AudioStreamPlayer") var outdoor_audio_player_path: NodePath = NodePath("OutdoorRainAudio")
 ## Listener-centered one-shot thunder player routed through the filtered Rain bus.
 @export_node_path("AudioStreamPlayer") var thunder_audio_player_path: NodePath = NodePath("ThunderAudio")
 
-var _camera: Camera3D
 var _emitter_anchor: Node3D
 var _near_particles: GPUParticles3D
 var _far_particles: GPUParticles3D
-var _collision_heightfield: GPUParticlesCollisionHeightField3D
 var _near_process_material: ParticleProcessMaterial
 var _far_process_material: ParticleProcessMaterial
 var _near_mesh: PrimitiveMesh
@@ -189,46 +112,13 @@ var _far_draw_material: ShaderMaterial
 var _outdoor_audio_player: AudioStreamPlayer
 var _thunder_audio_player: AudioStreamPlayer
 var _rain_low_pass_filter: AudioEffectLowPassFilter
+var _water_mix: float = 0.0
 
 var _current_state: Dictionary = {}
 var _applied_profile: RainProfile
-var _rain_direction: Vector3 = Vector3.DOWN
-var _spawn_height: float = 30.0
-var _cover_elapsed: float = 0.0
-var _cover_camera_id: int = 0
-var _cover_sample_origin: Vector3 = Vector3.ZERO
-var _cover_sample_ray: Vector3 = Vector3.ZERO
-var _cover_edge_elapsed: float = 0.0
-var _cover_edge_sample_origin: Vector3 = Vector3.ZERO
-var _cover_edge_sample_ray: Vector3 = Vector3.ZERO
-var _cover_edge_sample_valid: bool = false
-var _edge_search_active: bool = false
-var _edge_search_max_distance: float = 0.0
-var _edge_search_spacing: float = 0.0
-var _edge_search_directions: int = 0
-var _edge_search_ring: int = 1
-var _edge_search_direction: int = 0
-var _edge_search_refinement: int = 0
-var _edge_search_open: float = 0.0
-var _edge_search_blocked: float = 0.0
-var _cover_edge_distance_measured: float = 0.0
-var _cover_edge_measured_origin: Vector3 = Vector3.ZERO
-var _cover_grid_cursor: int = 0
-var _cover_high_roof: bool = false
-var _cover_in_volume: bool = false
-var _deep_shelter_fade: float = 0.0
-var _deep_shelter_drain_time: float = 0.0
-var _cover_target: float = 1.0
-var _cover_exposure: float = 1.0
-var _cover_edge_distance_target: float = 0.0
-var _cover_edge_distance: float = 0.0
-var _cover_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
-var _shelter_query: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
-var _collision_anchor_initialized: bool = false
 var _ambient_lighting_elapsed: float = 0.0
 var _lighting_target: float = 1.0
 var _lighting_multiplier: float = 1.0
-var _applied_far_cover_extension: float = -1.0
 var _collision_cover_extension: float = 0.0
 var _thunder_timer: float = -1.0
 var _thunder_was_enabled: bool = false
@@ -237,7 +127,6 @@ var _active_thunder_base_volume_db: float = -1.0
 var _thunder_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _system_active: bool = true
 var _global_particle_quality_multiplier: float = 1.0
-var _global_weather_occlusion_enabled: bool = true
 
 var _profile_transition_active: bool = false
 var _profile_transition_from: Dictionary = {}
@@ -248,12 +137,41 @@ var _profile_transition_elapsed: float = 0.0
 var _photo_rain: RainProfile
 
 
+## Optional snow layers sharing the camera and collision field.
+var _snow: SnowLayers
+
+
+## Isolated particles for paused weather previews.
+var _photo_snow: SnowLayers
+
+
+func set_photo_snow(preview: SnowLayers.Profile, closing: bool) -> void:
+	if _photo_snow and not preview:
+		_photo_snow.suspend()
+		_photo_snow.queue_free()
+		_photo_snow = null
+	if _snow:
+		_snow.visible = not _photo_rain and _snow.intensity > 0.0 and _cover_exposure > 0.0
+	if preview:
+		if not _photo_snow:
+			_photo_snow = SnowLayers.new()
+			add_child(_photo_snow)
+		_photo_snow.begin_transition(preview)
+		_photo_snow.blend(1.0)
+	if closing:
+		_collision_anchor_initialized = false
+	_update_collision_visibility(_has_active_rain(_sample_profile(_photo_rain) if _photo_rain else _current_state)
+		or preview != null or (not _photo_rain and _snow_active()))
+
+
 func set_photo_rain(preview: RainProfile) -> void:
 	if preview == _photo_rain:
 		if preview:
 			_refresh_photo_rain_lighting()
 		return
 	_photo_rain = preview
+	apply_shelter_mask(_near_draw_material, not preview and cover_suppresses_near_emission)
+	apply_shelter_mask(_far_draw_material, not preview)
 	var state: Dictionary = _sample_profile(preview) if preview else _current_state
 	_apply_profile_state(state)
 	_update_collision_visibility(_has_active_rain(state))
@@ -271,13 +189,24 @@ func set_photo_rain(preview: RainProfile) -> void:
 	if not preview:
 		_cover_camera_id = 0
 		_update_camera()
-		update_photo_rain_camera(_camera, true)
+		update_photo_precipitation_camera(_camera, true)
 		_update_emission()
 
 
-func update_photo_rain_camera(camera: Camera3D, force: bool = false) -> void:
+func update_photo_precipitation_camera(camera: Camera3D, force: bool = false) -> void:
 	if (_photo_rain or force) and camera and _emitter_anchor:
 		_emitter_anchor.global_position = camera.global_position
+	_sample_water(camera)
+	_water_mix = 1.0 if _submerged else 0.0
+	_update_rain_low_pass_filter(get_audio_cover_depth())
+	apply_shelter_mask(_near_draw_material, not _photo_rain and cover_suppresses_near_emission)
+	apply_shelter_mask(_far_draw_material, not _photo_rain)
+	var layers: SnowLayers = _photo_snow if _photo_rain else _snow
+	if camera and layers and layers.intensity > 0.0 and _system_active:
+		if _collision_heightfield and _collision_heightfield.visible:
+			_collision_heightfield.global_position = camera.global_position
+		layers.advance(camera, 0.0, _global_particle_quality_multiplier, 1.0 if _photo_rain else _cover_exposure,
+			_lighting_multiplier, _global_weather_occlusion_enabled, self, true)
 
 
 func _refresh_photo_rain_lighting() -> void:
@@ -307,37 +236,44 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_snow) and _snow.visible and _photo_rain:
+		_snow.suspend()
 	if _photo_rain:
 		return
 	_update_camera()
-	_update_ambient_lighting(delta)
-	if _camera and _emitter_anchor:
+	var dormant: bool = (_deep_confirmed or _cover_in_volume) and _deep_shelter_fade >= 1.0
+	_sample_water(_camera, not dormant)
+	_water_mix = move_toward(_water_mix, 1.0 if _submerged else 0.0, delta * 5.0)
+	if not dormant:
+		_update_ambient_lighting(delta)
+	if not dormant and _camera and _emitter_anchor:
 		_emitter_anchor.global_transform = Transform3D(Basis.IDENTITY, _camera.global_position)
+	if _snow:
+		_snow.advance_transition(delta)
 	_advance_profile_transition(delta)
 	if not _profile_transition_active and profile != _applied_profile:
 		_current_state = _sample_profile(profile)
 		_apply_profile_state(_current_state)
 	var raining: bool = _has_active_rain(_current_state)
-	_update_deep_shelter(delta)
-	_update_collision_visibility(raining and not _sheltered_particles_drained())
-	if raining and _collision_heightfield and _collision_heightfield.visible:
-		_update_collision_anchor()
-	var cover_speed: float = cover_fade_in_speed if _cover_target > _cover_exposure else cover_fade_out_speed
-	var previous_exposure: float = _cover_exposure
-	_cover_exposure = move_toward(_cover_exposure, _cover_target, cover_speed * delta)
-	if not is_equal_approx(previous_exposure, _cover_exposure):
-		cover_exposure_changed.emit(_cover_exposure)
-	var previous_edge_distance: float = _cover_edge_distance
-	_cover_edge_distance = move_toward(
-		_cover_edge_distance,
-		_cover_edge_distance_target,
-		cover_edge_distance_smoothing_speed * delta
-	)
-	if not is_equal_approx(previous_edge_distance, _cover_edge_distance):
-		cover_edge_distance_changed.emit(_cover_edge_distance)
+	var snowing: bool = _snow_active()
+	var drained: bool = _sheltered_particles_drained() if raining else _deep_shelter_fade >= 1.0 and _cover_target <= 0.0
+	_advance_cover(delta, (raining or snowing) and not water_occluded(), drained)
+	var suspended: bool = drained and _deep_shelter_fade >= 1.0
+	var emitting: bool = (_near_particles and _near_particles.emitting) or (_far_particles and _far_particles.emitting)
+	if not suspended and (raining or emitting or _submerged):
+		apply_shelter_mask(_near_draw_material, cover_suppresses_near_emission)
+		apply_shelter_mask(_far_draw_material, true)
+	if is_instance_valid(_snow) and _snow.intensity > 0.0:
+		var sheltered_gain: float = lerpf(0.05, 0.65, _opening_ratio) * (1.0 - get_audio_cover_depth())
+		var wind_gain: float = lerpf(sheltered_gain, 1.0, _cover_exposure)
+		_snow.update_wind(delta, wind_gain * db_to_linear(underwater_gain_db * _water_mix), audio_enabled, audio_bus)
+		if not suspended or _snow.visible:
+			var visibility_gain: float = 1.0 - _deep_shelter_fade if _exterior_visible() else _cover_exposure
+			_snow.advance(_camera, delta, _global_particle_quality_multiplier, visibility_gain, _lighting_multiplier, _global_weather_occlusion_enabled, self)
 	if raining and _deep_shelter_fade < 1.0:
 		_update_far_cover_visibility()
-	_update_emission()
+	if not suspended or emitting:
+		_update_emission()
 	_update_audio(delta)
 	_update_thunder(delta)
 
@@ -345,82 +281,13 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if _photo_rain:
 		return
-	if not _global_weather_occlusion_enabled or not cover_detection_enabled or not _has_active_rain(_current_state) or not is_instance_valid(_camera):
-		_cover_camera_id = 0
-		_cover_in_volume = false
-		_cover_high_roof = false
-		_cover_target = 1.0
-		_reset_cover_edge()
-		return
-	_cover_elapsed += delta
-	_cover_edge_elapsed += delta
-	var world: World3D = get_world_3d()
-	if not world:
-		return
-	var space: PhysicsDirectSpaceState3D = world.direct_space_state
-	if _is_in_shelter_volume(space, _camera.global_position):
-		if not _cover_in_volume:
-			_reset_cover_edge()
-		_cover_in_volume = true
-		_cover_target = 0.0
-		_cover_edge_distance_target = audio_full_filter_distance
-		return
-	if _cover_in_volume:
-		_cover_camera_id = 0
-		_cover_in_volume = false
-		_cover_high_roof = false
-		_reset_cover_edge()
-	var camera_id: int = _camera.get_instance_id()
-	var camera_changed: bool = camera_id != _cover_camera_id
-	var origin: Vector3 = _camera.global_position + Vector3.UP * cover_probe_height
-	var fast_sample_distance: float = maxf(cover_probe_radius, 2.0)
-	var fast_sample: bool = (
-		_cover_elapsed >= FAST_COVER_INTERVAL
-		and origin.distance_squared_to(_cover_sample_origin) >= fast_sample_distance * fast_sample_distance
-	)
-	if not camera_changed and not fast_sample and _cover_elapsed < cover_check_interval_seconds:
-		_advance_cover_edge_search(space)
-		return
-	var vertical_distance: float = maxf(_spawn_height - cover_probe_height, 1.0)
-	var ray_length: float = vertical_distance / maxf(-_rain_direction.y, 0.05) + cover_ray_margin
-	var ray: Vector3 = -_rain_direction * ray_length
-	if not camera_changed and _cover_elapsed < STATIONARY_COVER_INTERVAL:
-		var movement_squared: float = COVER_PROBE_MOVEMENT * COVER_PROBE_MOVEMENT
-		var camera_still: bool = origin.distance_squared_to(_cover_sample_origin) < movement_squared
-		var rain_still: bool = ray.distance_squared_to(_cover_sample_ray) < movement_squared
-		if camera_still and rain_still:
-			_advance_cover_edge_search(space)
-			return
-	if camera_changed:
-		_reset_cover_edge()
-	_cover_camera_id = camera_id
-	_cover_sample_origin = origin
-	_cover_sample_ray = ray
-	_cover_elapsed = 0.0
-	_update_cover_target(space, origin, ray)
-	_advance_cover_edge_search(space)
+	var raining: bool = _has_active_rain(_current_state)
+	var direction: Vector3 = _rain_direction if raining or not _snow_active() else _snow.cover_direction()
+	_probe_cover(delta, (raining or _snow_active()) and not water_occluded(), direction)
 
 
-func _is_in_shelter_volume(space: PhysicsDirectSpaceState3D, position: Vector3) -> bool:
-	if not shelter_collision_mask or not get_tree().has_group(RAIN_SHELTER_GROUP):
-		return false
-	_shelter_query.position = position
-	_shelter_query.collision_mask = shelter_collision_mask
-	return not space.intersect_point(_shelter_query, 1).is_empty()
-
-
-func _update_deep_shelter(delta: float) -> void:
-	var shelter_enabled: bool = _global_weather_occlusion_enabled and cover_detection_enabled
-	var deep: bool = shelter_enabled and (
-		_cover_in_volume or (
-			_cover_high_roof and _cover_target <= 0.0
-			and _cover_edge_distance_measured >= deep_shelter_distance
-		)
-	)
-	var target: float = 1.0 if deep else 0.0
-	var speed: float = cover_fade_out_speed if deep else cover_fade_in_speed
-	_deep_shelter_fade = move_toward(_deep_shelter_fade, target, speed * delta) if shelter_enabled else 0.0
-	_deep_shelter_drain_time = _deep_shelter_drain_time + delta if deep and _deep_shelter_fade >= 1.0 else 0.0
+func _snow_active() -> bool:
+	return _system_active and is_instance_valid(_snow) and _snow.intensity > 0.0 and _global_particle_quality_multiplier > 0.0
 
 
 func _sheltered_particles_drained() -> bool:
@@ -430,17 +297,50 @@ func _sheltered_particles_drained() -> bool:
 
 
 func set_profile(target_profile: RainProfile) -> void:
+	if _snow:
+		_snow.begin_transition(null)
+		_snow.blend(1.0)
+	_set_rain_profile(target_profile)
+
+
+func _set_rain_profile(target_profile: RainProfile) -> void:
 	_profile_transition_active = false
 	profile = target_profile
 	_current_state = _sample_profile(profile)
 	_apply_profile_state(_current_state)
 
 
-func transition_to_profile(target_profile: RainProfile, duration_seconds: float) -> void:
+func _ensure_snow() -> void:
+	if not _snow:
+		_snow = SnowLayers.new()
+		_snow.name = "SnowSystem"
+		add_child(_snow)
+
+
+func snow_snapshot() -> PackedFloat32Array:
+	return _snow.snapshot() if _snow and _system_active else PackedFloat32Array()
+
+
+func restore_snow(state: PackedFloat32Array, target: SnowLayers.Profile) -> void:
+	if state.size() == 9:
+		_ensure_snow()
+		_snow.restore_transition(state, target)
+	elif _snow and _snow.is_transitioning():
+		_snow.begin_transition(target)
+		_snow.blend(1.0)
+
+
+func transition_to_profile(target_profile: RainProfile, duration_seconds: float, snow_profile: SnowLayers.Profile = null) -> void:
 	if not target_profile:
 		return
+	if snow_profile:
+		_ensure_snow()
+	if _snow:
+		_snow.begin_transition(snow_profile, duration_seconds)
 	if duration_seconds <= 0.0:
-		set_profile(target_profile)
+		if _snow:
+			_snow.blend(1.0)
+		_set_rain_profile(target_profile)
 		profile_transition_finished.emit(profile)
 		return
 	_profile_transition_from = _current_state.duplicate(true)
@@ -450,8 +350,22 @@ func transition_to_profile(target_profile: RainProfile, duration_seconds: float)
 	_profile_transition_active = true
 
 
+func _exit_tree() -> void:
+	_reset_water_audio()
+
+
+func _reset_water_audio() -> void:
+	if _water_mix > 0.0:
+		_water_mix = 0.0
+		_update_rain_low_pass_filter(0.0)
+
+
 func set_system_active(active: bool) -> void:
 	_system_active = active
+	if not active:
+		_reset_water_audio()
+	if not active and _snow:
+		_snow.suspend()
 	visible = active
 	set_process(active)
 	set_physics_process(active)
@@ -478,6 +392,15 @@ func set_system_active(active: bool) -> void:
 func refresh_profile() -> void:
 	_current_state = _sample_profile(profile)
 	_apply_profile_state(_current_state)
+
+
+func get_skybox_precipitation() -> float:
+	if _photo_rain:
+		return clampf(_photo_rain.intensity * intensity_multiplier + (_photo_snow.intensity if _photo_snow else 0.0), 0.0, 1.0)
+	if not _system_active:
+		return 0.0
+	var rainfall: float = float(_current_state.get("intensity", 0.0)) * intensity_multiplier if rain_enabled else 0.0
+	return clampf(rainfall + (_snow.intensity if _snow else 0.0), 0.0, 1.0)
 
 
 func get_current_precipitation_state() -> Dictionary:
@@ -548,7 +471,7 @@ func apply_global_graphics_settings(particle_multiplier: float, occlusion_enable
 		_reset_cover_edge()
 	_global_weather_occlusion_enabled = occlusion_enabled
 	var rain_state: Dictionary = _sample_profile(_photo_rain) if _photo_rain else _current_state
-	_update_collision_visibility(_has_active_rain(rain_state))
+	_update_collision_visibility(_has_active_rain(rain_state) or (_photo_snow != null if _photo_rain else _snow_active()))
 	if not occlusion_enabled:
 		_cover_target = 1.0
 		_cover_edge_distance_target = 0.0
@@ -614,14 +537,6 @@ func _resolve_rain_low_pass_filter() -> void:
 	push_warning("RainSystem: Audio bus '%s' has no low-pass filter." % audio_bus)
 
 
-func _update_camera() -> void:
-	if not camera_path.is_empty():
-		if not is_instance_valid(_camera):
-			_camera = get_node_or_null(camera_path) as Camera3D
-		return
-	_camera = get_viewport().get_camera_3d()
-
-
 func _update_ambient_lighting(delta: float) -> void:
 	_ambient_lighting_elapsed += delta
 	if _ambient_lighting_elapsed >= ambient_lighting_update_interval_seconds:
@@ -683,27 +598,6 @@ func _apply_lighting_multiplier() -> void:
 
 func _has_active_rain(state: Dictionary) -> bool:
 	return _system_active and rain_enabled and float(state.get("intensity", 0.0)) * intensity_multiplier > 0.0001
-
-
-func _update_collision_visibility(raining: bool) -> void:
-	if not _collision_heightfield:
-		return
-	var collision_active: bool = raining and _global_weather_occlusion_enabled and (near_collision_enabled or far_collision_enabled)
-	if _collision_heightfield.visible != collision_active:
-		_collision_heightfield.visible = collision_active
-		_collision_anchor_initialized = false
-		if collision_active:
-			_applied_far_cover_extension = -1.0
-
-
-func _update_collision_anchor() -> void:
-	if not _global_weather_occlusion_enabled or not _camera or not _collision_heightfield:
-		return
-	var camera_position: Vector3 = _camera.global_position
-	var travel_distance: float = _collision_heightfield.global_position.distance_to(camera_position)
-	if collision_update_always or not _collision_anchor_initialized or travel_distance >= collision_recenter_distance:
-		_collision_heightfield.global_transform = Transform3D(Basis.IDENTITY, camera_position)
-		_collision_anchor_initialized = true
 
 
 func _advance_profile_transition(delta: float) -> void:
@@ -908,177 +802,18 @@ func _update_far_cover_visibility(force_update: bool = false) -> void:
 			_collision_heightfield.size = collision_size
 
 
-func _update_cover_target(space: PhysicsDirectSpaceState3D, origin: Vector3, ray: Vector3) -> void:
-	_cover_query.collision_mask = cover_collision_mask
-	_cover_query.collide_with_areas = cover_collide_with_areas
-	var roof_ray: Vector3 = Vector3.UP * roof_probe_height
-	var roof_origin: Vector3 = origin - Vector3.UP * cover_probe_height
-	var roof: Dictionary = _cast_cover_ray(space, roof_origin, roof_ray)
-	var has_roof: bool = not roof.is_empty()
-	var high_roof: bool = false
-	if has_roof:
-		var roof_point: Vector3 = roof["position"]
-		high_roof = roof_point.y > _camera.global_position.y + _spawn_height
-	if high_roof != _cover_high_roof:
-		_reset_cover_edge()
-	_cover_high_roof = high_roof
-	var wind_blocked: bool = _is_cover_probe_blocked(space, origin, ray)
-	var inside_sampled_cover: bool = high_roof and _remaining_cover_distance(roof_origin) >= deep_shelter_distance
-	if (has_roof and wind_blocked) or inside_sampled_cover:
-		_cover_target = 0.0
-	else:
-		_cover_target = _sample_cover_grid(space, origin, ray, roof_ray, has_roof or wind_blocked)
-	if _cover_target <= 0.0:
-		_update_cover_edge_target(roof_origin if has_roof else origin, roof_ray if has_roof else ray)
-	else:
-		_reset_cover_edge()
-
-
-func _sample_cover_grid(
-	space: PhysicsDirectSpaceState3D, origin: Vector3, ray: Vector3, roof_ray: Vector3, center_covered: bool
-) -> float:
-	var grid_size: int = clampi(cover_grid_size, 1, 5)
-	if grid_size % 2 == 0:
-		grid_size = mini(grid_size + 1, 5)
-	var probe_count: int = grid_size * grid_size
-	if probe_count == 1:
-		return 0.0 if center_covered else 1.0
-	var center_index: int = probe_count >> 1
-	var blocked_count: int = int(center_covered)
-	var sampled_index: int = -1
-	if not center_covered and _cover_target >= 1.0:
-		sampled_index = _cover_grid_cursor % (probe_count - 1)
-		_cover_grid_cursor = sampled_index + 1
-		if sampled_index >= center_index:
-			sampled_index += 1
-		if not _is_grid_probe_blocked(space, origin, grid_size, sampled_index, ray, roof_ray):
-			return 1.0
-		blocked_count += 1
-	for index: int in range(probe_count):
-		if index != center_index and index != sampled_index and _is_grid_probe_blocked(space, origin, grid_size, index, ray, roof_ray):
-			blocked_count += 1
-	var exposure: float = 1.0 - float(blocked_count) / float(probe_count)
-	var center_exposure: float = 0.0 if center_covered else 1.0 / float(probe_count)
-	return maxf(center_exposure, inverse_lerp(full_cover_exposure_threshold, 1.0, exposure))
-
-
-func _is_grid_probe_blocked(
-	space: PhysicsDirectSpaceState3D, origin: Vector3, grid_size: int, index: int, ray: Vector3, roof_ray: Vector3
-) -> bool:
-	var x_weight: float = floorf(float(index) / float(grid_size)) / float(grid_size - 1)
-	var z_weight: float = float(index % grid_size) / float(grid_size - 1)
-	var offset: Vector3 = Vector3(x_weight * 2.0 - 1.0, 0.0, z_weight * 2.0 - 1.0) * cover_probe_radius
-	return (
-		_is_cover_probe_blocked(space, origin + offset, ray)
-		or _is_cover_probe_blocked(space, origin + offset - Vector3.UP * cover_probe_height, roof_ray)
-	)
-
-
-func _reset_cover_edge() -> void:
-	_cover_edge_sample_valid = false
-	_edge_search_active = false
-	_cover_edge_distance_measured = 0.0
-	_cover_edge_distance_target = 0.0
-
-
-func _update_cover_edge_target(origin: Vector3, ray: Vector3) -> void:
-	if not cover_edge_audio_enabled and not _cover_high_roof:
-		_reset_cover_edge()
-		return
-	if _edge_search_active:
-		return
-	var needs_deep_cover_refresh: bool = (
-		_cover_high_roof and _cover_edge_distance_measured >= deep_shelter_distance
-		and _remaining_cover_distance(origin) < deep_shelter_distance
-	)
-	if _cover_edge_sample_valid and not needs_deep_cover_refresh:
-		if _cover_edge_elapsed < COVER_EDGE_INTERVAL:
-			return
-		var movement_squared: float = COVER_EDGE_PROBE_MOVEMENT * COVER_EDGE_PROBE_MOVEMENT
-		var camera_still: bool = origin.distance_squared_to(_cover_edge_sample_origin) < movement_squared
-		var rain_still: bool = ray.distance_squared_to(_cover_edge_sample_ray) < movement_squared
-		if _cover_edge_elapsed < STATIONARY_COVER_EDGE_INTERVAL and camera_still and rain_still:
-			return
-	_cover_edge_sample_valid = true
-	_cover_edge_elapsed = 0.0
-	_cover_edge_sample_origin = origin
-	_cover_edge_sample_ray = ray
-	_edge_search_active = true
-	_edge_search_max_distance = maxf(cover_edge_probe_max_distance, 1.0)
-	if _cover_high_roof:
-		_edge_search_max_distance = maxf(_edge_search_max_distance, deep_shelter_distance + cover_probe_radius)
-	_edge_search_spacing = clampf(cover_edge_probe_spacing, 0.5, _edge_search_max_distance)
-	_edge_search_directions = clampi(cover_edge_probe_directions, 4, 16)
-	_edge_search_ring = 1
-	_edge_search_direction = 0
-	_edge_search_refinement = 0
-
-
-func _advance_cover_edge_search(space: PhysicsDirectSpaceState3D) -> void:
-	if not _edge_search_active:
-		return
-	for _probe: int in range(maxi(cover_edge_rays_per_tick, 1)):
-		var angle: float = TAU * float(_edge_search_direction) / float(_edge_search_directions)
-		var direction: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
-		var ring_distance: float = minf(float(_edge_search_ring) * _edge_search_spacing, _edge_search_max_distance)
-		var distance: float = (_edge_search_blocked + _edge_search_open) * 0.5 if _edge_search_refinement > 0 else ring_distance
-		var sample: Vector3 = _cover_edge_sample_origin + direction * distance
-		var blocked: bool = _is_cover_probe_blocked(space, sample, _cover_edge_sample_ray)
-		if _edge_search_refinement > 0:
-			if blocked:
-				_edge_search_blocked = distance
-			else:
-				_edge_search_open = distance
-			_edge_search_refinement -= 1
-			if _edge_search_refinement == 0:
-				_finish_cover_edge_search(_edge_search_open)
-				return
-		elif not blocked:
-			_edge_search_blocked = maxf(float(_edge_search_ring - 1) * _edge_search_spacing, 0.0)
-			_edge_search_open = distance
-			_edge_search_refinement = 3
-		else:
-			_edge_search_direction += 1
-			if _edge_search_direction >= _edge_search_directions:
-				if ring_distance >= _edge_search_max_distance:
-					_finish_cover_edge_search(_edge_search_max_distance)
-					return
-				_edge_search_direction = 0
-				_edge_search_ring += 1
-
-
-func _finish_cover_edge_search(distance: float) -> void:
-	_edge_search_active = false
-	_cover_edge_distance_measured = distance
-	_cover_edge_measured_origin = _cover_edge_sample_origin
-	_cover_edge_distance_target = minf(distance, cover_edge_probe_max_distance) if cover_edge_audio_enabled else 0.0
-
-
-func _remaining_cover_distance(origin: Vector3) -> float:
-	var travel: Vector3 = origin - _cover_edge_measured_origin
-	return _cover_edge_distance_measured - Vector2(travel.x, travel.z).length()
-
-
-func _is_cover_probe_blocked(space: PhysicsDirectSpaceState3D, origin: Vector3, ray: Vector3) -> bool:
-	return not _cast_cover_ray(space, origin, ray).is_empty()
-
-
-func _cast_cover_ray(space: PhysicsDirectSpaceState3D, origin: Vector3, ray: Vector3) -> Dictionary:
-	_cover_query.from = origin
-	_cover_query.to = origin + ray
-	return space.intersect_ray(_cover_query)
-
-
 func _update_emission() -> void:
 	var intensity: float = float(_current_state.get("intensity", 0.0))
 	var use_cover: bool = _global_weather_occlusion_enabled and cover_detection_enabled
 	var exposure: float = _cover_exposure if use_cover else 1.0
 	var dry_factor: float = 1.0 - _deep_shelter_fade if use_cover else 1.0
 	var near_exposure: float = exposure if cover_suppresses_near_emission or cover_suppresses_visual_emission else 1.0
+	if _exterior_visible() and not cover_suppresses_visual_emission:
+		near_exposure = 1.0 if layer_reaches_exterior(float(_current_state.get("near_radius", 12.0))) else 0.0
 	var far_exposure: float = exposure if cover_suppresses_visual_emission else 1.0
 	var emission_ratio: float = clampf(intensity * intensity_multiplier, 0.0, 1.0)
 	emission_ratio *= _global_particle_quality_multiplier
-	if not rain_enabled:
+	if not rain_enabled or water_occluded():
 		emission_ratio = 0.0
 	_set_particle_emission(_near_particles, emission_ratio * minf(near_exposure, dry_factor))
 	_set_particle_emission(_far_particles, emission_ratio * minf(far_exposure, dry_factor))
@@ -1099,9 +834,11 @@ func _update_audio(delta: float) -> void:
 	if _outdoor_audio_player:
 		_outdoor_audio_player.pitch_scale = pitch_scale
 	var cover_attenuation_db: float = lerpf(0.0, audio_deep_cover_attenuation_db, cover_depth)
+	if cover_edge_audio_enabled and _global_weather_occlusion_enabled and cover_detection_enabled:
+		cover_attenuation_db += lerpf(-12.0, -2.0, _opening_ratio) * (1.0 - _cover_exposure)
 	var target_volume_db: float = _calculate_audio_target_db(
 		intensity_gain,
-		profile_volume_db + audio_volume_offset_db + cover_attenuation_db
+		profile_volume_db + audio_volume_offset_db + cover_attenuation_db + underwater_gain_db * _water_mix
 	)
 	_update_rain_low_pass_filter(cover_depth)
 	var should_play: bool = intensity_gain > 0.0001
@@ -1116,7 +853,8 @@ func _update_rain_low_pass_filter(cover_depth: float) -> void:
 	var logarithmic_cutoff: float = exp(
 		lerpf(log(exposed_cutoff), log(sheltered_cutoff), clampf(cover_depth, 0.0, 1.0))
 	)
-	_rain_low_pass_filter.cutoff_hz = logarithmic_cutoff
+	var underwater: float = minf(logarithmic_cutoff, underwater_cutoff_hz)
+	_rain_low_pass_filter.cutoff_hz = exp(lerpf(log(logarithmic_cutoff), log(underwater), _water_mix))
 
 
 func _update_thunder(delta: float) -> void:
@@ -1125,12 +863,7 @@ func _update_thunder(delta: float) -> void:
 	var profile_thunder_enabled: bool = false
 	if thunder_enabled_value == true:
 		profile_thunder_enabled = true
-	var automatic_thunder_enabled: bool = (
-		audio_enabled
-		and thunder_audio_enabled
-		and profile_thunder_enabled
-	)
-	if not automatic_thunder_enabled:
+	if not profile_thunder_enabled:
 		_thunder_timer = -1.0
 		_thunder_was_enabled = false
 		return
@@ -1143,7 +876,10 @@ func _update_thunder(delta: float) -> void:
 	if _thunder_audio_player and _thunder_audio_player.playing:
 		_thunder_timer = 1.0
 		return
-	_play_random_thunder()
+	if audio_enabled and thunder_audio_enabled:
+		_play_random_thunder()
+	else:
+		lightning_struck.emit()
 	_schedule_next_thunder(false)
 
 
@@ -1204,6 +940,7 @@ func _play_thunder_from_collection(
 	preferred_streams: Array[AudioStream],
 	fallback_streams: Array[AudioStream]
 ) -> void:
+	lightning_struck.emit()
 	if not _thunder_audio_player:
 		return
 	var streams: Array[AudioStream] = preferred_streams
@@ -1242,7 +979,7 @@ func _update_active_thunder_cover_mix() -> void:
 		audio_deep_cover_attenuation_db,
 		get_audio_cover_depth()
 	)
-	_thunder_audio_player.volume_db = _active_thunder_base_volume_db + cover_attenuation_db
+	_thunder_audio_player.volume_db = _active_thunder_base_volume_db + cover_attenuation_db + underwater_gain_db * _water_mix
 
 
 func _calculate_audio_target_db(gain: float, maximum_volume_db: float) -> float:

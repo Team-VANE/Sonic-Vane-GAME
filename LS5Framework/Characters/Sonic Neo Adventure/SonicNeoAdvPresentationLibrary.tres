@@ -57,7 +57,7 @@
 [ext_resource type="Animation" uid="uid://b112r0upkal77" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move4_TopRun_Left.res" id="50_cw8oc"]
 [ext_resource type="Animation" uid="uid://d2itg3b4mos4v" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move4_TopRun_Right.res" id="51_wewgf"]
 [ext_resource type="Animation" uid="uid://bh7ljq7080leh" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move5_MaxRun.res" id="52_hh6f3"]
-[ext_resource type="Animation" uid="uid://07cq32br1uvl" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle_To_Jog.res" id="52_tpq67"]
+[ext_resource type="Animation" uid="uid://p3eojk3opsgh" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Idle_To_Jog.res" id="52_tpq67"]
 [ext_resource type="Animation" uid="uid://dnee3o4122lbi" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move5_MaxRun_Left.res" id="53_qtqml"]
 [ext_resource type="Animation" uid="uid://bihhno0ht1jna" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Move5_MaxRun_Right.res" id="54_kjkoy"]
 [ext_resource type="Animation" uid="uid://blgoscqwfv7n" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/PHYSICS_Ears_Additive.res" id="55_ng4f0"]
@@ -85,6 +85,7 @@
 [ext_resource type="Animation" uid="uid://csu3wol110343" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Trick_Yaw_Right.res" id="77_js12f"]
 [ext_resource type="Animation" uid="uid://bakbyprq53tjm" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/UppercutKick.res" id="78_gtpsb"]
 [ext_resource type="Animation" uid="uid://xxwd3eknre34" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/VaultBar_Swing_Over.res" id="79_4upml"]
+[ext_resource type="Animation" uid="uid://b8mb603mpk85e" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Pulley_Idle.res" id="79_yert7"]
 [ext_resource type="Animation" uid="uid://r7pxqanlox6t" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/VaultBar_Swing_Under.res" id="80_jf5si"]
 [ext_resource type="Animation" uid="uid://cn061la3ddmw3" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Walk_Left_To_Idle.res" id="81_00c4v"]
 [ext_resource type="Animation" uid="uid://t13g1lu3au2m" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Walk_Right_To_Idle.res" id="82_jnqo0"]
@@ -111,6 +112,7 @@
 [ext_resource type="Animation" uid="uid://cgw1qd64p1a7a" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Forwards_Lean_R.res" id="Grind_Forwards_Lean_R"]
 [ext_resource type="Animation" uid="uid://bbdddbslj3l8a" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Panic_L.res" id="Grind_Panic_L"]
 [ext_resource type="Animation" uid="uid://cmn5ef0jpq7se" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Grind_Panic_R.res" id="Grind_Panic_R"]
+[ext_resource type="Animation" path="res://LS5Framework/Characters/Sonic Neo Adventure/Animations/Pulley_Grab.res" id="pulley_grab"]
 
 [resource]
 _data = {
@@ -191,6 +193,8 @@ _data = {
 &"PHYSICS_Ears_Additive": ExtResource("55_ng4f0"),
 &"PHYSICS_Quill_Additive": ExtResource("56_27c3p"),
 &"Pre-Jump": ExtResource("57_3u2xo"),
+&"Pulley_Grab": ExtResource("pulley_grab"),
+&"Pulley_Idle": ExtResource("79_yert7"),
 &"RESET": ExtResource("58_76um3"),
 &"RollFloor": ExtResource("59_b8smb"),
 &"Skydive_Cancel": ExtResource("60_8w4th"),

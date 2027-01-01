@@ -82,6 +82,16 @@ const SCREENSHOT_PRESETS: Array[Vector2i] = [
 	"line_intensity": %LineIntensity, "radial_intensity": %RadialIntensity,
 	"radial_center_x": %RadialCenterX, "radial_center_y": %RadialCenterY,
 }
+## Local skybox controls for stages with a scenery profile.
+@onready var _sky_controls: VBoxContainer = %SkyboxControls
+## Selects the visible photo scenery without changing the stage resource.
+@onready var _sky_layers: OptionButton = %PhotoSkyLayers
+## Adjusts the heading of the preview scenery.
+@onready var _sky_rotation: HSlider = %SkyRotation
+## Displays the current preview heading offset.
+@onready var _sky_heading: Label = %SkyRotationLabel
+## Runs local layer motion during a paused photo session.
+@onready var _live_sky: CheckButton = %LiveSky
 ## Lists weather presets available in the current stage.
 @onready var _weather: OptionButton = %PhotoWeather
 ## Sets the local solar time of the shot.
@@ -197,6 +207,8 @@ func _ready() -> void:
 		slider.value_changed.connect(func(_value: float) -> void: _apply_radial_effect())
 	_vignette.value_changed.connect(func(_value: float) -> void: _update_canvas_visibility())
 	_weather.item_selected.connect(func(_index: int) -> void: _apply_weather_preview())
+	_sky_layers.item_selected.connect(func(_index: int) -> void: _preview_scenery())
+	_sky_rotation.value_changed.connect(func(_value: float) -> void: _preview_scenery())
 	_weather_hour.value_changed.connect(func(_value: float) -> void: _apply_weather_preview())
 	_sun_east.value_changed.connect(func(_value: float) -> void: _apply_weather_preview())
 	(%ResetPhotoSettings as Button).pressed.connect(_reset_photo_settings)
@@ -305,6 +317,8 @@ func _restore_photo_state(detaching: bool = false) -> void:
 	_restore_isolation_layers()
 	if is_instance_valid(_weather_system):
 		_weather_system.set_photo_weather(-1.0, 0.0, &"", _gameplay_camera)
+		if _weather_system.get_photo_cycle():
+			_weather_system.get_photo_cycle().clear_photo_skybox()
 	_weather_system = null
 	_capture_generation += 1
 	_capture_pending = false
@@ -320,6 +334,8 @@ func _restore_photo_state(detaching: bool = false) -> void:
 		_frame_stepping = false
 	get_viewport().canvas_cull_mask = _canvas_mask
 	if is_instance_valid(_effect_rig):
+		if _effect_rig.has_method("update_photo_water"):
+			_effect_rig.call("update_photo_water", null if detaching else _gameplay_camera)
 		_effect_rig.call("set_photo_screen_effects", 1, true, true, true)
 	_effect_rig = null
 	for modifier: CameraAngleOverlay3D in _quill_modifiers:
@@ -454,6 +470,8 @@ func _process(delta: float) -> void:
 		var origin: Vector3 = _online_player.global_position
 		var offset: Vector3 = _camera.global_position - origin
 		_camera.global_position = origin + offset.limit_length(online_camera_radius)
+	if is_instance_valid(_effect_rig) and _effect_rig.has_method("update_photo_water"):
+		_effect_rig.call("update_photo_water", _camera)
 	_player_panel.update_camera_gaze()
 	if _player_isolated:
 		_sync_player_matte()
@@ -462,10 +480,25 @@ func _process(delta: float) -> void:
 			if is_instance_valid(modifier):
 				modifier.refresh_photo_view(delta)
 	if is_instance_valid(_weather_system):
-		_weather_system.update_photo_rain_camera(_camera)
+		_weather_system.update_photo_precipitation_camera(_camera)
+		if _sky_controls.visible and _live_sky.button_pressed and not _capture_pending and get_tree().paused:
+			_weather_system.get_photo_cycle().advance_photo_skybox(delta)
+
+
+func _preview_scenery() -> void:
+	if not is_instance_valid(_weather_system) or not _sky_controls.visible:
+		return
+	var selection: int = _sky_layers.selected
+	var solo: int = int(_sky_layers.get_selected_metadata()) if selection >= 2 else -1
+	_sky_heading.text = "Sky rotation  %d°" % roundi(_sky_rotation.value)
+	_weather_system.get_photo_cycle().set_skybox_preview(selection != 1, _sky_rotation.value, solo)
 
 
 func _setup_weather(online: bool) -> void:
+	_sky_controls.hide()
+	_sky_layers.clear()
+	_sky_rotation.set_value_no_signal(0.0)
+	_live_sky.set_pressed_no_signal(false)
 	_weather_system = null
 	_weather.clear()
 	_weather.add_item("Stage Weather")
@@ -485,11 +518,24 @@ func _setup_weather(online: bool) -> void:
 	if _weather.disabled:
 		return
 	var cycle: DayNightCycle = _weather_system.get_photo_cycle()
+	cycle.clear_photo_skybox()
+	if cycle.skybox_profile:
+		_sky_layers.add_item("All active layers")
+		_sky_layers.add_item("Hide scenery")
+		for i in cycle.skybox_profile.layers.size():
+			var layer = cycle.skybox_profile.layers[i]
+			if layer and layer.texture:
+				_sky_layers.add_item("Solo · " + (layer.resource_name if layer.resource_name else "Layer %d" % (i + 1)))
+				_sky_layers.set_item_metadata(_sky_layers.item_count - 1, i)
+		_sky_layers.select(0)
+		_sky_controls.show()
+		_preview_scenery()
 	_weather_hour.set_value_no_signal(cycle.time_of_day_hours)
 	_sun_east.set_value_no_signal(cycle.sun_path_azimuth_degrees)
 	_sun_east.editable = cycle.time_controls_celestial_motion
 	for preset: Dictionary in _weather_system.get_terminal_weather_state().get("presets", []):
 		_weather.add_item(preset["name"])
+		_weather.get_popup().set_item_tooltip(_weather.item_count - 1, preset.get("description", ""))
 		_weather.set_item_metadata(_weather.item_count - 1, StringName(preset["id"]))
 	_weather.disabled = _weather.item_count < 2
 	_update_weather_labels()
@@ -506,7 +552,7 @@ func _apply_weather_preview() -> void:
 		return
 	_weather_edited = true
 	_update_weather_labels()
-	_weather_system.set_photo_weather(wrapf(_weather_hour.value, 0.0, 24.0), _sun_east.value, _weather.get_selected_metadata(), _camera if _weather.selected > 0 else _gameplay_camera)
+	_weather_system.set_photo_weather(wrapf(_weather_hour.value, 0.0, 24.0), _sun_east.value, _weather.get_selected_metadata(), _camera)
 	_set_filter(_filter.selected)
 
 

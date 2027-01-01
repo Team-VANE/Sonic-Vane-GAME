@@ -16,7 +16,7 @@ class_name CameraFlare3D
 @export_range(0.0, 2.0, 0.01) var intensity: float = 1.0
 ## Light energy required for full intensity when the source is a Light3D.
 @export_range(0.001, 16.0, 0.01) var full_intensity_light_energy: float = 1.0
-## Optional day-night cycle supplying overcast attenuation during weather transitions.
+## Optional day-night cycle supplying overcast attenuation and directional skybox occlusion.
 @export_node_path("Node") var weather_cycle_path: NodePath
 
 @export_group("Visibility")
@@ -160,11 +160,20 @@ func _process(delta: float) -> void:
 	_update_view()
 	var clear_weight: float = _obstruction_visibility if obstruction_enabled else 1.0
 	var target: float = _view_weight * clear_weight * _get_source_intensity()
+	var sky_visibility: float = 1.0
+	if directional and not weather_cycle_path.is_empty():
+		var cycle: Node = get_node_or_null(weather_cycle_path)
+		if cycle and cycle.has_method("get_skybox_flare_visibility"):
+			sky_visibility = cycle.call("get_skybox_flare_visibility", _source_direction)
+			target *= sky_visibility
 	var duration: float = fade_in_seconds if target > _visibility else fade_out_seconds
 	_visibility = move_toward(_visibility, target, maxf(delta, 0.0) / maxf(duration, 0.001))
 	var bleach_target: float = _visibility * _bleach_weight if bleach_enabled else 0.0
 	var bleach_duration: float = fade_in_seconds if bleach_target > _bleach_visibility else fade_out_seconds
 	_bleach_visibility = move_toward(_bleach_visibility, bleach_target, maxf(delta, 0.0) / maxf(bleach_duration, 0.001))
+	if sky_visibility <= 0.0001:
+		_visibility = 0.0
+		_bleach_visibility = 0.0
 	_glow.visible = _visibility > 0.0001
 	_bleach.visible = _bleach_visibility > 0.0001
 	_bleach_disc.visible = _bleach.visible and bleach_disc_enabled

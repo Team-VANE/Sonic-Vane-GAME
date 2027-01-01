@@ -5,6 +5,7 @@ import gpu
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
 
+from . import pulley_preview
 from .camera_preview import box_corners, marker_world, ring_lines
 from .checkpoint_preview import EDGES
 from .spring_preview import MARKER_FIELD_KEY
@@ -23,7 +24,7 @@ TRAVERSAL_BOXES = {
     "dash_panel": ((0, 0, 0.2), (5, 5, 1)),
     "rail_booster": ((0.1, 0, 0.9293544), (7, 6, 3)),
 }
-TRAVERSAL_GUIDES = TRAVERSAL_BOXES.keys() | {"spring", "vault_bar", "bumper", "fan"}
+TRAVERSAL_GUIDES = TRAVERSAL_BOXES.keys() | {"pulley", "tightrope", "spring", "vault_bar", "bumper", "fan"}
 KINDS = {"goal_ring", "collection_item", "race_start", "homing_target", "gravity_modifier", "surface_behavior"} | VOLUME_COLORS.keys()
 AXES = tuple(Vector(axis) for axis in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
 
@@ -103,6 +104,53 @@ def traversal_bounds(placement, origin, rotation):
     return box_corners(origin + rotation @ (Vector(offset) * size), rotation, Vector(dimensions) * (0.5 * size)), EDGES
 
 
+def sync_tightrope(p, _context=None):
+    obj = p.id_data
+    if p.kind != "tightrope" or obj.type != "MESH" or not obj.is_editable or obj.mode != "OBJECT":
+        return
+    mesh = obj.data
+    if "tightrope_offset" not in mesh.attributes or mesh.get("tightrope_span") == p.tightrope_span:
+        return
+    if mesh.users > 1 or not mesh.is_editable:
+        obj.data = mesh.copy()
+        mesh = obj.data
+    offsets = mesh.attributes["tightrope_offset"].data
+    for vertex in mesh.vertices:
+        offset = offsets[vertex.index].vector
+        vertex.co.x = offset.x + offset.y * p.tightrope_span
+    mesh["tightrope_span"] = p.tightrope_span
+    mesh.update()
+
+
+def tightrope_guides(p, origin, rotation):
+    axes = tuple(rotation @ axis for axis in AXES)
+    half = Vector((p.tightrope_span, p.tightrope_catch_width, p.tightrope_catch_width)) * 0.5
+    corners = box_corners(origin, rotation, half)
+    yield [corners[i] for edge in EDGES for i in edge], (1, 0.72, 0.12, 1) if p.tightrope_active else (0.5, 0.5, 0.5, 1)
+    if p.tightrope_homing_enabled:
+        pairs = max(0, int((p.tightrope_span / p.tightrope_target_spacing - 1) * 0.5))
+        step = p.tightrope_span / (2 * pairs + 1)
+        points = []
+        for i in range(-pairs, pairs + 1):
+            points.extend(ring_lines(origin + axes[0] * (i * step), min(0.45, step * 0.3), axes))
+        yield points, (0.15, 0.88, 1, 1)
+    if p.tightrope_filter_entry:
+        x, y, z = axes if p.tightrope_entry_space == "local" else AXES
+        for allowed, direction in zip(p.tightrope_allowed_directions, (x, -x, z, -z, -y, y)):
+            distance = min(size / abs(axis.dot(direction)) for size, axis in zip(half, axes)
+                           if abs(axis.dot(direction)) > 1e-5)
+            tip = origin - direction * (distance + 0.3)
+            side = direction.orthogonal().normalized()
+            if allowed:
+                yield pulley_preview.arrow(tip - direction * 2, tip, side), (0.18, 1, 0.3, 1)
+            else:
+                yield [tip - side * 0.6, tip + side * 0.6, tip, tip - direction], (1, 0.1, 0.08, 1)
+    if p.tightrope_aim == "local_direction":
+        direction = rotation @ Vector(p.tightrope_local_direction).normalized()
+        if direction.length_squared:
+            yield pulley_preview.arrow(origin, origin + direction * 5, direction.orthogonal().normalized()), (0.84, 0.34, 1, 1)
+
+
 def draw():
     context = bpy.context
     obj = context.object
@@ -130,7 +178,13 @@ def draw():
     shader.bind()
     cyan = (0.22, 0.75, 0.95, 1.0)
     amber = (1.0, 0.62, 0.20, 1.0)
-    if kind in TRAVERSAL_GUIDES:
+    if kind == "tightrope":
+        for points, color in tightrope_guides(placement, origin, rotation):
+            draw_lines(shader, points, color)
+    elif kind == "pulley":
+        for points, color in pulley_preview.guides(placement, origin, rotation):
+            draw_lines(shader, points, color)
+    elif kind in TRAVERSAL_GUIDES:
         points, edges = traversal_bounds(placement, origin, rotation)
         draw_lines(shader, points, amber, edges)
     elif kind in VOLUME_COLORS:

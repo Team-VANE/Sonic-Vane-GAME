@@ -94,6 +94,28 @@ extends CharacterAction
 ## Volume where the inactive roll loop stops playback.
 @export var roll_loop_stop_volume_db: float = -80.0
 
+@export_subgroup("Terrain Pump")
+## Allows a timed uncurl as the surface curves into the direction of travel.
+@export var terrain_pump_enabled: bool = true
+## Minimum surface speed as a fraction of the character's run top speed.
+@export_range(0.01, 1.0, 0.01) var pump_min_speed_fraction: float = 0.12
+## Forward bend required to pump, in degrees.
+@export_range(0.5, 30.0, 0.5) var pump_bend_degrees: float = 2.0
+## Distance in collision radii over which previous changes in slope fade.
+@export_range(1.0, 64.0, 1.0) var pump_bend_distance: float = 18.0
+## Uncurl tolerance in gameplay seconds before or after a bend.
+@export_range(0.01, 0.5, 0.01) var pump_timing_window: float = 0.2
+## Minimum gameplay seconds between successful pumps.
+@export_range(0.0, 2.0, 0.05) var pump_cooldown: float = 0.45
+## Peak fraction of surface speed gained on a bend.
+@export_range(0.0, 0.5, 0.01) var pump_speed_fraction: float = 0.12
+## Maximum speed gain as a fraction of the character's run top speed.
+@export_range(0.0, 0.5, 0.00001) var pump_boost_limit_fraction: float = 1.0 / 12.0
+## Base combo score before repeated feat penalties.
+@export var pump_score: float = 250.0
+## Seconds added to an active combo by a successful pump.
+@export var pump_combo_time: float = 0.8
+
 @export_subgroup("Transitions")
 ## Roll-spindash lockout when rolling from skydive.
 @export var skydive_roll_spindash_lockout: float = 0.6
@@ -103,6 +125,15 @@ const SPINDASH_ROLL_DURATION: float = 0.7
 var spindash_roll_remaining: float = 0.0
 var routed_toggle_active: bool = false
 var _collision_uncurl_requested: bool = false
+var _roll_input_held: bool = false
+var _pump_release_frame: int = -1
+var _pump_sample_frame: int = -2
+var _pump_previous_normal: Vector3 = Vector3.ZERO
+var _pump_distance: float = 0.0
+var _pump_bend: float = 0.0
+var _pump_bend_age: float = INF
+var _pump_release_age: float = INF
+var _pump_cooldown_remaining: float = 0.0
 
 
 func _on_action_initialized() -> void:
@@ -122,6 +153,7 @@ func process_input_event(input_name: StringName, mode: ActionTrigger) -> bool:
 			return true
 		if routed_toggle_active:
 			routed_toggle_active = false
+			_pump_release_frame = Engine.get_physics_frames()
 			_set_rolling(false)
 			_clear_active_roll()
 		return true
@@ -187,6 +219,7 @@ func set_routed_toggle_active(toggle_active: bool, context: Dictionary = {}) -> 
 	if not routed_toggle_active:
 		return false
 	routed_toggle_active = false
+	_pump_release_frame = Engine.get_physics_frames()
 	_end_roll_if_active()
 	return true
 
@@ -264,7 +297,7 @@ func continuous_physics_update(_delta: float) -> void:
 		_end_roll_if_active()
 		return
 
-	var spindash_action = _get_spindash_action()
+	var spindash_action = owner_player._spindash_action
 	if spindash_action != null and spindash_action.is_charging:
 		_set_rolling(true)
 		return
@@ -281,16 +314,16 @@ func continuous_physics_update(_delta: float) -> void:
 		owner_player.has_method("is_surface_roll_forced")
 		and owner_player.is_surface_roll_forced()
 	)
-	var want_roll: bool = (
-		routed_toggle_active
-		or surface_forced
-		or (input_action != &"" and SettingsManager.is_gameplay_action_pressed(String(input_action)))
-	)
+	var was_held: bool = _roll_input_held
+	_roll_input_held = input_action != &"" and SettingsManager.is_gameplay_action_pressed(String(input_action))
+	var want_roll: bool = routed_toggle_active or surface_forced or _roll_input_held
 	if want_roll:
 		_collision_uncurl_requested = false
 
 	if is_rolling:
 		if not want_roll or not _can_continue_roll():
+			if was_held and not want_roll:
+				_pump_release_frame = Engine.get_physics_frames()
 			_set_rolling(false)
 	else:
 		if want_roll and _can_start_roll():
@@ -304,6 +337,67 @@ func continuous_physics_update(_delta: float) -> void:
 		if not bool(owner_player.get("attached")) and owner_player.has_method("note_airborne_roll_uncurl_attack"):
 			owner_player.call("note_airborne_roll_uncurl_attack")
 		_clear_active_roll()
+
+
+func _reset_pump() -> void:
+	_pump_previous_normal = Vector3.ZERO
+	_pump_bend = 0.0
+	_pump_bend_age = INF
+	_pump_release_age = INF
+
+
+func tick_pump_cooldown(delta: float) -> void:
+	_pump_cooldown_remaining = maxf(_pump_cooldown_remaining - delta, 0.0)
+
+
+func apply_terrain_pump(lateral: Vector3, normal: Vector3, motion_delta: float, timer_delta: float) -> Vector3:
+	if _pump_cooldown_remaining > 0.0:
+		return lateral
+	if not is_rolling and _pump_previous_normal == Vector3.ZERO:
+		return lateral
+	var frame: int = Engine.get_physics_frames()
+	if _pump_sample_frame != frame - 1:
+		_reset_pump()
+	_pump_sample_frame = frame
+	var speed: float = lateral.length()
+	var reference_speed: float = owner_player.run_top_speed
+	if speed < maxf(reference_speed * pump_min_speed_fraction, 0.01) or normal.is_zero_approx():
+		_reset_pump()
+		return lateral
+	if _pump_previous_normal == Vector3.ZERO:
+		if is_rolling:
+			_pump_previous_normal = normal
+			_pump_distance = maxf(owner_player.get_main_collision_world_radius(), 0.1) * pump_bend_distance
+		return lateral
+
+	_pump_release_age += timer_delta
+	_pump_bend_age += timer_delta
+	if not is_rolling and _pump_release_frame == frame:
+		_pump_release_age = 0.0
+	if (not is_rolling and _pump_release_age > pump_timing_window) or (is_rolling and is_finite(_pump_release_age)):
+		_reset_pump()
+		return lateral
+
+	# Signed forward curvature excludes steering on a constant plane and convex crests.
+	var direction: Vector3 = lateral / speed
+	var bend: float = (_pump_previous_normal - normal).dot(direction)
+	_pump_previous_normal = normal
+	var threshold: float = sin(deg_to_rad(pump_bend_degrees))
+	var retention: float = exp(-speed * motion_delta / _pump_distance)
+	_pump_bend = clampf(_pump_bend * retention + bend, 0.0, threshold * 2.0)
+	if bend > 0.0001 and _pump_bend >= threshold:
+		_pump_bend_age = 0.0
+	if is_rolling or _pump_bend_age > pump_timing_window:
+		return lateral
+
+	var timing: float = maxf(_pump_release_age, _pump_bend_age) / pump_timing_window
+	var full_gain: float = reference_speed * pump_boost_limit_fraction
+	var gain: float = minf(speed * pump_speed_fraction, full_gain) * lerpf(1.0, 0.5, timing)
+	_reset_pump()
+	_pump_cooldown_remaining = pump_cooldown
+	owner_player.register_combo_feat(&"terrain_pump", "Pumping", pump_score, pump_combo_time)
+	owner_player.play_launch_feedback(gain, full_gain)
+	return lateral + direction * gain
 
 
 func _can_start_roll() -> bool:
@@ -359,6 +453,8 @@ func _set_rolling(rolling_now: bool, action_transition: bool = false) -> void:
 			return
 	_collision_uncurl_requested = false
 	is_rolling = rolling_now
+	if not rolling_now:
+		_roll_input_held = false
 	_notify_roll_changed(is_rolling)
 
 
@@ -476,15 +572,8 @@ func _apply_skydive_roll_lockout(context: Dictionary = {}) -> void:
 
 func _notify_roll_changed(rolling_now: bool) -> void:
 	if rolling_now and owner_player.has_method("_trigger_anim_command"):
-		var spindash_action = _get_spindash_action()
+		var spindash_action = owner_player._spindash_action
 		if spindash_action == null or not spindash_action.is_charging:
 			owner_player.play_action_command_if_exists(&"roll")
 	if owner_player.has_method("_notify_buddy_leader_roll_changed"):
 		owner_player._notify_buddy_leader_roll_changed(rolling_now)
-
-
-func _get_spindash_action():
-	for a in owner_player._actions:
-		if a is SpindashAction:
-			return a
-	return null

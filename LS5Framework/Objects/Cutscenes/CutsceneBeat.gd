@@ -7,6 +7,7 @@ const DialogueSequence = preload("res://LS5Framework/Objects/Dialogue/DialogueSe
 enum Kind { CAMERA, PLAYER_MOVE, DIALOGUE, TRAVERSAL, ACTOR_MOVE, ACTOR_CUE, PLAYER_FACING }
 enum DialogueTiming { HOLD, FIXED }
 enum Motion { MOVE, JUMP, FLIGHT, DROP }
+enum Aim { FREE, ACTOR, MARKER, POINT }
 enum Space { DIRECTOR, WORLD, NODE, ACTOR, BONE, PATH }
 enum TraversalMode { WALK_TO_MARKER, FOLLOW_ROUTE, JUMP_TO_MARKER, JUMP_ALONG_ROUTE }
 enum TimeoutPolicy { CANCEL, CONTINUE }
@@ -23,6 +24,8 @@ enum TimeoutPolicy { CANCEL, CONTINUE }
 @export_range(0.0, 60.0, 0.001, "or_greater", "suffix:s") var ease_in_time: float = 0.0
 ## Seconds spent slowing to a stop at the destination. Zero ends at full speed.
 @export_range(0.0, 60.0, 0.001, "or_greater", "suffix:s") var ease_out_time: float = 0.0
+## Match incoming velocity, turn rate and lens speed from the preceding touching clip, then return to this path. Zero disables continuity.
+@export_range(0.0, 3.0, 0.01, "suffix:s") var momentum_time: float = 0.0
 ## Scene binding to a camera or player staging marker.
 @export var marker: StringName
 ## Pose relative to the bound marker, or to the director when no marker is selected.
@@ -91,6 +94,22 @@ enum TimeoutPolicy { CANCEL, CONTINUE }
 @export var override_fov: bool = false
 ## Vertical field of view at the end of this shot.
 @export_range(1.0, 179.0, 0.1, "suffix:deg") var fov: float = 65.0
+@export_group("Camera targeting")
+## Aim at a moving actor, a scene marker or a fixed world point. Free uses the authored rotation.
+@export var aim: Aim = Aim.FREE
+## Bound role to follow, including player and buddy.
+@export var aim_role: StringName = &"player"
+## Marker binding to follow independently of the shot position.
+@export var aim_marker: StringName
+## Absolute target for World point, or target-local displacement for an actor or marker.
+@export var aim_offset: Vector3 = Vector3.ZERO
+## Rotation weight from the authored view to the target.
+@export_range(0.0, 1.0, 0.01) var aim_strength: float = 1.0
+## Seconds to engage tracking at the start of a timed shot.
+@export_range(0.0, 60.0, 0.01, "suffix:s") var aim_in: float = 0.0
+## Seconds to release tracking before the shot ends. Zero holds until the next shot.
+@export_range(0.0, 60.0, 0.01, "suffix:s") var aim_out: float = 0.0
+@export_group("")
 ## Dialogue content played by this beat.
 @export var dialogue: DialogueSequence
 ## Holds the timeline until dialogue ends or uses a fixed timeline window.
@@ -171,6 +190,10 @@ func motion_path(from: Transform3D, to: Vector3, frame: Basis) -> PackedVector3A
 
 
 func motion_fraction(elapsed: float, times: Vector2) -> float:
+	if elapsed >= duration:
+		return 1.0
+	if elapsed <= 0.0:
+		return 0.0
 	var area: float = duration - (times.x + times.y) * 0.5
 	if elapsed < times.x:
 		return elapsed * elapsed / (2.0 * times.x * area)

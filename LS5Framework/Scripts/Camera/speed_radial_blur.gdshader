@@ -15,8 +15,11 @@ uniform float speed_line_spawn_rate : hint_range(0.1, 20.0) = 8.0;
 uniform float speed_line_lifetime_fraction : hint_range(0.05, 0.95) = 0.75;
 uniform float speed_line_width : hint_range(0.005, 0.25) = 0.012;
 uniform float speed_line_length : hint_range(0.05, 0.9) = 0.5;
+uniform vec3 line_pulse = vec3(0.0);
 uniform float viewport_aspect = 1.7777778;
 uniform float time_offset = 0.0;
+uniform float line_time = 0.0;
+uniform float line_speed_gain = 0.0;
 uniform sampler2D SCREEN_TEXTURE : hint_screen_texture, filter_linear;
 uniform bool photo_lines_enabled = true;
 uniform bool photo_blur_enabled = true;
@@ -69,7 +72,7 @@ float get_speed_line_mask(vec2 radial_uv, float time_value) {
 	float lane_center = (lane_index + lane_jitter) / lane_count;
 	float lane_distance = abs(edge_coordinate - lane_center) * lane_count;
 	float lane_width_variation = mix(0.35, 2.15, random_lane_value(event_seed + 11.7));
-	float lane_width = speed_line_width * lane_width_variation;
+	float lane_width = speed_line_width * lane_width_variation * (1.0 + line_pulse.z);
 	float lane_feather = max(lane_width * 0.65, 0.002);
 	float lane_mask = 1.0 - smoothstep(
 		lane_width,
@@ -80,13 +83,16 @@ float get_speed_line_mask(vec2 radial_uv, float time_value) {
 	float distance_to_edge = clamp(1.0 / max(boundary_scale, 0.00001), 0.0, 1.0);
 	float length_variation = mix(0.55, 1.35, random_lane_value(event_seed + 17.9));
 	float streak_length = clamp(speed_line_length * length_variation, 0.08, 0.88);
-	float streak_tip = 1.0 - streak_length;
+	float streak_tip = (1.0 - streak_length) * (1.0 - line_pulse.y);
+	streak_length = 1.0 - streak_tip;
 	float tip_feather = mix(0.008, 0.04, random_lane_value(event_seed + 29.5));
 	float streak_mask = smoothstep(streak_tip, streak_tip + tip_feather, distance_to_edge);
 	float streak_progress = clamp((distance_to_edge - streak_tip) / max(streak_length, 0.001), 0.0, 1.0);
 	float life_progress = clamp(spawn_age / max(lifetime, 0.001), 0.0, 1.0);
 	float rapid_growth = mix(0.82, 1.0, smoothstep(0.0, 0.18, life_progress));
 	float outward_weight = mix(0.22, 1.0, streak_progress) * rapid_growth;
+	float highlight = 1.0 - smoothstep(0.0, 0.42, abs(streak_progress - life_progress));
+	outward_weight += highlight * min(line_speed_gain, 0.65);
 	float brightness_variation = mix(0.58, 1.0, random_lane_value(event_seed + 41.3));
 	return lane_mask * streak_mask * outward_weight * brightness_variation * spawn_envelope;
 }
@@ -107,7 +113,7 @@ void fragment() {
 	);
 
 	float active_intensity = max(intensity, 0.0);
-	float line_intensity = manual_intensity.x >= 0.0 ? manual_intensity.x : active_intensity;
+	float line_intensity = manual_intensity.x >= 0.0 ? manual_intensity.x : active_intensity + line_pulse.x;
 	active_intensity = manual_intensity.y >= 0.0 ? manual_intensity.y : active_intensity;
 	float blur_distance = photo_blur_enabled ? max_blur_radius * active_intensity * pulse : 0.0;
 	vec2 half_pixel = SCREEN_PIXEL_SIZE * 0.5;
@@ -146,7 +152,7 @@ void fragment() {
 		blurred_color = mix(blurred_color, chromatic_color, chromatic_mix);
 	}
 
-	float speed_line_mask = photo_lines_enabled ? get_speed_line_mask(radial_uv, time_offset) : 0.0;
+	float speed_line_mask = photo_lines_enabled ? get_speed_line_mask(radial_uv, line_time) : 0.0;
 	float speed_line_strength = clamp(
 		speed_line_mask * speed_line_opacity * line_intensity,
 		0.0,

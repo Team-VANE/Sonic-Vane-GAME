@@ -3,6 +3,54 @@ extends RefCounted
 
 const Beat = preload("res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd")
 
+# Match the incoming tangent and fade the correction to zero with zero end slope.
+class Momentum:
+	var duration: float
+	var start: Transform3D
+	var velocity: Vector3
+	var spin: Quaternion
+	var interval: float
+	var lens_speed: float
+	var correction: Vector3
+	var turn: Quaternion
+	var zoom: float
+	var step: float
+
+	func _init(source: Animation, pair: Vector2i, lens_track: int, parent: Transform3D, beat: Beat, previous_duration: float) -> void:
+		duration = minf(beat.momentum_time, beat.duration)
+		interval = minf(0.01, previous_duration * 0.5)
+		var before: float = beat.start - interval
+		start = parent * Transform3D(Basis(source.rotation_track_interpolate(pair.y, beat.start)), source.position_track_interpolate(pair.x, beat.start))
+		var prior: Transform3D = parent * Transform3D(Basis(source.rotation_track_interpolate(pair.y, before)), source.position_track_interpolate(pair.x, before))
+		velocity = (start.origin - prior.origin) / interval
+		spin = (start.basis.get_rotation_quaternion() * prior.basis.get_rotation_quaternion().inverse()).normalized()
+		if lens_track >= 0:
+			lens_speed = (float(source.value_track_interpolate(lens_track, beat.start)) - float(source.value_track_interpolate(lens_track, before))) / interval
+
+	# Normalize at the first baked key so the first linear interval retains the incoming speed.
+	func weight(t: float, spacing: float) -> float:
+		if t >= duration or spacing >= duration:
+			return 0.0
+		return t * pow((duration - t) / (duration - spacing), 2.0)
+
+	func apply(world: Transform3D, t: float, index: int) -> Transform3D:
+		if not index or t >= duration:
+			return world
+		if index == 1:
+			step = t
+			correction = velocity - (world.origin - start.origin) / t
+			var expected: Quaternion = Quaternion.IDENTITY.slerp(spin, t / interval) * start.basis.get_rotation_quaternion()
+			turn = expected * world.basis.get_rotation_quaternion().inverse()
+			turn = turn.normalized()
+		var amount: float = weight(t, step)
+		world.origin += correction * amount
+		world.basis = Basis(Quaternion.IDENTITY.slerp(turn, amount / step).normalized()) * world.basis
+		return world
+
+	func sample_count(seconds: float) -> int:
+		return clampi(ceili(seconds * maxf(60.0, 12.0 / duration)), 24, 3600)
+
+
 var animation: Animation
 var tracks: Dictionary = {}
 ## Reference root for attachment targets and offsets.
@@ -143,7 +191,7 @@ func _reference(beat: Beat, node: Node3D, time: float, progress: float) -> Trans
 	return frame
 
 
-func bake(beat: Beat, subject: Node3D, start: Transform3D, incoming: Vector3) -> Transform3D:
+func bake(beat: Beat, subject: Node3D, start: Transform3D, incoming: Vector3, momentum: Momentum = null) -> Transform3D:
 	var node: Node3D = target(director, beat)
 	var pair: Vector2i = tracks[subject]
 	var parent: Transform3D = subject.get_parent_node_3d().global_transform
@@ -160,6 +208,8 @@ func bake(beat: Beat, subject: Node3D, start: Transform3D, incoming: Vector3) ->
 	var times: Vector2 = beat.easing_times()
 	var points: PackedVector3Array = beat.motion_path(from, to.origin, director.global_basis)
 	var count: int = clampi(ceili(beat.duration * 60.0), 2, 3600) if beat.duration > 0.0 else 0
+	if momentum:
+		count = momentum.sample_count(beat.duration)
 	var previous: Transform3D = first
 	var samples: PackedVector3Array = []
 	var reference_velocity: Vector3 = Vector3.ZERO
@@ -190,6 +240,8 @@ func bake(beat: Beat, subject: Node3D, start: Transform3D, incoming: Vector3) ->
 		world.origin += points[0].bezier_interpolate(points[1], points[2], points[3], u) - from.origin.lerp(to.origin, u)
 		if count:
 			world.origin += incoming * elapsed * pow(1.0 - elapsed / beat.duration, 2.0)
+		if momentum:
+			world = momentum.apply(world, elapsed, i)
 		if not i and beat.start > 0.0 and not world.is_equal_approx(from):
 			for track: int in [pair.x, pair.y]:
 				var key: int = animation.track_get_key_count(track) - 1

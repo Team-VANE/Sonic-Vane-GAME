@@ -41,6 +41,7 @@ rgb_mask = ExtResource("13_spin_mask")
 
 [resource]
 script = ExtResource("5_i74mw")
+pulley_model_offset = Vector3(-0.117, 1.14, 0.045)
 default_primary_color = Color(0, 0.25521097, 0.61859804, 1)
 default_secondary_color = Color(0.92, 0.08, 0.08, 1)
 trick_name_backflip = "Backflip"

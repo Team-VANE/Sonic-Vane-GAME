@@ -2,11 +2,15 @@
 extends Resource
 class_name DynamicWeatherPreset
 
+const SnowProfile = preload("../Snow/SnowProfile.gd")
+
 @export_group("Identity")
 ## Stable identifier used by transitions, saves, and multiplayer synchronization.
 @export var preset_id: StringName = &"weather"
 ## Editor-facing name for this combined weather state.
 @export var display_name: String = "Weather"
+## Context shown in weather selection menus.
+@export var description: String = ""
 ## Tags exposed to optional weather extensions such as snow, wind debris, or lightning.
 @export var feature_tags: Array[StringName] = []
 
@@ -15,6 +19,8 @@ class_name DynamicWeatherPreset
 @export var sky_weather: DayNightWeather
 ## Rain appearance and audio settings applied when precipitation support is enabled.
 @export var rain_profile: RainProfile
+## Snowfall and wind settings. Empty profiles fade snowfall out.
+@export var snow_profile: SnowProfile
 ## Additional data available to optional weather-system extensions.
 @export var extension_data: Dictionary = {}
 

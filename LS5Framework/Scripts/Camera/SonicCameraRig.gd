@@ -360,6 +360,20 @@ var _distance_target: float                  # internal zoom target
 ## Smoothing speed for FOV blending (per second, 0 = instant).
 @export var speed_fov_smooth: float = 6.0
 
+@export_group("Pumping Feedback")
+## Duration of the FOV and speed-line pulse after a successful pump.
+@export_range(0.05, 1.0, 0.01, "suffix:s") var pump_feedback_duration: float = 0.36
+## Peak FOV increase during a pump.
+@export_range(0.0, 30.0, 0.1, "suffix:°") var pump_fov_offset: float = 9.0
+## Additional screen-edge line intensity at the pulse peak.
+@export_range(0.0, 3.0, 0.05) var pump_line_intensity: float = 1.4
+## Peak speed-line width relative to normal during ability boosts. One preserves normal width.
+@export_range(1.0, 4.0, 0.05) var pump_line_width_multiplier: float = 2.0
+## Peak outward streak speed during ability boosts. One disables the speed pulse.
+@export_range(1.0, 3.0, 0.05) var pump_line_speed_multiplier: float = 1.5
+## Fraction by which the clear center of the speed lines contracts.
+@export_range(0.0, 0.8, 0.01) var pump_line_vignette_shrink: float = 0.38
+
 @export_group("Landing Feedback")
 ## Duration of landing roll FOV and hard-landing shake feedback.
 @export_range(0.05, 2.0, 0.01, "suffix:s") var landing_feedback_duration: float = 0.58
@@ -429,9 +443,6 @@ var _distance_target: float                  # internal zoom target
 @export var underwater_effect_enabled: bool = true
 ## Packed scene for the UnderwaterEffect CanvasLayer (UnderwaterEffect.tscn).
 @export var underwater_effect_scene: PackedScene
-## Node path to the Area3D water detector child on SonicCamera.
-@export var camera_water_detector: NodePath = ^"CameraYawRig/CameraPitchRig/SonicCamera/CameraWaterDetector"
-
 @export_group("Camera Water Audio")
 ## Enable camera water entry, exit, and underwater loop sounds.
 @export var camera_water_audio_enabled: bool = true
@@ -536,6 +547,9 @@ var _speed_fov_current: float = 0.0
 var _landing_feedback_remaining: float = 0.0
 var _landing_feedback_elapsed: float = 0.0
 var _landing_fov_peak: float = 0.0
+const BOOST_FADE_END: float = 1.2
+var _pump_feedback_remaining: float = 0.0
+var _pump_feedback_strength: float = 1.0
 var _landing_fov_applied: float = 0.0
 var _landing_shake_peak: float = 0.0
 var _speed_fov_weight: float = 0.0
@@ -610,12 +624,14 @@ var _inverted_attachment_detection_timer: float = 0.0
 var _inverted_attachment_transition_consumed: bool = false
 
 # Underwater effect state
-var _camera_water_volume_count: int = 0
-var _camera_precise_water_volumes: Dictionary = {}
+var _photo_water_active: bool = false
+var _water_visual_active: bool = false
+var _water_visual_tint: Variant = null
+var _water_absorption: bool = false
+var _water_listener_active: bool = false
 var _camera_in_water: bool = false
 var _underwater_effect: Node = null
 var _speed_radial_blur_effect: Node = null
-var _camera_water_detector_node: Area3D = null
 var _camera_water_one_shot_player: AudioStreamPlayer = null
 var _camera_water_loop_player: AudioStreamPlayer = null
 var _camera_water_loop_target_db: float = -80.0
@@ -730,13 +746,6 @@ func _ready() -> void:
 
 
 func _setup_underwater_effect() -> void:
-	if camera_water_detector != NodePath(""):
-		_camera_water_detector_node = get_node_or_null(camera_water_detector) as Area3D
-	if _camera_water_detector_node != null:
-		if not _camera_water_detector_node.area_entered.is_connected(_on_camera_water_area_entered):
-			_camera_water_detector_node.area_entered.connect(_on_camera_water_area_entered)
-		if not _camera_water_detector_node.area_exited.is_connected(_on_camera_water_area_exited):
-			_camera_water_detector_node.area_exited.connect(_on_camera_water_area_exited)
 	if not underwater_effect_enabled:
 		return
 	if underwater_effect_scene != null:
@@ -747,7 +756,7 @@ func _setup_underwater_effect() -> void:
 
 
 func _queue_water_graphics_refresh() -> void:
-	_refresh_precise_camera_water.call_deferred()
+	_refresh_camera_water.call_deferred()
 
 
 func set_photo_screen_effects(mask: int, water: bool, lines: bool, blur: bool) -> void:
@@ -794,50 +803,6 @@ func _setup_camera_water_audio() -> void:
 		_camera_water_loop_player.set("parameters/looping", true)
 
 
-func _on_camera_water_area_entered(area: Area3D) -> void:
-	if area.get_parent() and area.get_parent().has_method("contains_water_point"):
-		return
-	_enter_camera_water(area)
-
-
-func _enter_camera_water(area: Area3D) -> void:
-	if not area.is_in_group("water"):
-		return
-	var was_in_water: bool = _camera_water_volume_count > 0
-	_camera_water_volume_count += 1
-	_camera_in_water = true
-	if not was_in_water:
-		_play_camera_water_one_shot(camera_water_entry_stream)
-		_set_camera_water_loop_active(true)
-	if _underwater_effect != null:
-		if _underwater_effect.has_method("set_underwater"):
-			_underwater_effect.call("set_underwater", true)
-		var volume: Node = area.get_parent()
-		if volume != null and volume.get("override_tint") and _underwater_effect.has_method("set_tint_override"):
-			_underwater_effect.call("set_tint_override", volume.get("tint_color_override"))
-
-
-func _on_camera_water_area_exited(area: Area3D) -> void:
-	if area.get_parent() and area.get_parent().has_method("contains_water_point"):
-		return
-	_exit_camera_water(area)
-
-
-func _exit_camera_water(area: Area3D) -> void:
-	if not area.is_in_group("water"):
-		return
-	_camera_water_volume_count = max(_camera_water_volume_count - 1, 0)
-	if _camera_water_volume_count <= 0:
-		_camera_in_water = false
-		_play_camera_water_one_shot(camera_water_exit_stream)
-		_set_camera_water_loop_active(false)
-		if _underwater_effect != null:
-			if _underwater_effect.has_method("set_underwater"):
-				_underwater_effect.call("set_underwater", false)
-			if _underwater_effect.has_method("clear_tint_override"):
-				_underwater_effect.call("clear_tint_override")
-
-
 func _play_camera_water_one_shot(stream: AudioStream) -> void:
 	if not camera_water_audio_enabled:
 		return
@@ -849,41 +814,53 @@ func _play_camera_water_one_shot(stream: AudioStream) -> void:
 	_camera_water_one_shot_player.play()
 
 
-func _refresh_precise_camera_water() -> void:
-	if not is_instance_valid(_camera_water_detector_node):
+func _refresh_camera_water() -> void:
+	if _photo_water_active:
 		return
-	var inside: Dictionary = {}
-	var point: Vector3 = camera.global_position if is_instance_valid(camera) else _camera_water_detector_node.global_position
-	for area: Area3D in _camera_water_detector_node.get_overlapping_areas():
-		var volume: Node = area.get_parent()
-		if area.is_in_group("water") and volume and volume.has_method("contains_water_point"):
-			if volume.call("contains_water_point", point):
-				inside[area.get_instance_id()] = area
-	for id: int in inside:
-		if not _camera_precise_water_volumes.has(id):
-			_enter_camera_water(inside[id])
-	for id: int in _camera_precise_water_volumes:
-		if not inside.has(id):
-			var area: Area3D = _camera_precise_water_volumes[id]
-			if is_instance_valid(area):
-				_exit_camera_water(area)
-			else:
-				_camera_water_volume_count = maxi(_camera_water_volume_count - 1, 0)
-				if not _camera_water_volume_count:
-					_camera_in_water = false
-					_set_camera_water_loop_active(false)
-					if is_instance_valid(_underwater_effect):
-						_underwater_effect.call("set_underwater", false)
-						_underwater_effect.call("clear_tint_override")
-	_camera_precise_water_volumes = inside
-	if is_instance_valid(_underwater_effect) and _underwater_effect.has_method("set_depth_absorption_active"):
-		var absorption_active: bool = false
-		for area: Area3D in inside.values():
-			var volume: Node = area.get_parent()
-			if volume.has_method("is_depth_effect_active") and volume.call("is_depth_effect_active") and volume.get("underwater_depth_effect"):
-				absorption_active = true
-				break
-		_underwater_effect.call("set_depth_absorption_active", absorption_active)
+	var active: bool = is_instance_valid(camera) and camera.is_current()
+	var sample := CameraWaterState.sample(camera) if active else null
+	var wet: bool = active and sample.submerged
+	if wet != _camera_in_water:
+		_camera_in_water = wet
+		if active and _water_listener_active:
+			_play_camera_water_one_shot(camera_water_entry_stream if wet else camera_water_exit_stream)
+		_set_camera_water_loop_active(wet)
+	_water_listener_active = active
+	_apply_water_visuals(sample, false)
+
+
+func update_photo_water(source: Camera3D) -> void:
+	_photo_water_active = is_instance_valid(source) and source != camera
+	if is_instance_valid(source) and source.is_inside_tree():
+		var sample := CameraWaterState.sample(source)
+		if _camera_in_water != sample.submerged:
+			_camera_in_water = sample.submerged
+			_set_camera_water_loop_active(_camera_in_water)
+		_apply_water_visuals(sample, true)
+
+
+func _apply_water_visuals(sample: CameraWaterState.Sample, immediate: bool) -> void:
+	if not is_instance_valid(_underwater_effect):
+		return
+	var wet: bool = sample != null and sample.submerged
+	var tint: Variant = sample.tint if wet and sample.has_tint else null
+	var absorption: bool = wet and sample.absorption
+	if _water_visual_active != wet:
+		_water_visual_active = wet
+		if _underwater_effect.has_method("set_underwater"):
+			_underwater_effect.call("set_underwater", wet)
+	if _water_visual_tint != tint:
+		_water_visual_tint = tint
+		if tint != null and _underwater_effect.has_method("set_tint_override"):
+			_underwater_effect.call("set_tint_override", tint)
+		elif _underwater_effect.has_method("clear_tint_override"):
+			_underwater_effect.call("clear_tint_override")
+	if immediate and _underwater_effect is UnderwaterEffect:
+		_underwater_effect.snap_blend()
+	if _water_absorption != absorption or wet:
+		_water_absorption = absorption
+		if _underwater_effect.has_method("set_depth_absorption_active"):
+			_underwater_effect.call("set_depth_absorption_active", absorption)
 
 
 func _set_camera_water_loop_active(active: bool) -> void:
@@ -962,13 +939,13 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_refresh_precise_camera_water()
 	if render_rate_camera_updates:
 		_camera_look_strength = _render_look_strength_pending
 		_camera_mouse_strength = _render_mouse_strength_pending
 		_render_look_strength_pending = 0.0
 		_render_mouse_strength_pending = 0.0
 	_update_camera(delta, not render_rate_camera_updates)
+	_refresh_camera_water()
 	_render_input_orientation_dirty = false
 	_update_audio_listener()
 
@@ -1003,6 +980,7 @@ func _update_camera(delta: float, update_input: bool = true) -> void:
 	if not is_instance_valid(target) or camera == null or yaw_node == null or pitch_node == null:
 		_terrain_cutaway.reset()
 		_set_speed_radial_blur_intensity(0.0)
+		_clear_pump_feedback()
 		return
 
 	_auto_follow_interrupt_timer = max(_auto_follow_interrupt_timer - delta, 0.0)
@@ -1249,6 +1227,7 @@ func reset_camera_effects(reset_fov: bool = true, preserve_occupancy: bool = fal
 	_speed_fov_weight = 0.0
 	_speed_fov_current = _default_fov
 	_landing_feedback_remaining = 0.0
+	_clear_pump_feedback()
 	_landing_feedback_elapsed = 0.0
 	_landing_fov_peak = 0.0
 	_landing_fov_applied = 0.0
@@ -3108,12 +3087,45 @@ func _update_speed_fov(delta: float, constraint_active: bool) -> float:
 	return _speed_fov_current
 
 
+func play_pump_feedback(player: Node, strength: float = 1.0) -> void:
+	if target == player:
+		_pump_feedback_strength = clampf(strength, 0.0, 1.0)
+		_pump_feedback_remaining = pump_feedback_duration * BOOST_FADE_END
+
+
+func _clear_pump_feedback() -> void:
+	_pump_feedback_remaining = 0.0
+	if _speed_radial_blur_effect is SpeedRadialBlurEffect:
+		_speed_radial_blur_effect.set_line_pulse(Vector3.ZERO)
+
+
+func _step_pump_feedback(delta: float, suppressed: bool) -> float:
+	if _pump_feedback_remaining <= 0.0:
+		return 0.0
+	if suppressed:
+		_clear_pump_feedback()
+		return 0.0
+	_pump_feedback_remaining = maxf(_pump_feedback_remaining - delta, 0.0)
+	var progress: float = BOOST_FADE_END - _pump_feedback_remaining / pump_feedback_duration
+	var attack: float = smoothstep(0.0, 0.12, progress) * _pump_feedback_strength
+	var pulse: float = attack * (1.0 - smoothstep(0.12, BOOST_FADE_END, progress))
+	if _speed_radial_blur_effect is SpeedRadialBlurEffect:
+		var lines: Vector3 = Vector3(pump_line_intensity, pump_line_vignette_shrink, pump_line_width_multiplier - 1.0) * pulse
+		var speed_gain: float = (pump_line_speed_multiplier - 1.0) * pulse
+		_speed_radial_blur_effect.set_line_pulse(
+			lines if speed_radial_blur_enabled else Vector3.ZERO,
+			speed_gain if speed_radial_blur_enabled else 0.0
+		)
+	return pump_fov_offset * pulse if speed_fov_enabled else 0.0
+
+
 func play_landing_feedback(result: StringName, strength: float) -> void:
 	_landing_feedback_remaining = max(landing_feedback_duration, 0.05)
 	_landing_feedback_elapsed = 0.0
 	match result:
 		&"accepted":
 			_landing_fov_peak = landing_roll_accepted_fov
+			_landing_feedback_remaining *= BOOST_FADE_END
 		&"rejected":
 			_landing_fov_peak = -landing_roll_rejected_fov
 		&"hard_landing":
@@ -3130,7 +3142,7 @@ func play_landing_feedback(result: StringName, strength: float) -> void:
 func _step_landing_feedback(delta: float) -> Vector2:
 	if _landing_feedback_remaining <= 0.0:
 		return Vector2.ZERO
-	var weight: float = _landing_feedback_remaining / max(landing_feedback_duration, 0.05)
+	var weight: float = _landing_feedback_remaining / (_landing_feedback_remaining + _landing_feedback_elapsed)
 	_landing_feedback_elapsed += max(delta, 0.0)
 	_landing_feedback_remaining = max(_landing_feedback_remaining - max(delta, 0.0), 0.0)
 	var fade: float = weight * weight
@@ -3366,6 +3378,7 @@ func _update_transform(delta: float) -> void:
 	if suppress_speed:
 		speed_fov_value = _default_fov
 	var landing_feedback: Vector2 = _step_landing_feedback(delta)
+	speed_fov_value += _step_pump_feedback(delta, suppress_speed)
 	var speed_distance_offset: float = _update_speed_distance(delta, suppress_speed)
 	var speed_vertical_offset: float = _update_speed_vertical_offset(delta, suppress_speed)
 	_update_speed_radial_blur(suppress_speed)

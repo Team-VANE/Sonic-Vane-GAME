@@ -513,7 +513,7 @@ func _add_left_stick_trick_movement_row() -> OptionButton:
 	label.tooltip_text = "Selects how movement continues while the Left Stick is controlling trick rotation."
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var option: OptionButton = OptionButton.new()
-	option.tooltip_text = "Preserve Entry Momentum keeps the airborne velocity from when trick rotation began. Continuous Input uses the last gravity-horizontal movement direction at the previous stick strength."
+	option.tooltip_text = "Preserve Entry Momentum follows the current heading up to the entry speed. Continuous Input uses the previous direction and stick strength. Both retain normal air damping."
 	option.add_item("Preserve Entry Momentum", SettingsManager.LEFT_STICK_TRICK_MOVEMENT_PRESERVE_MOMENTUM)
 	option.add_item("Continuous Input", SettingsManager.LEFT_STICK_TRICK_MOVEMENT_LAST_INPUT)
 	var selected_index: int = option.get_item_index(SettingsManager.left_stick_trick_movement)

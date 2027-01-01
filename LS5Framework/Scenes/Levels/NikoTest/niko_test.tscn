@@ -5728,10 +5728,7 @@ show_in_game = true
 [node name="DamageTrigger" parent="." unique_id=58650469 instance=ExtResource("73_l23he")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.835854, -1.6765003, 363.31744)
 movement_traits = Array[ExtResource("77_5l7yj")]([])
-attachment_traits = Array[ExtResource("77_5l7yj")]([])
 hazard_traits = Array[ExtResource("74_anuua")]([SubResource("Resource_vhwvb")])
-visibility_traits = Array[ExtResource("77_5l7yj")]([])
-custom_traits = Array[ExtResource("77_5l7yj")]([])
 
 [node name="CollisionShape3D" parent="DamageTrigger" index="0"]
 shape = SubResource("BoxShape3D_vol7w")
@@ -5743,13 +5740,8 @@ show_in_game = true
 [node name="ForceRollTrigger" parent="." unique_id=638672991 instance=ExtResource("76_muffe")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.236151, -1.676506, 392.38254)
 enabled = true
-target_paths = Array[ExtResource("77_5l7yj")]([])
 behavior_priority = 0
 movement_traits = Array[ExtResource("77_5l7yj")]([SubResource("Resource_jpcak")])
-attachment_traits = Array[ExtResource("77_5l7yj")]([])
-hazard_traits = Array[ExtResource("77_5l7yj")]([])
-visibility_traits = Array[ExtResource("77_5l7yj")]([])
-custom_traits = Array[ExtResource("77_5l7yj")]([])
 
 [node name="CollisionShape3D" parent="ForceRollTrigger" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
@@ -5770,13 +5762,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.29936, -0.6765022, 423.2315
 [node name="ForceClingTrigger" parent="." unique_id=2035070072 instance=ExtResource("80_tt4we")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5862045, 17.613003, 443.4592)
 enabled = true
-target_paths = Array[ExtResource("77_5l7yj")]([])
 behavior_priority = 0
 movement_traits = Array[ExtResource("77_5l7yj")]([])
 attachment_traits = Array[ExtResource("81_jvpi5")]([SubResource("Resource_2btkb")])
-hazard_traits = Array[ExtResource("77_5l7yj")]([])
-visibility_traits = Array[ExtResource("77_5l7yj")]([])
-custom_traits = Array[ExtResource("77_5l7yj")]([])
 
 [node name="CollisionShape3D" parent="ForceClingTrigger" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.30249, 0.7570801)
@@ -5833,13 +5821,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4709473, 168.8728, 89.8826
 [node name="ForceClingTrigger2" parent="." unique_id=180881585 instance=ExtResource("80_tt4we")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1157.0886, 985.613, 443.4592)
 enabled = true
-target_paths = Array[ExtResource("77_5l7yj")]([])
 behavior_priority = 0
 movement_traits = Array[ExtResource("77_5l7yj")]([])
 attachment_traits = Array[ExtResource("81_jvpi5")]([SubResource("Resource_w402f")])
-hazard_traits = Array[ExtResource("77_5l7yj")]([])
-visibility_traits = Array[ExtResource("77_5l7yj")]([])
-custom_traits = Array[ExtResource("77_5l7yj")]([])
 
 [node name="CollisionShape3D" parent="ForceClingTrigger2" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.8010254, -132.0268, 42.60309)
@@ -5852,10 +5836,7 @@ mesh = SubResource("BoxMesh_krjiy")
 [node name="DeathTrigger" parent="." unique_id=1923896090 instance=ExtResource("75_2pldv")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.67688, -1.6765022, 377.62598)
 movement_traits = Array[ExtResource("77_5l7yj")]([])
-attachment_traits = Array[ExtResource("77_5l7yj")]([])
 hazard_traits = Array[ExtResource("74_anuua")]([SubResource("Resource_qcmj1")])
-visibility_traits = Array[ExtResource("77_5l7yj")]([])
-custom_traits = Array[ExtResource("77_5l7yj")]([])
 
 [node name="CollisionShape3D" parent="DeathTrigger" index="0"]
 shape = SubResource("BoxShape3D_6udsc")

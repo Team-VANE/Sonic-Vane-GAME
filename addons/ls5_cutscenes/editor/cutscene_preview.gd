@@ -33,6 +33,9 @@ var _draft_director: Node3D
 var _cast_rows: Array[Dictionary] = []
 var motion_paths_cache: Dictionary = {}
 var traversal_estimates: Dictionary[StringName, float] = {}
+var _camera_beats: Array[Beat] = []
+## Preview counterparts of actor and marker bindings for each targeted shot.
+var _aim_nodes: Dictionary[Beat, Node3D] = {}
 var _traversals: Array[Dictionary] = []
 var _starts_gameplay: bool = false
 var gameplay_active: bool = false
@@ -129,6 +132,8 @@ func update_draft(draft: SequenceData) -> void:
 	_motions.clear()
 	_speech.clear()
 	_traversals.clear()
+	_camera_beats.clear()
+	_aim_nodes.clear()
 	_starts_gameplay = ResourceDirector.starts_in_gameplay(draft, bool(_draft_director.get("gameplay_movement")))
 	traversal_estimates.clear()
 	var camera: Camera3D = _draft_director.get("shot_camera") as Camera3D
@@ -166,6 +171,23 @@ func update_draft(draft: SequenceData) -> void:
 			next_move[move] = boundary
 			boundary = move.start
 	for beat: Beat in ordered:
+		if beat.kind == Beat.Kind.CAMERA:
+			_camera_beats.append(beat)
+			var binding_node: Node3D
+			if beat.aim == Beat.Aim.MARKER:
+				binding_node = ResourceDirector.bound_marker(_draft_director, beat.aim_marker)
+			elif beat.aim == Beat.Aim.ACTOR:
+				if beat.aim_role == &"player":
+					_aim_nodes[beat] = _player if _player else _marker
+				else:
+					var paths: Dictionary = _draft_director.get("actor_paths")
+					binding_node = _draft_director.get_node_or_null(paths[beat.aim_role]) as Node3D if paths.has(beat.aim_role) else ResourceDirector.motion_actor(_draft_director, beat.aim_role)
+					if not binding_node and beat.aim_role == &"buddy":
+						_aim_nodes[beat] = _buddy
+			if binding_node and clone_director:
+				_aim_nodes[beat] = clone_director.get_node_or_null(_draft_director.get_path_to(binding_node)) as Node3D
+			if beat.aim in [Beat.Aim.MARKER, Beat.Aim.ACTOR] and not _aim_nodes.get(beat):
+				_add_row(beat.start, "%s · Camera target missing. Using authored rotation." % beat.id)
 		if beat.kind == Beat.Kind.ACTOR_CUE:
 			var binding: Dictionary = _settings.resolve_animation(beat.actor_role, beat.actor_cue) if not beat.actor_cue.is_empty() else _settings.resolve_animation(&"player", &"idle")
 			_add_motion(binding, beat.start)
@@ -245,6 +267,9 @@ func seek(time: float, audible: bool) -> void:
 		if cue.is_empty():
 			cue = _motions[mixer].front()
 		_sample(cue.sample, float(cue.get("hold", maxf(_time - float(cue.time), 0.0))))
+	var shot: Beat = ResourceDirector.active_shot(_camera_beats, _time)
+	if shot:
+		ResourceDirector.aim_camera(_shot, shot, _time, _aim_nodes.get(shot))
 	_sample_dialogue(audible)
 
 
@@ -253,6 +278,17 @@ func set_staging(enabled: bool) -> void:
 	var camera: Camera3D = _staging_camera if enabled else _shot
 	if camera:
 		camera.make_current()
+
+
+func target_point(beat: Beat) -> Variant:
+	if beat.aim == Beat.Aim.POINT:
+		return beat.aim_offset
+	var node: Node3D = _aim_nodes.get(beat)
+	return node.to_global(beat.aim_offset) if is_instance_valid(node) else null
+
+
+func get_shot_camera() -> Camera3D:
+	return _shot
 
 
 func get_staging_camera() -> Camera3D:

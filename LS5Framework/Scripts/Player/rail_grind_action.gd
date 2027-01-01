@@ -33,6 +33,30 @@ extends CharacterAction
 ## Fraction of normal grind friction when crouching in balance.
 @export_range(0.0, 1.0, 0.01) var rail_crouch_friction_scale: float = 0.25
 
+@export_subgroup("Movement/Rail Pump")
+## Enables timed crouch releases through upward rail bends.
+@export var rail_pump_enabled: bool = true
+## Minimum grind speed as a fraction of run top speed.
+@export_range(0.01, 1.0, 0.01) var rail_pump_min_speed_fraction: float = 0.12
+## Upward change in travel angle required to pump.
+@export_range(0.5, 30.0, 0.5) var rail_pump_bend_degrees: float = 2.0
+## Distance in collision radii over which earlier changes in slope fade.
+@export_range(1.0, 64.0, 1.0) var rail_pump_bend_distance: float = 18.0
+## Gameplay seconds allowed before or after compression.
+@export_range(0.01, 0.5, 0.01) var rail_pump_timing_window: float = 0.2
+## Minimum gameplay seconds between pumps on the same grind.
+@export_range(0.0, 2.0, 0.05) var rail_pump_cooldown: float = 0.45
+## Maximum fraction of current grind speed gained on release.
+@export_range(0.0, 0.5, 0.01) var rail_pump_speed_fraction: float = 0.21
+## Maximum gain as a fraction of run top speed.
+@export_range(0.0, 0.5, 0.00001) var rail_pump_limit_fraction: float = 0.14
+## Fraction of the bonus lost at full imbalance.
+@export_range(0.0, 1.0, 0.05) var rail_pump_balance_penalty: float = 0.5
+## Base combo score before repetition penalties.
+@export var rail_pump_score: float = 250.0
+## Seconds added to the combo timer by a successful rail pump.
+@export var rail_pump_combo_time: float = 0.8
+
 @export_subgroup("Movement/Brake")
 ## Speed removed per second while holding the rail brake.
 @export_range(0.0, 200.0, 0.5, "or_greater") var rail_brake_deceleration: float = 85.0

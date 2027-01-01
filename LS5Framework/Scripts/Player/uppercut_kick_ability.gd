@@ -47,6 +47,7 @@ var _first_press_up: Vector3 = Vector3.UP
 var _first_press_velocity: Vector3 = Vector3.ZERO
 var _first_press_source: StringName = &""
 var _first_press_jump_dash_used: bool = false
+var _first_press_water: bool = false
 
 
 func _on_action_initialized() -> void:
@@ -82,7 +83,11 @@ func can_execute(context: Dictionary = {}) -> bool:
 	var ground_launch: bool = bool(context.get("ground_launch", owner_player.attached))
 	if ground_launch and not bool(context.get("rail_launch", owner_player._rail_active)) and owner_player.is_surface_jump_blocked():
 		return false
-	return ground_launch or airborne_use_available
+	return airborne_use_available or (ground_launch and not _water_launch(context))
+
+
+func _water_launch(context: Dictionary) -> bool:
+	return owner_player._running_on_water_surface or bool(context.get("water_launch", false))
 
 
 func prepare_priority_input(delta: float) -> bool:
@@ -108,6 +113,7 @@ func prepare_priority_input(delta: float) -> bool:
 	if just_pressed and (not all_pressed or all_just_pressed):
 		_first_press_age = 0.0
 		_first_press_grounded = owner_player.attached
+		_first_press_water = owner_player._running_on_water_surface
 		_first_press_on_rail = owner_player._rail_active
 		_first_press_up = _get_launch_up(_first_press_grounded)
 		_first_press_velocity = _get_entry_velocity()
@@ -119,6 +125,7 @@ func prepare_priority_input(delta: float) -> bool:
 		"reason": &"uppercut_chord",
 		"source_action": _first_press_source,
 		"ground_launch": _first_press_grounded,
+		"water_launch": _first_press_water,
 		"rail_launch": _first_press_on_rail,
 		"launch_up": _first_press_up if _first_press_grounded else get_owner_gravity_up(),
 		"entry_velocity": _first_press_velocity,
@@ -177,7 +184,8 @@ func execute(context: Dictionary = {}) -> bool:
 	if up.length_squared() < 0.0001:
 		up = get_owner_gravity_up()
 	up = up.normalized()
-	if ground_launch and up.dot(get_owner_gravity_up()) > 0.7:
+	var free_launch: bool = ground_launch and not _water_launch(context)
+	if free_launch and up.dot(get_owner_gravity_up()) > 0.7:
 		refresh_airborne_abilities()
 	var entry_velocity: Vector3 = context.get("entry_velocity", _get_entry_velocity())
 	var surface_launch: bool = ground_launch and owner_player.attached and not owner_player._rail_active
@@ -190,7 +198,7 @@ func execute(context: Dictionary = {}) -> bool:
 		owner_player._cancel_rail_switch()
 	_active = true
 	_elapsed = 0.0
-	if not ground_launch:
+	if not free_launch:
 		airborne_use_available = false
 	owner_player.cancel_homing_attack(false)
 	owner_player.cancel_bounce_stomp_for_action()
@@ -279,6 +287,8 @@ func refresh_airborne_availability() -> void:
 
 
 func refresh_airborne_abilities() -> void:
+	if owner_player and owner_player._running_on_water_surface:
+		return
 	refresh_airborne_availability()
 	_reset_wall_fatigue()
 
@@ -295,12 +305,14 @@ func reset_traversal_history() -> void:
 func continuous_physics_update(_delta: float) -> void:
 	if not owner_player:
 		return
-	if owner_player._is_dead or (owner_player.attached and owner_player.surface_normal.normalized().dot(get_owner_gravity_up()) > 0.7):
+	if owner_player._is_dead or (owner_player.attached and not owner_player._running_on_water_surface and owner_player.surface_normal.normalized().dot(get_owner_gravity_up()) > 0.7):
 		airborne_use_available = true
 		_reset_wall_fatigue()
 
 
 func resolve_landing_momentum(_landing_normal: Vector3, _incoming_velocity: Vector3) -> bool:
+	if owner_player._running_on_water_surface:
+		return false
 	refresh_airborne_availability()
 	if _landing_normal.normalized().dot(get_owner_gravity_up()) > 0.7:
 		refresh_airborne_abilities()

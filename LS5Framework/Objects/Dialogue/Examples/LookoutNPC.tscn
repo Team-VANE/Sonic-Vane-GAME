@@ -71,7 +71,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.12, 0)
 
 [node name="Voice" type="AudioStreamPlayer3D" parent="." unique_id=470115687]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
-bus = &"Voice"
+bus = &"WorldVoice"
 
 [node name="DialogueRunner" parent="." unique_id=1626080744 node_paths=PackedStringArray("gaze_anchor") instance=ExtResource("3")]
 gaze_anchor = NodePath("../DialogueGazeAnchor")

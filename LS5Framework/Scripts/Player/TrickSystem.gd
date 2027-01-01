@@ -89,6 +89,12 @@ enum TrickAxis {
 @export_range(1.0, 500.0, 1.0, "or_greater") var combo_timer_rolling_slowdown_speed: float = 150.0
 ## Additional combo timer drain multiplier while rolling at or above the rolling slowdown speed.
 @export_range(0.05, 1.0, 0.05) var combo_timer_rolling_minimum_drain_multiplier: float = 0.6
+## Duration of the stronger rolling slowdown after a terrain pump, in seconds.
+@export_range(0.0, 3.0, 0.05) var combo_timer_pump_duration: float = 1.0
+## Replaces the rolling drain multiplier at full speed during a terrain pump.
+@export_range(0.05, 1.0, 0.05) var combo_timer_pump_minimum_drain_multiplier: float = 0.3
+
+var _pump_stall_remaining: float = 0.0
 
 @export_group("Combo Scoring")
 ## Multiplier added for each distinct trick or feat in the active combo.
@@ -110,10 +116,14 @@ enum TrickAxis {
 ## Banks airborne rotation score for a one-time landing or wall-run speed bonus.
 @export var air_trick_boost_enabled: bool = true
 ## Airborne rotation score required for the maximum speed bonus.
-@export_range(1.0, 10000.0, 50.0, "or_greater") var air_trick_boost_score_target: float = 3500.0
-## Maximum additive speed in the pawn's unscaled movement units.
+@export_range(1.0, 10000.0, 50.0, "or_greater") var air_trick_boost_score_target: float = 2000.0
+## Ground landing bonus response. Values below 1 strengthen partial charges. 1 is linear.
+@export_range(0.1, 1.0, 0.05) var air_trick_landing_exponent: float = 0.5
+## Ground landing multiplier for both the speed bonus and retained-speed limit.
+@export_range(0.0, 3.0, 0.05) var air_trick_landing_multiplier: float = 1.2
+## Base maximum additive speed before the ground landing multiplier.
 @export_range(0.0, 100.0, 0.5, "or_greater") var air_trick_boost_max_speed: float = 25.0
-## Maximum bonus as a fraction of resolved ground or wall-parallel speed. Stationary landings receive no bonus.
+## Base bonus limit as a fraction of retained speed. Stationary landings receive no bonus.
 @export_range(0.0, 1.0, 0.01) var air_trick_boost_retained_speed_limit: float = 0.25
 
 var _trick_audio_player: AudioStreamPlayer = null
@@ -232,7 +242,7 @@ func update_combo_timer(delta: float, movement_speed: float = 0.0, is_rolling: b
 	)
 	var minimum_drain_multiplier: float = clampf(combo_timer_minimum_drain_multiplier, 0.05, 1.0)
 	var drain_multiplier: float = lerpf(1.0, minimum_drain_multiplier, speed_ratio)
-	if is_rolling:
+	if is_rolling or _pump_stall_remaining > 0.0:
 		var rolling_speed_ratio: float = clampf(
 			maxf(movement_speed, 0.0) / maxf(combo_timer_rolling_slowdown_speed, 0.001),
 			0.0,
@@ -243,6 +253,9 @@ func update_combo_timer(delta: float, movement_speed: float = 0.0, is_rolling: b
 			0.05,
 			1.0
 		)
+		if _pump_stall_remaining > 0.0:
+			rolling_minimum_drain_multiplier = minf(rolling_minimum_drain_multiplier, combo_timer_pump_minimum_drain_multiplier)
+			_pump_stall_remaining = maxf(_pump_stall_remaining - delta, 0.0)
 		drain_multiplier *= lerpf(1.0, rolling_minimum_drain_multiplier, rolling_speed_ratio)
 	combo_time_remaining = maxf(combo_time_remaining - maxf(delta, 0.0) * drain_multiplier, 0.0)
 	combo_timer_updated.emit(combo_time_remaining, combo_timer_max_seconds)
@@ -262,6 +275,7 @@ func end_airborne_segment() -> void:
 	pass
 
 func cancel_combo(failed: bool = false) -> void:
+	_pump_stall_remaining = 0.0
 	if failed and not current_air_tricks.is_empty():
 		_update_combo()
 		combo_failed.emit(total_score)
@@ -315,6 +329,8 @@ func register_trick(trick_type: TrickType, current_time: float, timer_add_second
 func register_feat(feat_id: StringName, display_name: String, base_score: float, timer_add_seconds: float = -1.0) -> void:
 	if not combo_system_enabled or feat_id == &"" or display_name.is_empty():
 		return
+	if feat_id == &"terrain_pump" or feat_id == &"rail_pump":
+		_pump_stall_remaining = combo_timer_pump_duration
 	var starting_combo: bool = current_air_tricks.is_empty()
 	_refresh_other_action_staleness(feat_id)
 	var repeat_count: int = int(action_staleness_counts.get(feat_id, 0))
@@ -341,6 +357,7 @@ func _add_combo_time(seconds: float, starting_combo: bool = false) -> void:
 	combo_timer_updated.emit(combo_time_remaining, combo_timer_max_seconds)
 
 func _finish_combo() -> Dictionary:
+	_pump_stall_remaining = 0.0
 	if current_air_tricks.is_empty():
 		return {}
 	_update_combo()
@@ -506,8 +523,11 @@ func get_air_trick_charge_ratio() -> float:
 		return 0.0
 	return clampf(air_trick_score / maxf(air_trick_boost_score_target, 1.0), 0.0, 1.0)
 
-func get_air_trick_speed_bonus() -> float:
-	return maxf(air_trick_boost_max_speed, 0.0) * get_air_trick_charge_ratio()
+func get_air_trick_speed_bonus(landing: bool = true) -> float:
+	var charge: float = get_air_trick_charge_ratio()
+	if landing:
+		charge = pow(charge, air_trick_landing_exponent) * air_trick_landing_multiplier
+	return maxf(air_trick_boost_max_speed, 0.0) * charge
 
 func clear_air_trick_bank() -> void:
 	var had_score: bool = air_trick_score > 0.0

@@ -105,16 +105,16 @@ func _complete_trick(current_time: float) -> void:
 	if trick_type != TrickSystem.TrickType.NONE:
 		trick_detected.emit(trick_type)
 		
-		# Bulletproof fallback: search up the tree for the player
+		# Fallback for scenes without a player signal connection.
 		var p = owner
 		if p == null or not p.has_method("_on_trick_detected"):
 			p = get_parent()
 			while p != null and not p.has_method("_on_trick_detected"):
 				p = p.get_parent()
 		
-		if p != null:
+		if p != null and not trick_detected.is_connected(Callable(p, "_on_trick_detected")):
 			p._on_trick_detected(trick_type)
-		else:
+		elif p == null:
 			push_warning("Could not find player node to notify!")
 
 	_trick_in_progress = false

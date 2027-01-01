@@ -51,6 +51,7 @@
 [ext_resource type="Script" uid="uid://bbqjenpejk0mi" path="res://LS5Framework/Objects/ItemMonitor/ItemMonitorReward.gd" id="40_tep1r"]
 [ext_resource type="PackedScene" uid="uid://dyafo7cq17b5h" path="res://LS5Framework/Objects/Water/Examples/Adventure_Pool.tscn" id="52_qsh8t"]
 [ext_resource type="PackedScene" uid="uid://b0cc4nybn8pdw" path="res://LS5Framework/Objects/Enemies/RhinoTank/RhinoTank.tscn" id="60_make8"]
+[ext_resource type="PackedScene" uid="uid://c32nk0rwn2qmf" path="res://LS5Framework/Objects/Tightrope/Tightrope.tscn" id="61_s88xw"]
 [ext_resource type="Script" uid="uid://cdupr030jgwkv" path="res://LS5Framework/Scripts/Camera/Constraints/CameraActivationTrait.gd" id="cam_trait_activation"]
 [ext_resource type="Script" uid="uid://dyshixousqyx8" path="res://LS5Framework/Scripts/Camera/Constraints/CameraLensTrait.gd" id="cam_trait_lens"]
 [ext_resource type="Script" uid="uid://c3qjp7m108bma" path="res://LS5Framework/Scripts/Camera/Constraints/CameraOrientationTrait.gd" id="cam_trait_orientation"]
@@ -69,7 +70,7 @@ albedo_color = Color(0.060371235, 0.14116654, 0.14825544, 1)
 albedo_texture = ExtResource("1_4osux")
 uv1_scale = Vector3(74.915, 34.823, 50.925)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_make8"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_s88xw"]
 resource_local_to_scene = true
 shader = ExtResource("2_radro")
 shader_parameter/sun_direction = Vector3(0.7071068, 0.7071068, 0)
@@ -80,7 +81,7 @@ shader_parameter/ground_color = Color(0.30360106, 0.45174468, 0.71891415, 1)
 shader_parameter/ground_visibility = 0.6
 shader_parameter/sun_color = Color(1, 0.8066667, 0.57, 1)
 shader_parameter/moon_color = Color(0.55, 0.63, 0.78, 1)
-shader_parameter/cloud_light_color = Color(1, 0.8466667, 0.7066667, 1)
+shader_parameter/cloud_light_color = Color(1, 0.8318876, 0.8245775, 1)
 shader_parameter/cloud_shadow_color = Color(0.29625002, 0.3375, 0.42499998, 1)
 shader_parameter/rayleigh_strength = 2.0
 shader_parameter/mie_strength = 0.08
@@ -127,18 +128,18 @@ shader_parameter/below_horizon_detail = 1.0
 shader_parameter/below_horizon_curvature = 1.0
 shader_parameter/below_horizon_haze_strength = 0.72
 
-[sub_resource type="Sky" id="Sky_s88xw"]
+[sub_resource type="Sky" id="Sky_blxl6"]
 resource_local_to_scene = true
-sky_material = SubResource("ShaderMaterial_make8")
+sky_material = SubResource("ShaderMaterial_s88xw")
 process_mode = 3
 
-[sub_resource type="Environment" id="Environment_blxl6"]
+[sub_resource type="Environment" id="Environment_b60og"]
 resource_local_to_scene = true
 background_mode = 2
 background_energy_multiplier = 1.0000001
-sky = SubResource("Sky_s88xw")
+sky = SubResource("Sky_blxl6")
 ambient_light_source = 3
-ambient_light_color = Color(0.14947294, 0.39137825, 0.8443084, 1)
+ambient_light_color = Color(0.18256412, 0.42191362, 0.8746939, 1)
 ambient_light_sky_contribution = 0.82
 ambient_light_energy = 0.94372034
 reflected_light_source = 2
@@ -162,9 +163,9 @@ fog_sky_affect = 0.35
 fog_depth_begin = 0.0
 fog_depth_end = 4000.0
 adjustment_enabled = true
-adjustment_saturation = 1.4641001
+adjustment_saturation = 1.2953421
 
-[sub_resource type="Resource" id="Resource_b60og"]
+[sub_resource type="Resource" id="Resource_y3id6"]
 resource_local_to_scene = true
 script = ExtResource("8_gwwuk")
 texture = ExtResource("9_make8")
@@ -172,7 +173,7 @@ axis_position = 0.55
 diameter = 0.44
 tint = Color(0.75, 0.88, 1, 0.38)
 
-[sub_resource type="Resource" id="Resource_y3id6"]
+[sub_resource type="Resource" id="Resource_c4nmr"]
 resource_local_to_scene = true
 script = ExtResource("8_gwwuk")
 texture = ExtResource("10_s88xw")
@@ -180,7 +181,7 @@ axis_position = 0.2
 diameter = 0.16
 tint = Color(0.8, 1, 0.9, 0.28)
 
-[sub_resource type="Resource" id="Resource_c4nmr"]
+[sub_resource type="Resource" id="Resource_7scfl"]
 resource_local_to_scene = true
 script = ExtResource("8_gwwuk")
 texture = ExtResource("9_make8")
@@ -188,7 +189,7 @@ axis_position = 1.05
 diameter = 0.075
 tint = Color(0.65, 0.85, 1, 0.3)
 
-[sub_resource type="Resource" id="Resource_7scfl"]
+[sub_resource type="Resource" id="Resource_8ov1f"]
 resource_local_to_scene = true
 script = ExtResource("8_gwwuk")
 texture = ExtResource("10_s88xw")
@@ -196,11 +197,11 @@ axis_position = 1.65
 diameter = 0.22
 tint = Color(0.85, 0.75, 1, 0.2)
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_8ov1f"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_ejwow"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_ejwow"]
+[sub_resource type="Curve3D" id="Curve3D_ahtbt"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0),
@@ -225,11 +226,11 @@ size = Vector3(3, 0.5, 3)
 albedo_texture = ExtResource("9_ag4b8")
 uv1_scale = Vector3(20.215, 6.955, 1)
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_ahtbt"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_rnh56"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_rnh56"]
+[sub_resource type="Curve3D" id="Curve3D_5p8ul"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0),
@@ -244,11 +245,11 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_5p8ul"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_3u76p"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_3u76p"]
+[sub_resource type="Curve3D" id="Curve3D_hdcyx"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0),
@@ -263,11 +264,11 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_hdcyx"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_t2xni"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_t2xni"]
+[sub_resource type="Curve3D" id="Curve3D_inw4d"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0),
@@ -281,16 +282,16 @@ size = Vector3(1.4271698, 1.0362244, 1.9685059)
 [sub_resource type="BoxShape3D" id="BoxShape3D_radro"]
 size = Vector3(7.8210907, 3.6663818, 5.0271606)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_inw4d"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g22vk"]
 resource_local_to_scene = true
 resource_name = "Material_1"
 cull_mode = 2
 albedo_texture = ExtResource("14_e3gqs")
 roughness = 0.92928934
-uv1_offset = Vector3(0, 0.66954225, 0)
+uv1_offset = Vector3(0, 0.999457, 0)
 metadata/_gltf_primary_texture_coord = 0
 
-[sub_resource type="Resource" id="Resource_g22vk"]
+[sub_resource type="Resource" id="Resource_1i10k"]
 resource_local_to_scene = true
 resource_name = "Canonical heading"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -298,7 +299,7 @@ canonical_direction = true
 strength = 1.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_1i10k"]
+[sub_resource type="Resource" id="Resource_6nyx4"]
 resource_local_to_scene = true
 resource_name = "Authored turn limit"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -307,7 +308,7 @@ canonical_direction = true
 turn_rate = 900.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_6nyx4"]
+[sub_resource type="Resource" id="Resource_jnnpt"]
 resource_local_to_scene = true
 resource_name = "Speed-scaled attraction"
 script = ExtResource("phase6_AutomationPositionTrait")
@@ -318,7 +319,7 @@ attraction_speed_scale = 0.02
 attraction_radius = 1.0
 max_acceleration = 1000000.0
 
-[sub_resource type="Resource" id="Resource_jnnpt"]
+[sub_resource type="Resource" id="Resource_gbnyh"]
 resource_local_to_scene = true
 resource_name = "Canonical propulsion"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -329,7 +330,7 @@ acceleration = 35.0
 allow_braking = false
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_gbnyh"]
+[sub_resource type="Resource" id="Resource_6p5ea"]
 resource_local_to_scene = true
 resource_name = "Authored player soft cap"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -338,7 +339,7 @@ player_top_speed = true
 target_speed = 175.0
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_6p5ea"]
+[sub_resource type="Resource" id="Resource_yfvn5"]
 resource_local_to_scene = true
 resource_name = "Authored action permissions"
 script = ExtResource("phase6_AutomationInputTrait")
@@ -365,11 +366,11 @@ alpha_hash_scale = 1.0
 alpha_antialiasing_mode = 0
 albedo_color = Color(1, 1, 1, 0)
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_yfvn5"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_88hvn"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_88hvn"]
+[sub_resource type="Curve3D" id="Curve3D_b0dwv"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 20.01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.6190186, 26.13379, 5.6203613),
@@ -377,11 +378,11 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_b0dwv"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_nytw6"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_nytw6"]
+[sub_resource type="Curve3D" id="Curve3D_h5rvp"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 17.435, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.3981934, 25.09491, 5.375534),
@@ -389,11 +390,11 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_h5rvp"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_wt6vm"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_wt6vm"]
+[sub_resource type="Curve3D" id="Curve3D_f1psp"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0.81, 12.045, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1.3145164, 22.410555, 11.569281),
@@ -401,7 +402,7 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="Resource" id="Resource_f1psp"]
+[sub_resource type="Resource" id="Resource_cepio"]
 resource_local_to_scene = true
 resource_name = "Canonical heading"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -409,7 +410,7 @@ canonical_direction = true
 strength = 1.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_cepio"]
+[sub_resource type="Resource" id="Resource_61i64"]
 resource_local_to_scene = true
 resource_name = "Authored turn limit"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -418,7 +419,7 @@ canonical_direction = true
 turn_rate = 480.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_61i64"]
+[sub_resource type="Resource" id="Resource_6qn2a"]
 resource_local_to_scene = true
 resource_name = "Speed-scaled attraction"
 script = ExtResource("phase6_AutomationPositionTrait")
@@ -428,7 +429,7 @@ attraction_per_speed = 0.035
 attraction_speed_scale = 0.02
 max_acceleration = 1000000.0
 
-[sub_resource type="Resource" id="Resource_6qn2a"]
+[sub_resource type="Resource" id="Resource_lwt6l"]
 resource_local_to_scene = true
 resource_name = "Canonical propulsion"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -439,7 +440,7 @@ acceleration = 25.0
 allow_braking = false
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_lwt6l"]
+[sub_resource type="Resource" id="Resource_licc2"]
 resource_local_to_scene = true
 resource_name = "Authored player soft cap"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -448,7 +449,7 @@ player_top_speed = true
 target_speed = 135.0
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_licc2"]
+[sub_resource type="Resource" id="Resource_dqltw"]
 resource_local_to_scene = true
 resource_name = "Authored action permissions"
 script = ExtResource("phase6_AutomationInputTrait")
@@ -486,11 +487,11 @@ size = Vector3(3, 0.5, 3)
 [sub_resource type="BoxShape3D" id="BoxShape3D_784d8"]
 size = Vector3(50000, 2.922, 50000)
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_dqltw"]
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_1vrco"]
 resource_local_to_scene = true
 radius = 2.0
 
-[sub_resource type="Curve3D" id="Curve3D_1vrco"]
+[sub_resource type="Curve3D" id="Curve3D_4suoj"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0),
@@ -501,7 +502,7 @@ point_count = 2
 [sub_resource type="BoxShape3D" id="BoxShape3D_2t8qx"]
 size = Vector3(51.623928, 61.625034, 61.843796)
 
-[sub_resource type="Resource" id="Resource_4suoj"]
+[sub_resource type="Resource" id="Resource_ia2wk"]
 resource_local_to_scene = true
 resource_name = "Canonical heading"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -509,7 +510,7 @@ canonical_direction = true
 strength = 1.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_ia2wk"]
+[sub_resource type="Resource" id="Resource_7q5sm"]
 resource_local_to_scene = true
 resource_name = "Authored turn limit"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -518,7 +519,7 @@ canonical_direction = true
 turn_rate = 5000.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_7q5sm"]
+[sub_resource type="Resource" id="Resource_uglly"]
 resource_local_to_scene = true
 resource_name = "Canonical propulsion"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -529,7 +530,7 @@ acceleration = 35.0
 allow_braking = false
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_uglly"]
+[sub_resource type="Resource" id="Resource_n3jog"]
 resource_local_to_scene = true
 resource_name = "Authored player soft cap"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -538,7 +539,7 @@ player_top_speed = true
 target_speed = 180.0
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_n3jog"]
+[sub_resource type="Resource" id="Resource_a8l0p"]
 resource_local_to_scene = true
 resource_name = "Authored action permissions"
 script = ExtResource("phase6_AutomationInputTrait")
@@ -559,7 +560,7 @@ point_count = 5
 [sub_resource type="BoxShape3D" id="BoxShape3D_7s8a3"]
 size = Vector3(73.95175, 55.28047, 42.744217)
 
-[sub_resource type="Resource" id="Resource_a8l0p"]
+[sub_resource type="Resource" id="Resource_renxt"]
 resource_local_to_scene = true
 resource_name = "Canonical heading"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -567,7 +568,7 @@ canonical_direction = true
 strength = 1.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_renxt"]
+[sub_resource type="Resource" id="Resource_cqkh0"]
 resource_local_to_scene = true
 resource_name = "Authored turn limit"
 script = ExtResource("phase6_AutomationSteeringTrait")
@@ -576,7 +577,7 @@ canonical_direction = true
 turn_rate = 5000.0
 allow_pullback = false
 
-[sub_resource type="Resource" id="Resource_cqkh0"]
+[sub_resource type="Resource" id="Resource_fmth1"]
 resource_local_to_scene = true
 resource_name = "Canonical propulsion"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -587,7 +588,7 @@ acceleration = 45.0
 allow_braking = false
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_fmth1"]
+[sub_resource type="Resource" id="Resource_ea4m8"]
 resource_local_to_scene = true
 resource_name = "Authored player soft cap"
 script = ExtResource("phase6_AutomationSpeedTrait")
@@ -596,7 +597,7 @@ player_top_speed = true
 target_speed = 140.0
 affect_rolling = true
 
-[sub_resource type="Resource" id="Resource_ea4m8"]
+[sub_resource type="Resource" id="Resource_8wqdv"]
 resource_local_to_scene = true
 resource_name = "Authored action permissions"
 script = ExtResource("phase6_AutomationInputTrait")
@@ -642,14 +643,14 @@ size = Vector3(20.392578, 13.610901, 25.359283)
 [sub_resource type="BoxShape3D" id="BoxShape3D_j0k8r"]
 size = Vector3(125.62793, 30.601563, 130.34668)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_8wqdv"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_umww0"]
 render_priority = 0
 shader = ExtResource("22_7fxeh")
 shader_parameter/tex_flat = ExtResource("23_i5omx")
 shader_parameter/tex_glow = ExtResource("24_isflb")
 shader_parameter/swap_interval = 1.0
 shader_parameter/use_emission = false
-shader_parameter/swap_time = 48.877
+shader_parameter/swap_time = 8380.905
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_l51wo"]
 size = Vector3(36.186234, 40.35939, 58.338074)
@@ -1425,7 +1426,7 @@ phase = 1
 [sub_resource type="BoxShape3D" id="BoxShape3D_i5omx"]
 size = Vector3(39.59485, 30.602295, 16.181152)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_umww0"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_eksxb"]
 resource_local_to_scene = true
 size = Vector3(19.3, 6, 6)
 
@@ -1434,7 +1435,7 @@ albedo_color = Color(0.95923537, 0.39163202, 1.92523e-07, 1)
 metallic = 0.6
 roughness = 0.45
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_eksxb"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_udwb1"]
 resource_local_to_scene = true
 material = SubResource("StandardMaterial3D_bar")
 top_radius = 0.15
@@ -1443,7 +1444,7 @@ height = 19.3
 radial_segments = 24
 rings = 1
 
-[sub_resource type="Curve3D" id="Curve3D_udwb1"]
+[sub_resource type="Curve3D" id="Curve3D_6k7os"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, -12),
@@ -1451,11 +1452,11 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_6k7os"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_kyd4x"]
 resource_local_to_scene = true
 size = Vector3(21.3, 6, 6)
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_kyd4x"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_qnyxe"]
 resource_local_to_scene = true
 material = SubResource("StandardMaterial3D_bar")
 top_radius = 0.15
@@ -1464,7 +1465,7 @@ height = 21.3
 radial_segments = 24
 rings = 1
 
-[sub_resource type="Curve3D" id="Curve3D_qnyxe"]
+[sub_resource type="Curve3D" id="Curve3D_ko376"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, -12),
@@ -1472,11 +1473,11 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_ko376"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_1inie"]
 resource_local_to_scene = true
 size = Vector3(21.3, 6, 6)
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_1inie"]
+[sub_resource type="CylinderMesh" id="CylinderMesh_gn6ag"]
 resource_local_to_scene = true
 material = SubResource("StandardMaterial3D_bar")
 top_radius = 0.15
@@ -1485,7 +1486,7 @@ height = 21.3
 radial_segments = 24
 rings = 1
 
-[sub_resource type="Curve3D" id="Curve3D_gn6ag"]
+[sub_resource type="Curve3D" id="Curve3D_hca73"]
 resource_local_to_scene = true
 _data = {
 "points": PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, -12),
@@ -1493,25 +1494,18 @@ _data = {
 }
 point_count = 2
 
-[sub_resource type="Resource" id="Resource_hca73"]
+[sub_resource type="Resource" id="Resource_kemi7"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
 reward_type = 6
 amount = 1.0
 random_ring_pool = null
 
-[sub_resource type="Resource" id="Resource_kemi7"]
-resource_local_to_scene = true
-script = ExtResource("40_tep1r")
-reward_type = 1
-amount = 10.0
-random_ring_pool = null
-
 [sub_resource type="Resource" id="Resource_k8ahi"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
 reward_type = 1
-amount = 5.0
+amount = 10.0
 random_ring_pool = null
 
 [sub_resource type="Resource" id="Resource_o7aso"]
@@ -1560,7 +1554,7 @@ random_ring_pool = null
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
 reward_type = 1
-amount = 10.0
+amount = 5.0
 random_ring_pool = null
 
 [sub_resource type="Resource" id="Resource_ysc75"]
@@ -1573,9 +1567,9 @@ random_ring_pool = null
 [sub_resource type="Resource" id="Resource_8vgty"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
-reward_type = 7
-amount = 5.0
-random_ring_pool = PackedInt32Array(5, 10, 20, 40)
+reward_type = 1
+amount = 10.0
+random_ring_pool = null
 
 [sub_resource type="Resource" id="Resource_gphp0"]
 resource_local_to_scene = true
@@ -1587,8 +1581,8 @@ random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 [sub_resource type="Resource" id="Resource_dtcvr"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
-reward_type = 1
-amount = 10.0
+reward_type = 7
+amount = 5.0
 random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 
 [sub_resource type="Resource" id="Resource_wo0cy"]
@@ -1602,20 +1596,20 @@ random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
 reward_type = 1
-amount = 5.0
+amount = 10.0
 random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 
 [sub_resource type="Resource" id="Resource_3hfrs"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
-reward_type = 8
-amount = 10.0
+reward_type = 1
+amount = 5.0
 random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 
 [sub_resource type="Resource" id="Resource_gg0ql"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
-reward_type = 1
+reward_type = 8
 amount = 10.0
 random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 
@@ -1627,6 +1621,13 @@ amount = 10.0
 random_ring_pool = PackedInt32Array(5, 10, 20, 40)
 
 [sub_resource type="Resource" id="Resource_sxl2n"]
+resource_local_to_scene = true
+script = ExtResource("40_tep1r")
+reward_type = 1
+amount = 10.0
+random_ring_pool = PackedInt32Array(5, 10, 20, 40)
+
+[sub_resource type="Resource" id="Resource_81148"]
 resource_local_to_scene = true
 script = ExtResource("40_tep1r")
 reward_type = 7
@@ -2161,10 +2162,10 @@ directional_shadow_max_distance = 300.0
 day_length_minutes = 8.0
 
 [node name="WorldEnvironment" parent="Lights/EnvironmentWeatherSystem/DayNightCycle" index="0" unique_id=1480341513]
-environment = SubResource("Environment_blxl6")
+environment = SubResource("Environment_b60og")
 
 [node name="SunFlare" parent="Lights/EnvironmentWeatherSystem" index="2"]
-lens_elements = Array[ExtResource("8_gwwuk")]([SubResource("Resource_b60og"), SubResource("Resource_y3id6"), SubResource("Resource_c4nmr"), SubResource("Resource_7scfl")])
+lens_elements = Array[ExtResource("8_gwwuk")]([SubResource("Resource_y3id6"), SubResource("Resource_c4nmr"), SubResource("Resource_7scfl"), SubResource("Resource_8ov1f")])
 
 [node name="TeleportExit_EmeraldCoast" type="Node3D" parent="." unique_id=1423693014]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -65.25867, 25.923428, -57.035645)
@@ -2228,10 +2229,11 @@ active = false
 strength = 115.0
 
 [node name="CollisionShape3D" parent="Spring2" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_8ov1f")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_ejwow")
 
 [node name="SplinePath" parent="Spring2" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_ejwow")
+curve = SubResource("Curve3D_ahtbt")
 
 [node name="MovingPlatform2" parent="." unique_id=1264310379 instance=ExtResource("8_t760y")]
 transform = Transform3D(8.742277e-08, 0, 1.9999999, 0, 2, 0, -1.9999999, 0, 8.742277e-08, 1502.8313, 46.373047, -0.0032176971)
@@ -2265,10 +2267,11 @@ active = false
 strength = 132.0
 
 [node name="CollisionShape3D" parent="MovingPlatform2/Path3D/PathFollow3D/PlatformBody/Spring" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_ahtbt")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_rnh56")
 
 [node name="SplinePath" parent="MovingPlatform2/Path3D/PathFollow3D/PlatformBody/Spring" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_rnh56")
+curve = SubResource("Curve3D_5p8ul")
 
 [node name="MovingPlatform3" parent="." unique_id=1523290837 instance=ExtResource("8_t760y")]
 transform = Transform3D(8.742277e-08, 0, 1.9999999, 0, 2, 0, -1.9999999, 0, 8.742277e-08, 1431.7565, 447.9652, 102.19482)
@@ -2302,10 +2305,11 @@ transform = Transform3D(-0.28605384, -1.3261226, -1.4695538, -9.685755e-08, 1.48
 strength = 155.0
 
 [node name="CollisionShape3D" parent="MovingPlatform3/Path3D/PathFollow3D/PlatformBody/Spring" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_5p8ul")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_3u76p")
 
 [node name="SplinePath" parent="MovingPlatform3/Path3D/PathFollow3D/PlatformBody/Spring" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_3u76p")
+curve = SubResource("Curve3D_hdcyx")
 
 [node name="MovingPlatform5" parent="." unique_id=1671668170 instance=ExtResource("8_t760y")]
 transform = Transform3D(8.742277e-08, 0, 1.9999999, 0, 2, 0, -1.9999999, 0, 8.742277e-08, 1375.2562, 511.3128, -47.535423)
@@ -2340,10 +2344,11 @@ transform = Transform3D(-0.28605384, -1.3261226, -1.4695538, -9.685755e-08, 1.48
 strength = 140.0
 
 [node name="CollisionShape3D" parent="MovingPlatform5/Path3D/PathFollow3D/PlatformBody/Spring" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_hdcyx")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_t2xni")
 
 [node name="SplinePath" parent="MovingPlatform5/Path3D/PathFollow3D/PlatformBody/Spring" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_t2xni")
+curve = SubResource("Curve3D_inw4d")
 
 [node name="MovingPlatform" parent="." unique_id=610878461 instance=ExtResource("8_t760y")]
 transform = Transform3D(-8.742277e-08, 0, -1.9999999, 0, 2, 0, 1.9999999, 0, -8.742277e-08, 1141.8735, 30.46965, 35.18457)
@@ -2403,19 +2408,24 @@ movement_lock_time = 1.2
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13890839, 1.5332355, -0.008300781)
 shape = SubResource("BoxShape3D_radro")
 metadata/_uniform_size_base_position = Vector3(0.13890839, 1.5332355, -0.008300781)
+metadata/_uniform_size_base_box = Vector3(7.8210907, 3.6663818, 5.0271606)
 
-[node name="dash_panel_triple_001" parent="JumpPanelRamp5/Ramp" parent_id_path=PackedInt32Array(1383818476, 1843192953) index="1" unique_id=71418405]
-surface_material_override/0 = SubResource("StandardMaterial3D_inw4d")
+[node name="Ramp" parent="JumpPanelRamp5" index="3" unique_id=1843192953]
+metadata/_uniform_size_base_position = Vector3(1.1718614e-08, -0.3324864, -0.2680906)
+metadata/_uniform_size_base_scale = Vector3(1.0699345, 1.0699345, 1.0699345)
+
+[node name="dash_panel_triple_001" parent="JumpPanelRamp5/Ramp" index="1" unique_id=71418405]
+surface_material_override/0 = SubResource("StandardMaterial3D_g22vk")
 
 [node name="AutomationSpline" parent="." unique_id=297344810 instance=ExtResource("11_sphnv")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4082.567, 89.32365, -49.382813)
 integrate_before_speed_limits = true
 sample_lookahead = 0.5
 recovery_distance = 20.0
-steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_g22vk"), SubResource("Resource_1i10k")])
-position_traits = Array[ExtResource("phase6_AutomationPositionTrait")]([SubResource("Resource_6nyx4")])
-speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_jnnpt"), SubResource("Resource_gbnyh")])
-input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_6p5ea")])
+steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_1i10k"), SubResource("Resource_6nyx4")])
+position_traits = Array[ExtResource("phase6_AutomationPositionTrait")]([SubResource("Resource_jnnpt")])
+speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_gbnyh"), SubResource("Resource_6p5ea")])
+input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_yfvn5")])
 preview_progress = 0.233
 metadata/automation_migration_id = "LS5Framework/Scenes/Levels/EmeraldCoast/emerald_coast.tscn::AutomationSpline"
 
@@ -2466,13 +2476,14 @@ strength = 100.0
 spline_enabled = true
 
 [node name="CollisionShape3D" parent="Spring16" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_yfvn5")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_88hvn")
 
 [node name="AnimationPlayer" parent="Spring16" index="2" unique_id=636684357]
 root_node = NodePath("../../Spring16")
 
 [node name="SplinePath" parent="Spring16" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_88hvn")
+curve = SubResource("Curve3D_b0dwv")
 
 [node name="Spring17" parent="." unique_id=1513577316 instance=ExtResource("7_8blru")]
 transform = Transform3D(0.50075287, -1.8854182, -0.44095796, -0.0024475695, 0.45484853, -1.9475898, 1.9362955, 0.48817024, 0.11157601, -236.77966, 36.63189, 292.52002)
@@ -2480,13 +2491,14 @@ strength = 100.0
 spline_enabled = true
 
 [node name="CollisionShape3D" parent="Spring17" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_b0dwv")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_nytw6")
 
 [node name="AnimationPlayer" parent="Spring17" index="2" unique_id=636684357]
 root_node = NodePath("../../Spring16")
 
 [node name="SplinePath" parent="Spring17" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_nytw6")
+curve = SubResource("Curve3D_h5rvp")
 
 [node name="Spring18" parent="." unique_id=2053999340 instance=ExtResource("7_8blru")]
 transform = Transform3D(1.7407136, 0.8526279, 0.49289125, -0.00244762, 1.0046959, -1.7293291, -0.98484015, 1.50453, 0.8754872, -283.88965, 38.603657, 312.73535)
@@ -2495,13 +2507,14 @@ spline_enabled = true
 spline_speed = 55.0
 
 [node name="CollisionShape3D" parent="Spring18" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_h5rvp")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_wt6vm")
 
 [node name="AnimationPlayer" parent="Spring18" index="2" unique_id=636684357]
 root_node = NodePath("../../Spring16")
 
 [node name="SplinePath" parent="Spring18" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_wt6vm")
+curve = SubResource("Curve3D_f1psp")
 
 [node name="DashPanel3" parent="." unique_id=494006109 instance=ExtResource("13_etxq2")]
 transform = Transform3D(-1.7982609, 0, -0.8753615, 0, 2, 0, 0.8753615, 0, -1.7982609, 3696.0645, 21.59033, 359.1582)
@@ -2540,10 +2553,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -125.52759, 38.049866, 301.33
 integrate_before_speed_limits = true
 sample_lookahead = 0.5
 recovery_distance = 20.0
-steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_f1psp"), SubResource("Resource_cepio")])
-position_traits = Array[ExtResource("phase6_AutomationPositionTrait")]([SubResource("Resource_61i64")])
-speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_6qn2a"), SubResource("Resource_lwt6l")])
-input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_licc2")])
+steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_cepio"), SubResource("Resource_61i64")])
+position_traits = Array[ExtResource("phase6_AutomationPositionTrait")]([SubResource("Resource_6qn2a")])
+speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_lwt6l"), SubResource("Resource_licc2")])
+input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_dqltw")])
 metadata/automation_migration_id = "LS5Framework/Scenes/Levels/EmeraldCoast/emerald_coast.tscn::AutomationSpline2"
 
 [node name="Path3D" parent="AutomationSpline2" index="0" unique_id=716481439]
@@ -2921,17 +2934,18 @@ action_lock_time = 1.0
 align_time = 1.2
 
 [node name="CollisionShape3D" parent="Spring11" index="0" unique_id=594366491]
-shape = SubResource("CylinderShape3D_dqltw")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+shape = SubResource("CylinderShape3D_1vrco")
 
 [node name="TrajectorySolver" parent="Spring11" index="1" unique_id=1153799601]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72837543, 64.65771, -10.992573)
 visible = true
 
 [node name="SplinePath" parent="Spring11" index="4" unique_id=1818114504]
-curve = SubResource("Curve3D_1vrco")
+curve = SubResource("Curve3D_4suoj")
 
 [node name="Mesh" parent="Spring11" index="5" unique_id=1922896033]
-transform = Transform3D(0.9998658, -0.0030720995, 0.0004319485, 0.0030724972, 0.961223, -0.27575517, 0.0004320044, 0.27575517, 0.96122783, 0, 0, 0)
+transform = Transform3D(0.9998273, -0.0030719815, 0.0004319319, 0.0030724972, 0.961223, -0.27575517, 0.0004320044, 0.27575517, 0.96122783, 0, 0, 0)
 
 [node name="Checkpoint2" parent="." unique_id=1727804324 instance=ExtResource("18_dup37")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3942.454, 169.27948, -59.115723)
@@ -2948,9 +2962,9 @@ transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70
 integrate_before_speed_limits = true
 sample_lookahead = 0.5
 recovery_distance = 20.0
-steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_4suoj"), SubResource("Resource_ia2wk")])
-speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_7q5sm"), SubResource("Resource_uglly")])
-input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_n3jog")])
+steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_ia2wk"), SubResource("Resource_7q5sm")])
+speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_uglly"), SubResource("Resource_n3jog")])
+input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_a8l0p")])
 metadata/automation_migration_id = "LS5Framework/Scenes/Levels/EmeraldCoast/emerald_coast.tscn::AutomationSpline3"
 
 [node name="Path3D" parent="AutomationSpline3" index="0" unique_id=716481439]
@@ -2965,9 +2979,9 @@ transform = Transform3D(0.25881892, 0, -0.9659258, 0, 1, 0, 0.9659258, 0, 0.2588
 integrate_before_speed_limits = true
 sample_lookahead = 0.5
 recovery_distance = 20.0
-steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_a8l0p"), SubResource("Resource_renxt")])
-speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_cqkh0"), SubResource("Resource_fmth1")])
-input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_ea4m8")])
+steering_traits = Array[ExtResource("phase6_AutomationSteeringTrait")]([SubResource("Resource_renxt"), SubResource("Resource_cqkh0")])
+speed_traits = Array[ExtResource("phase6_AutomationSpeedTrait")]([SubResource("Resource_fmth1"), SubResource("Resource_ea4m8")])
+input_traits = Array[ExtResource("phase6_AutomationInputTrait")]([SubResource("Resource_8wqdv")])
 metadata/automation_migration_id = "LS5Framework/Scenes/Levels/EmeraldCoast/emerald_coast.tscn::AutomationSpline4"
 
 [node name="Path3D" parent="AutomationSpline4" index="0" unique_id=716481439]
@@ -3106,7 +3120,7 @@ shape = SubResource("BoxShape3D_j0k8r")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.022949, 0, 0)
 
 [node name="Circle" parent="RaceGoal/GoalModel/GoalRing2/Armature/Skeleton3D" parent_id_path=PackedInt32Array(763678701, 456851143, 52793995, 744465181) index="0" unique_id=1294627438]
-material_override = SubResource("ShaderMaterial_8wqdv")
+material_override = SubResource("ShaderMaterial_umww0")
 
 [node name="SwapLight" parent="RaceGoal/GoalModel/GoalRing2" parent_id_path=PackedInt32Array(763678701, 456851143, 52793995) index="2" unique_id=1016145482]
 light_energy = 20.0
@@ -3795,10 +3809,10 @@ movement_lock_time = 0.5
 action_lock_time = 0.5
 
 [node name="CollisionShape3D" parent="VaultBar" index="0" unique_id=789556539]
-shape = SubResource("BoxShape3D_umww0")
+shape = SubResource("BoxShape3D_eksxb")
 
 [node name="Bar" parent="VaultBar/Model" parent_id_path=PackedInt32Array(1652006837, 1361387532) index="0" unique_id=511214259]
-mesh = SubResource("CylinderMesh_eksxb")
+mesh = SubResource("CylinderMesh_udwb1")
 
 [node name="LeftCap" parent="VaultBar/Model" parent_id_path=PackedInt32Array(1652006837, 1361387532) index="1" unique_id=568321050]
 transform = Transform3D(0.20250002, 0, 0, 0, 0.20250002, 0, 0, 0, 0.20250002, -9.65, 0, 0)
@@ -3810,7 +3824,7 @@ transform = Transform3D(0.20250002, 0, 0, 0, 0.20250002, 0, 0, 0, 0.20250002, 9.
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.477967, 61.952606, -44.529686)
 
 [node name="SplinePath" parent="VaultBar" index="4" unique_id=51402399]
-curve = SubResource("Curve3D_udwb1")
+curve = SubResource("Curve3D_6k7os")
 
 [node name="VaultBar2" parent="." unique_id=1685228124 instance=ExtResource("37_2i707")]
 transform = Transform3D(-0.081846006, 0, -0.99664503, 0, 1, 0, 0.99664503, 0, -0.081846006, 4339.579, 57.805584, -9.772564)
@@ -3825,10 +3839,10 @@ movement_lock_time = 0.5
 action_lock_time = 0.5
 
 [node name="CollisionShape3D" parent="VaultBar2" index="0" unique_id=789556539]
-shape = SubResource("BoxShape3D_6k7os")
+shape = SubResource("BoxShape3D_kyd4x")
 
 [node name="Bar" parent="VaultBar2/Model" parent_id_path=PackedInt32Array(1685228124, 1361387532) index="0" unique_id=511214259]
-mesh = SubResource("CylinderMesh_kyd4x")
+mesh = SubResource("CylinderMesh_qnyxe")
 
 [node name="LeftCap" parent="VaultBar2/Model" parent_id_path=PackedInt32Array(1685228124, 1361387532) index="1" unique_id=568321050]
 transform = Transform3D(0.20250002, 0, 0, 0, 0.20250002, 0, 0, 0, 0.20250002, -10.65, 0, 0)
@@ -3840,7 +3854,7 @@ transform = Transform3D(0.20250002, 0, 0, 0, 0.20250002, 0, 0, 0, 0.20250002, 10
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.505979e-05, -10.280819, -32.24597)
 
 [node name="SplinePath" parent="VaultBar2" index="4" unique_id=51402399]
-curve = SubResource("Curve3D_qnyxe")
+curve = SubResource("Curve3D_ko376")
 
 [node name="VaultBar3" parent="." unique_id=1697585541 instance=ExtResource("37_2i707")]
 transform = Transform3D(0.7402426, 0, -0.67233986, 0, 1, 0, 0.67233986, 0, 0.7402426, -55.03243, 81.73574, 264.25333)
@@ -3855,10 +3869,10 @@ movement_lock_time = 0.5
 action_lock_time = 0.5
 
 [node name="CollisionShape3D" parent="VaultBar3" index="0" unique_id=789556539]
-shape = SubResource("BoxShape3D_ko376")
+shape = SubResource("BoxShape3D_1inie")
 
 [node name="Bar" parent="VaultBar3/Model" parent_id_path=PackedInt32Array(1697585541, 1361387532) index="0" unique_id=511214259]
-mesh = SubResource("CylinderMesh_1inie")
+mesh = SubResource("CylinderMesh_gn6ag")
 
 [node name="LeftCap" parent="VaultBar3/Model" parent_id_path=PackedInt32Array(1697585541, 1361387532) index="1" unique_id=568321050]
 transform = Transform3D(0.20250002, 0, 0, 0, 0.20250002, 0, 0, 0, 0.20250002, -10.65, 0, 0)
@@ -3870,7 +3884,7 @@ transform = Transform3D(0.20250002, 0, 0, 0, 0.20250002, 0, 0, 0, 0.20250002, 10
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.505979e-05, -14.815731, -32.24597)
 
 [node name="SplinePath" parent="VaultBar3" index="4" unique_id=51402399]
-curve = SubResource("Curve3D_gn6ag")
+curve = SubResource("Curve3D_hca73")
 
 [node name="SpikeBall" parent="." unique_id=2132038934 instance=ExtResource("38_radro")]
 transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 3609.9785, 49.692875, 326.69785)
@@ -4013,103 +4027,123 @@ crash_rise_speed = 50.0
 [node name="ItemMonitor7" parent="." unique_id=1395552001 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 2812.1448, 246.24037, 284.8715)
 size = 1.5
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_hca73")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_kemi7")])
+homing_target_enabled = true
 allow_player_pass_through = true
 bounce_airborne_player = false
 
 [node name="ItemMonitor8" parent="." unique_id=987593294 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 3638.739, 17.855997, 407.07922)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_kemi7")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_k8ahi")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor11" parent="." unique_id=1638506690 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.99903536, 0, -0.043912828, 0, 1, 0, 0.043912828, 0, 0.99903536, 3733.4285, 41.856007, -41.792397)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_k8ahi")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_o7aso")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor12" parent="." unique_id=1323793337 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.99903536, 0, -0.043912828, 0, 1, 0, 0.043912828, 0, 0.99903536, 3726.4353, 41.856007, -42.099785)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_o7aso")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_j7elb")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor13" parent="." unique_id=1397384240 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.99903536, 0, -0.043912828, 0, 1, 0, 0.043912828, 0, 0.99903536, 3825.1724, 56.25601, 33.02092)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_j7elb")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_7m2yl")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor9" parent="." unique_id=137389425 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 3636.1492, 17.856, 412.93524)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_7m2yl")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_p2arl")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor10" parent="." unique_id=1602665447 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 3632.4573, 17.855999, 405.83807)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_p2arl")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_j7rnv")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor14" parent="." unique_id=1932894129 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 3615.714, 20.546947, 142.93188)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_j7rnv")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_rlg1d")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor15" parent="." unique_id=538650804 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 3679.1814, 20.734821, -7.323118)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_rlg1d")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_htm6i")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor22" parent="." unique_id=983777345 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.53754723, 0, 0.8432336, 0, 1, 0, -0.8432336, 0, 0.53754723, 1888.6191, 20.31747, 195.90604)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_htm6i")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_ysc75")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor23" parent="." unique_id=1530063612 instance=ExtResource("39_oj55v")]
 transform = Transform3D(-0.14592826, 0, 0.9892951, 0, 1, 0, -0.9892951, 0, -0.14592826, 1999.3044, 20.31747, 271.20966)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_ysc75")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_8vgty")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor16" parent="." unique_id=29766874 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.8871464, 0, 0.46148807, 0, 1, 0, -0.46148807, 0, 0.8871464, 3750.1592, 20.801382, -49.297478)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_8vgty")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_gphp0")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor17" parent="." unique_id=481249374 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.90600866, 0, 0.42325908, 0, 1, 0, -0.42325908, 0, 0.90600866, -16.299166, 23.072538, -126.12517)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_gphp0")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_dtcvr")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor18" parent="." unique_id=1995297735 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.90600866, 0, 0.42325908, 0, 1, 0, -0.42325908, 0, 0.90600866, -20.829208, 23.072538, -124.00887)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_dtcvr")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_wo0cy")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor24" parent="." unique_id=755661992 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.572997, 0, 0.8195574, 0, 1, 0, -0.8195574, 0, 0.572997, 200.96268, 45.442554, 96.02972)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_wo0cy")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_ias4f")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor26" parent="." unique_id=1223420640 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.572997, 0, 0.8195574, 0, 1, 0, -0.8195574, 0, 0.572997, 205.88002, 45.442554, 99.4677)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_ias4f")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_3hfrs")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor25" parent="." unique_id=327802644 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.572997, 0, 0.8195574, 0, 1, 0, -0.8195574, 0, 0.572997, 279.37662, 18.77802, 137.45389)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_3hfrs")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_gg0ql")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor19" parent="." unique_id=2107388201 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.90600866, 0, 0.42325908, 0, 1, 0, -0.42325908, 0, 0.90600866, -133.2241, 20.828087, 28.84539)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_gg0ql")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_021gh")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor20" parent="." unique_id=1742821668 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.9995763, 0, -0.029107004, 0, 1, 0, 0.029107004, 0, 0.9995763, -352.56525, 21.189934, 302.455)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_021gh")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_sxl2n")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="ItemMonitor21" parent="." unique_id=628545020 instance=ExtResource("39_oj55v")]
 transform = Transform3D(0.9328634, 0.35550758, 0.05814344, -0.24456531, 0.7435356, -0.6223688, -0.26448852, 0.5663651, 0.78056157, -368.01614, 19.018955, 402.0093)
-rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_sxl2n")])
+rewards = Array[ExtResource("40_tep1r")]([SubResource("Resource_81148")])
+homing_target_enabled = true
 leave_base_after_break = true
 
 [node name="RhinoTank" parent="." unique_id=1566066094 instance=ExtResource("60_make8")]
@@ -4123,6 +4157,214 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1915.006, 21.335938, 251.1599
 
 [node name="RhinoTank4" parent="." unique_id=2132688344 instance=ExtResource("60_make8")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3742.6377, 42.35509, -33.03733)
+
+[node name="Tightrope2" parent="." unique_id=419675677 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1.3113416e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113416e-07, -239.31764, 36.23592, 384.71835)
+span = 24.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope4" parent="." unique_id=769501383 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1.3113416e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113416e-07, -239.31764, 36.23592, 408.71835)
+span = 24.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope5" parent="." unique_id=2035871568 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -250.31764, 36.23592, 421.71835)
+span = 24.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope6" parent="." unique_id=1304566618 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -275.31763, 36.23592, 421.71835)
+span = 25.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope7" parent="." unique_id=1816796148 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -300.31763, 36.23592, 421.71835)
+span = 25.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope8" parent="." unique_id=1676270408 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -325.31763, 36.23592, 421.71835)
+span = 25.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope13" parent="." unique_id=1475335671 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1, 0, 1.7484555e-07, 0, 1, 0, -1.7484555e-07, 0, 1, -329.31763, 36.23592, 400.71835)
+span = 26.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope14" parent="." unique_id=380742532 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1, 0, 1.7484555e-07, 0, 1, 0, -1.7484555e-07, 0, 1, -303.31763, 36.23592, 400.71835)
+span = 26.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope15" parent="." unique_id=1462611588 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1, 0, 1.7484555e-07, 0, 1, 0, -1.7484555e-07, 0, 1, -275.31763, 36.23592, 400.71835)
+span = 27.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope10" parent="." unique_id=1037716295 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-2.1855693e-07, 0, 1, 0, 1, 0, -1, 0, -2.1855693e-07, -363.31763, 36.23592, 409.19025)
+span = 25.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope11" parent="." unique_id=1188966350 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-2.1855693e-07, 0, 1, 0, 1, 0, -1, 0, -2.1855693e-07, -363.31763, 36.23592, 384.19025)
+span = 25.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope12" parent="." unique_id=733546695 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1.3113416e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113416e-07, -343.31763, 36.23592, 388.19025)
+span = 25.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope9" parent="." unique_id=296812886 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -350.49478, 36.23592, 421.71835)
+span = 25.5
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope3" parent="." unique_id=177967678 instance=ExtResource("61_s88xw")]
+transform = Transform3D(1.3113416e-07, 0, -1, 0, 1, 0, 1, 0, 1.3113416e-07, -239.31764, 36.23592, 360.71835)
+span = 24.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope16" parent="." unique_id=1774530036 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -260.31763, 36.23592, 386.71835)
+span = 26.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
+
+[node name="Tightrope17" parent="." unique_id=212869996 instance=ExtResource("61_s88xw")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -260.31763, 36.23592, 360.71835)
+span = 24.0
+homing_enabled = false
+filter_entry = true
+entry_space = 1
+allowed_directions = 35
+show_entry_preview = false
+aim = 2
+minimum_launch_speed = 53.0
+extra_speed = 2.0
+launch_speed_cap = 130.0
 
 [editable path="Lights/EnvironmentWeatherSystem"]
 [editable path="Lights/EnvironmentWeatherSystem/DayNightCycle"]

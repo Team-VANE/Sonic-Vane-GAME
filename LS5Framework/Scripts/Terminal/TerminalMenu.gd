@@ -6,6 +6,8 @@ signal buddy_selected(entry: Dictionary)
 signal buddy_despawn_requested()
 signal canceled()
 
+const WeatherPanel = preload("res://LS5Framework/Scripts/Terminal/TerminalWeather.gd")
+
 @export var title_text: String = "Terminal"
 @export var level_data_dir: String = ""
 ## Directory where CHAR_*.tres character docs live.
@@ -21,11 +23,8 @@ var _level_list_waiting_for_packs: bool = false
 var _current_screen: StringName = &"parent"
 ## Terminal whose world and scene branch determine the active environment.
 var _environment_context: Node3D
-## Environment receiving the staged weather and time changes.
-var _weather_target: Node
-## Reports availability and the result of applying staged changes.
-var _weather_status: Label
-var _weather_changes: Dictionary = {}
+## Weather editor and its pending changes dialog.
+var _weather_panel: WeatherPanel
 
 
 func _ready() -> void:
@@ -33,7 +32,6 @@ func _ready() -> void:
 	layer = 60
 	visible = true
 	add_to_group("ModalMenu")
-	set_process(true)
 	set_process_unhandled_input(true)
 	_ensure_content_pack_manager()
 	_resolve_level_data_dir()
@@ -51,14 +49,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not cancel_pressed:
 		return
 	get_viewport().set_input_as_handled()
-	if _current_screen != &"parent":
+	if _current_screen == &"weather":
+		_weather_panel.go_back()
+	elif _current_screen != &"parent":
 		_show_parent_menu()
 	else:
 		_cancel()
-
-
-func _process(_delta: float) -> void:
-	pass
 
 
 func set_level_entries(entries: Array) -> void:
@@ -84,6 +80,14 @@ var _browser: CenteredMenuBrowser
 
 
 func _show_parent_menu() -> void:
+	if is_instance_valid(_weather_panel):
+		_weather_panel.hide()
+		_weather_panel.queue_free()
+		_weather_panel = null
+		_current_screen = &"parent"
+		panel.show()
+		MenuNavigation.restore_focus()
+		return
 	panel.show()
 	if is_instance_valid(_browser):
 		_browser.hide()
@@ -241,22 +245,6 @@ func _add_button(text: String, pressed_callback: Callable) -> Button:
 	)
 	vbox.add_child(button)
 	return button
-
-
-func _add_scroll_list() -> VBoxContainer:
-	var scroll := ScrollContainer.new()
-	scroll.name = "Scroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_child(scroll)
-
-	var list := VBoxContainer.new()
-	list.name = "List"
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
-	return list
 
 
 func _add_empty_label(text: String) -> void:
@@ -420,6 +408,8 @@ func _get_level_manager() -> Node:
 func _menu_navigation_scope() -> Dictionary:
 	if not visible:
 		return {}
+	if _current_screen == &"weather" and is_instance_valid(_weather_panel):
+		return _weather_panel.navigation_scope()
 	if _current_screen in [&"character", &"buddy", &"level"] and is_instance_valid(_browser):
 		return {"root": _browser, "page": String(_current_screen), "default": _browser}
 	return {"root": panel, "page": String(_current_screen), "cancel": _show_parent_menu if _current_screen != &"parent" else _cancel}
@@ -467,84 +457,11 @@ func _resolve_weather_target() -> Node:
 
 
 func _show_weather_menu() -> void:
+	panel.hide()
+	_weather_panel = WeatherPanel.new()
+	_weather_panel.name = "TerminalWeather"
+	_weather_panel.resolve_target = _resolve_weather_target
+	_weather_panel.closed.connect(_show_parent_menu)
+	get_node("Root").add_child(_weather_panel)
 	_current_screen = &"weather"
-	panel.show()
-	if is_instance_valid(_browser):
-		_browser.hide()
-	_clear_vbox()
-	_weather_changes.clear()
-	_weather_target = _resolve_weather_target()
-	_add_title("Weather")
-	_weather_status = Label.new()
-	_weather_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(_weather_status)
-	if not is_instance_valid(_weather_target):
-		_weather_status.text = "No weather system is available in this space."
-	else:
-		var state: Dictionary = _weather_target.call("get_terminal_weather_state")
-		_weather_status.text = "Changes apply to the current weather and time space." if state["editable"] else "Only the host can change weather and time online."
-		var list: VBoxContainer = _add_scroll_list()
-		var presets: Array = state["presets"]
-		var weather_label: Label = Label.new()
-		weather_label.text = "Weather"
-		list.add_child(weather_label)
-		var weather: OptionButton = OptionButton.new()
-		weather.name = "WeatherPreset"
-		weather.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		weather.fit_to_longest_item = false
-		weather.custom_minimum_size.y = 48.0
-		for preset: Dictionary in presets:
-			weather.add_item(preset["name"])
-			if preset["id"] == state["weather_id"]:
-				weather.select(weather.item_count - 1)
-		weather.disabled = not state["editable"] or presets.is_empty()
-		list.add_child(weather)
-		weather.item_selected.connect(func(index: int) -> void: _weather_changes["weather_id"] = presets[index]["id"])
-		var dynamic: CheckButton = CheckButton.new()
-		dynamic.text = "Automatic weather"
-		dynamic.button_pressed = state["dynamic"]
-		dynamic.disabled = weather.disabled
-		list.add_child(dynamic)
-		dynamic.toggled.connect(func(active: bool) -> void: _weather_changes["dynamic"] = active)
-		var time_label: Label = Label.new()
-		time_label.text = "Time of day — " + _format_weather_time(state["hour"])
-		list.add_child(time_label)
-		var time: HSlider = HSlider.new()
-		time.name = "TimeOfDay"
-		time.min_value = 0.0
-		time.max_value = 23.75
-		time.step = 0.25
-		time.value = state["hour"]
-		time.editable = state["editable"] and state["has_time"]
-		time.custom_minimum_size = Vector2(0.0, 48.0)
-		list.add_child(time)
-		time.value_changed.connect(func(hour: float) -> void:
-			_weather_changes["hour"] = hour
-			time_label.text = "Time of day — " + _format_weather_time(hour)
-		)
-		var progression: CheckButton = CheckButton.new()
-		progression.text = "Time progression"
-		progression.button_pressed = state["progression"]
-		progression.disabled = not time.editable
-		list.add_child(progression)
-		progression.toggled.connect(func(active: bool) -> void: _weather_changes["progression"] = active)
-		var apply: Button = _add_button("Apply", _apply_weather_changes)
-		apply.disabled = not state["editable"]
-	_add_button("Back", _show_parent_menu)
 	MenuNavigation.restore_focus()
-
-
-func _format_weather_time(hour: float) -> String:
-	var minutes: int = roundi(wrapf(hour, 0.0, 24.0) * 60.0) % 1440
-	return "%02d:%02d" % [minutes / 60, minutes % 60]
-
-
-func _apply_weather_changes() -> void:
-	if not is_instance_valid(_weather_target) or _resolve_weather_target() != _weather_target:
-		_show_weather_menu()
-		return
-	if _weather_target.call("apply_terminal_weather_changes", _weather_changes):
-		_weather_changes.clear()
-		_weather_status.text = "Weather and time updated."
-	else:
-		_weather_status.text = "Weather and time could not be changed."

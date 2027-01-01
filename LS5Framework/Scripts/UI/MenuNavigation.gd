@@ -112,6 +112,9 @@ func _refresh_scope() -> void:
 		_clear_repeat()
 		_release_barrier = _any_menu_input_held()
 		if _root:
+			var cleanup: Callable = forget_focus.bind(_root)
+			if not _root.tree_exited.is_connected(cleanup):
+				_root.tree_exited.connect(cleanup, CONNECT_ONE_SHOT)
 			_restore_focus()
 	else:
 		_scope = next

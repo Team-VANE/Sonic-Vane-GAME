@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_back, unshaded, shadows_disabled, fog_disabled;
 
+#include "../ShelterMask.gdshaderinc"
+
+varying float exterior;
 uniform vec4 rain_tint : source_color = vec4(0.72, 0.82, 0.92, 0.58);
 uniform float drop_diameter : hint_range(0.001, 0.5, 0.001) = 0.02;
 uniform float drop_length : hint_range(0.05, 8.0, 0.01) = 1.25;
@@ -17,6 +20,7 @@ varying vec3 particle_view_position;
 varying float length_gradient_position;
 
 void vertex() {
+	exterior = exterior_visibility(MODEL_MATRIX[3].xyz);
 	length_gradient_position = clamp(VERTEX.y + 0.5, 0.0, 1.0);
 	VERTEX.xz *= max(drop_diameter, 0.001);
 	VERTEX.y *= max(drop_length, 0.05);
@@ -43,5 +47,5 @@ void fragment() {
 	streak_color *= 1.0 + rim * edge_highlight_strength;
 	ALBEDO = streak_color;
 	EMISSION = streak_color * emission_strength;
-	ALPHA = rain_tint.a * tip_gradient * distance_fade * mix(0.42, 1.0, rim);
+	ALPHA = exterior * rain_tint.a * tip_gradient * distance_fade * mix(0.42, 1.0, rim);
 }

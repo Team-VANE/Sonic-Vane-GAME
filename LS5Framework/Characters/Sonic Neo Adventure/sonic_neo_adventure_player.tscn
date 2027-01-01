@@ -302,15 +302,15 @@ priority = 10
 reason = &"air_action_pressed"
 allowed_source_actions = Array[StringName]([&"fall"])
 
-[sub_resource type="Curve" id="Curve_q41l6"]
-_limits = [0.0, 2.0, 0.0, 180.0]
-_data = [Vector2(0, 1), 0.0, 0.0, 0, 1, Vector2(15, 1), 0.00092953106, 0.00092953106, 0, 0, Vector2(45.066, 1.05), 0.0042206575, 0.0042206575, 0, 0, Vector2(90, 1.25), 8.251927e-05, 8.251927e-05, 0, 0, Vector2(135, 1.1), -0.0063949577, -0.0063949577, 0, 0, Vector2(180, 1), 0.0, 0.0, 0, 0]
-point_count = 6
-
 [sub_resource type="Curve" id="Curve_roll_turn_rate"]
 _limits = [0.0, 1.5, 0.0, 200.0]
 _data = [Vector2(20, 1.4), 0.0, 0.0, 0, 0, Vector2(90, 1), 0.0, 0.0, 0, 0, Vector2(110, 1), 0.0, 0.0, 0, 0, Vector2(180, 0.88), 0.0, 0.0, 0, 0]
 point_count = 4
+
+[sub_resource type="Curve" id="Curve_q41l6"]
+_limits = [0.0, 2.0, 0.0, 180.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 1, Vector2(15, 1), 0.00092953106, 0.00092953106, 0, 0, Vector2(45.066, 1.05), 0.0042206575, 0.0042206575, 0, 0, Vector2(90, 1.25), 8.251927e-05, 8.251927e-05, 0, 0, Vector2(135, 1.1), -0.0063949577, -0.0063949577, 0, 0, Vector2(180, 1), 0.0, 0.0, 0, 0]
+point_count = 6
 
 [sub_resource type="Resource" id="AbilityRoute_sonic_roll_jump"]
 script = ExtResource("103_gr7o4")
@@ -540,8 +540,9 @@ radial_landing_recovery_roll_animation_enabled = true
 radial_landing_recovery_roll_min_impact_speed = 35.0
 radial_landing_recovery_roll_min_directness = 0.55
 radial_landing_boost_min_alignment = 0.3
-surface_preview_max_lookahead_radii = 90.0
-surface_preview_max_samples = 20
+surface_preview_min_lookahead_radii = 60.0
+surface_preview_max_lookahead_radii = 200.0
+surface_preview_max_samples = 15
 floor_like_max_angle_deg = 10.0
 ceiling_like_min_angle_deg = 175.0
 wall_like_min_angle_deg = 85.0
@@ -610,6 +611,7 @@ water_logic_speed_enabled = true
 water_logic_speed_multiplier = 0.75
 water_logic_speed_preserve_airborne_exit_speed = true
 water_top_speed_multiplier = 0.65
+water_surface_damping_rate = 0.1
 water_surface_damping_curve = ExtResource("3_77kbs")
 footstep_player_water = NodePath("ModelRoot/VisualDeformation/Sonic_NeoAdv_Root/PlayerAudio/Footstep_Player_Water")
 water_sounds_player = NodePath("ModelRoot/VisualDeformation/Sonic_NeoAdv_Root/PlayerAudio/Water_Sounds")
@@ -746,10 +748,6 @@ run_assistance_max_speed = 80.0
 wall_lift_upward_settle_max_time = 0.25
 entry_angle_speed_conversion_limit = 20.0
 landing_roll_enabled = false
-landing_roll_tangential_recovery = 0.2
-landing_roll_recovery_limit = 14.0
-landing_roll_barrier_blast_tangential_recovery = 0.25
-landing_roll_barrier_blast_recovery_limit = 18.0
 wall_run_kick_entry_outward_multiplier = 1.1
 wall_cling_kick_entry_upward_multiplier = 1.45
 
@@ -772,7 +770,7 @@ ground_turn_max_penalty_angle_curve = ExtResource("96_n1isw")
 ground_turn_free_angle_curve = ExtResource("97_8ja4f")
 turn_in_place_max_speed = 3.5
 turn_in_place_rate_deg_per_sec = 1201.0
-slope_uphill_gravity_multiplier = 0.65
+slope_uphill_gravity_multiplier = 0.3
 slope_downhill_accel = 50.0
 slope_downhill_accel_curve = ExtResource("98_i20ek")
 slope_uphill_decel = 28.0
@@ -817,6 +815,8 @@ roll_downhill_accel_multiplier_curve = ExtResource("106_rlora")
 roll_uphill_decel_multiplier = 1.0
 roll_uphill_decel_multiplier_curve = ExtResource("107_81ihn")
 roll_slope_gravity_angle_curve = SubResource("Curve_q41l6")
+pump_speed_fraction = 0.21
+pump_boost_limit_fraction = 0.14
 compact_collision = true
 permits_attack_magnetism = true
 can_pick_up_carryables_while_active = false

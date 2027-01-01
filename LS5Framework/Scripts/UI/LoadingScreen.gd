@@ -519,7 +519,17 @@ func finish_load_tracking() -> void:
 		_write_load_log()
 
 
+func _release_pending_requests() -> void:
+	for path: String in _active_request_roots:
+		var state: Dictionary = _tracked_resources.get(path, {})
+		if state.get("requested", false) and not state.get("complete", false):
+			state["requested"] = false
+			LevelPreparationManager.release_threaded_request(path)
+	_active_request_roots.clear()
+
+
 func _begin_load_tracking(target_ref: String) -> void:
+	_release_pending_requests()
 	_tracked_resources.clear()
 	_loaded_resources.clear()
 	_load_entries.clear()
@@ -738,6 +748,8 @@ func _update_resource_statuses() -> void:
 			else:
 				_mark_resource_failed(resource_ref, FAILED)
 		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			if status == ResourceLoader.THREAD_LOAD_FAILED:
+				LevelPreparationManager.release_threaded_request(resource_ref)
 			_mark_resource_failed(resource_ref, FAILED)
 		elif not progress.is_empty():
 			state["progress"] = clamp(float(progress[0]), 0.0, 1.0)
@@ -1338,6 +1350,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	_release_pending_requests()
 	_kill_transition_tween()
 	if get_tree() != null and get_tree().scene_changed.is_connected(_on_scene_changed):
 		get_tree().scene_changed.disconnect(_on_scene_changed)

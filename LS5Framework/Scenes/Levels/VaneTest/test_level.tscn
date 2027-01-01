@@ -20,11 +20,22 @@
 [ext_resource type="PackedScene" uid="uid://cjowxxde53x4u" path="res://LS5Framework/Objects/Cutscenes/Examples/LookoutResourceCutscene.tscn" id="18_ussg3"]
 [ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/GroundAttachmentCutscene.tscn" id="19_ground"]
 [ext_resource type="PackedScene" path="res://LS5Framework/Objects/Cutscenes/Examples/DynamicAttachmentCutscene.tscn" id="20_dynamic"]
+[ext_resource type="Script" uid="uid://clrukgs23ocj4" path="res://LS5Framework/Objects/MovingPlatform/MovingPlatform.gd" id="pulley_path"]
+[ext_resource type="PackedScene" path="res://LS5Framework/Objects/Pulley/Pulley.tscn" id="pulley_test"]
+[ext_resource type="Resource" uid="uid://bx4wvb5tbinwg" path="res://LS5Framework/Scenes/Levels/VaneTest/SanFrancisco.tres" id="sky_sf"]
+[ext_resource type="PackedScene" uid="uid://c32nk0rwn2qmf" path="res://LS5Framework/Objects/Tightrope/Tightrope.tscn" id="tightrope_test"]
+
+[sub_resource type="Curve3D" id="pulley_travel"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -9, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0),
+"tilts": PackedFloat32Array(0, 0)
+}
+point_count = 2
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_p60sg"]
 size = Vector3(29, 17, 2)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_blhst"]
+[sub_resource type="BoxShape3D" id="BoxShape3D_kl410"]
 resource_local_to_scene = true
 size = Vector3(4, 3, 2.4)
 
@@ -33,7 +44,7 @@ resource_local_to_scene = true
 resource_name = "Cutscene"
 length = 1.5
 
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_2l31m"]
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_1jwi0"]
 resource_local_to_scene = true
 _data = {
 &"Cutscene": SubResource("Animation_abohs")
@@ -46,8 +57,286 @@ _data = {
 [node name="ENVIRONMENT" type="Node3D" parent="." unique_id=962165829]
 
 [node name="EnvironmentWeatherSystem" parent="ENVIRONMENT" unique_id=1089935898 instance=ExtResource("2_3q8r2")]
+skybox_profile = ExtResource("sky_sf")
+weather_preset_paths = Array[String](["res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Clear.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/PartlyCloudy.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Overcast.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/HeavyFog.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/LightRain.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/SteadyRain.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/HeavyRain.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/WindDrivenRain.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Thunderstorm.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/LightSnow.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Snow.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/HeavySnow.tres", "res://LS5Framework/Objects/Environment/WeatherSystem/Presets/Blizzard.tres"])
 
 [node name="OBJECTS" type="Node3D" parent="." unique_id=623175128]
+
+[node name="Pulleys" type="Node3D" parent="OBJECTS" unique_id=1439560088]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -157, 3, -296)
+
+[node name="Fixed" parent="OBJECTS/Pulleys" unique_id=2097605274 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 10.52, -8)
+rest_length = 5.52
+retraction_speed = 0.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="ClassicLift" parent="OBJECTS/Pulleys" unique_id=189924774 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 23, -8)
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="SoftStop" parent="OBJECTS/Pulleys" unique_id=826304878 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 23, -8)
+retraction_speed = 16.0
+acceleration = 32.0
+deceleration = 24.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="AutoLaunch" parent="OBJECTS/Pulleys" unique_id=1730176799 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 31, -8)
+rest_length = 26.0
+retraction_speed = 40.0
+acceleration = 100.0
+auto_release = true
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="RopeSwing" parent="OBJECTS/Pulleys" unique_id=687135730 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 23, -44)
+retraction_speed = 0.0
+swing_enabled = true
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="LoopSwing" parent="OBJECTS/Pulleys" unique_id=727663507 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 23, -44)
+retraction_speed = 0.0
+swing_enabled = true
+swing_limit = 180.0
+swing_damping = 0.02
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="RisingSwing" parent="OBJECTS/Pulleys" unique_id=697784807 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54, 23, -44)
+minimum_length = 7.0
+retraction_speed = 10.0
+swing_enabled = true
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="Bungee" parent="OBJECTS/Pulleys" unique_id=194205752 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 26.2, -80)
+retraction_speed = 0.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+maximum_stretch = 6.0
+
+[node name="TopBounce" parent="OBJECTS/Pulleys" unique_id=2114328105 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 42, 23, -80)
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+compression_distance = 3.0
+
+[node name="ElasticSwing" parent="OBJECTS/Pulleys" unique_id=2040391555 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -54, 24, -86)
+retraction_speed = 0.0
+swing_enabled = true
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+maximum_stretch = 5.0
+
+[node name="ElasticSwing2" parent="OBJECTS/Pulleys" unique_id=431095156 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 127, 70.94645, -134)
+rest_length = 34.9
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing3" parent="OBJECTS/Pulleys" unique_id=998974214 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90.40697, 134.95564, -337.552)
+rest_length = 34.9
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing7" parent="OBJECTS/Pulleys" unique_id=1754104783 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.80707, 164.95564, -420.552)
+rest_length = 34.9
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing8" parent="OBJECTS/Pulleys" unique_id=884100870 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 130.80707, 190.72208, -931.21106)
+rest_length = 34.9
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing9" parent="OBJECTS/Pulleys" unique_id=1496587799 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 144.593, 109.1286, -688.94257)
+rest_length = 34.9
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing10" parent="OBJECTS/Pulleys" unique_id=247609559 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57.593002, 56.6986, -688.94257)
+rest_length = 51.4
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing4" parent="OBJECTS/Pulleys" unique_id=313831447 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 127, 204.51216, -662.63226)
+rest_length = 49.4
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing5" parent="OBJECTS/Pulleys" unique_id=1484883651 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 269.16864, 233.16817, -866.83374)
+rest_length = 34.9
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="ElasticSwing6" parent="OBJECTS/Pulleys" unique_id=1938817998 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56.83136, 275.92236, -1036.017)
+rest_length = 63.1
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 50.0
+speed_limit = 200.0
+release_torque_multiplier = 1.5
+
+[node name="FreeSwing" parent="OBJECTS/Pulleys" unique_id=871631117 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 23, 28)
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="ManualSwing" parent="OBJECTS/Pulleys" unique_id=1668358626 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, 23, 28)
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+momentum_retention = 1.0
+reel_speed = 10.0
+swing_limit = 180.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+
+[node name="Rotor" parent="OBJECTS/Pulleys" unique_id=715854604 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103, 23, 28)
+retraction_speed = 0.0
+swing_enabled = true
+swing_limit = 180.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+motor = 1
+continuous_rotation = true
+
+[node name="SpiralLauncher" parent="OBJECTS/Pulleys" unique_id=1712244568 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -103, 23, 72)
+minimum_length = 6.0
+retraction_speed = 7.0
+activation_delay = 0.6
+swing_enabled = true
+momentum_retention = 1.0
+swing_limit = 180.0
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+motor = 2
+rotation_direction = 2
+rotation_speed = 360.0
+rotation_acceleration = 120.0
+
+[node name="Breakaway" parent="OBJECTS/Pulleys" unique_id=874155107 instance=ExtResource("pulley_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55, 23, 72)
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+break_time = 2.0
+
+[node name="MovingAnchor" type="Node3D" parent="OBJECTS/Pulleys" unique_id=1666475890]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 23, 72)
+script = ExtResource("pulley_path")
+motion_mode = 1
+speed = 7.0
+slerp_in_out = true
+
+[node name="Path3D" type="Path3D" parent="OBJECTS/Pulleys/MovingAnchor" unique_id=1418486479]
+curve = SubResource("pulley_travel")
+
+[node name="PathFollow3D" type="PathFollow3D" parent="OBJECTS/Pulleys/MovingAnchor/Path3D" unique_id=851096218]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0, 0)
+rotation_mode = 0
+loop = false
+
+[node name="MovingSwing" parent="OBJECTS/Pulleys/MovingAnchor/Path3D/PathFollow3D" unique_id=1844812586 instance=ExtResource("pulley_test")]
+retraction_speed = 0.0
+swing_enabled = true
+free_swing = true
+pump_strength = 32.0
+release_torque_multiplier = 1.5
+moving_anchor = true
+
+[node name="TightropeUp" parent="OBJECTS" unique_id=68077778 instance=ExtResource("tightrope_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 112, 4.6891727, -91)
+
+[node name="TightropeAimed" parent="OBJECTS" unique_id=1053224339 instance=ExtResource("tightrope_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 135, 4.6891727, -91)
+aim = 1
+local_direction = Vector3(0, 0.65, -1)
+
+[node name="TightropeRicochet" parent="OBJECTS" unique_id=1300571060 instance=ExtResource("tightrope_test")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 168.84615, 1.3717709, -91)
+span = 39.0
+aim = 2
 
 [node name="SpawnPoint" parent="OBJECTS" unique_id=902367433 instance=ExtResource("2_ajan3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.101017, 0.9980097, 22.259619)
@@ -65,7 +354,7 @@ surface_material_override/0 = ExtResource("10_fmm3p")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91.0397, 2.4997578, -65.823456)
 
 [node name="Checkpoint" parent="OBJECTS" unique_id=1208036193 instance=ExtResource("9_fmm3p")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -82.202385, 5.567086e-08, -163.42438)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.202385, 5.567086e-08, -163.42438)
 width = 30.0
 
 [node name="CollisionShape3D" parent="OBJECTS/Checkpoint" index="0" unique_id=371043241]
@@ -73,7 +362,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0)
 shape = SubResource("BoxShape3D_p60sg")
 
 [node name="Checkpoint2" parent="OBJECTS" unique_id=769065311 instance=ExtResource("9_fmm3p")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -82.202385, 5.567086e-08, -216.42438)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.202385, 5.567086e-08, -216.42438)
 width = 30.0
 
 [node name="CollisionShape3D" parent="OBJECTS/Checkpoint2" index="0" unique_id=371043241]
@@ -124,7 +413,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 1.2, 81)
 
 [node name="CollisionShape3D" parent="Cutscenes/RhinoEncounter/Trigger" index="0"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.999998, 0, 0)
-shape = SubResource("BoxShape3D_blhst")
+shape = SubResource("BoxShape3D_kl410")
 
 [node name="PlayerPose" parent="Cutscenes/RhinoEncounter" index="2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
@@ -133,7 +422,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 transform = Transform3D(0.927863, -0.086938806, 0.3626456, 0, 0.9724457, 0.23312926, -0.37292108, -0.21631199, 0.90229666, 6.8, 4, 8.2)
 
 [node name="AnimationPlayer" parent="Cutscenes/RhinoEncounter" index="4"]
-libraries/ = SubResource("AnimationLibrary_2l31m")
+libraries/ = SubResource("AnimationLibrary_1jwi0")
 
 [node name="CollisionShape3D" parent="Cutscenes/RhinoEncounter/RhinoMotion/RhinoTank" parent_id_path=PackedInt32Array(624970742, 845003512) index="0" unique_id=2095941330]
 metadata/_enemy_size_base_scale = Vector3(1, 1, 1)

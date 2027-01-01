@@ -445,6 +445,10 @@ func _update_jump_dash_trail(delta: float) -> void:
 		return
 	if not p.jump_dash_trail.has_method("update_trail"):
 		return
+	if p.is_movement_pose_overridden():
+		if p.jump_dash_trail.visible and p.jump_dash_trail.has_method("stop_and_clear"):
+			p.jump_dash_trail.call("stop_and_clear")
+		return
 	if not p._network_is_local_authority() and not p._network_module.is_level_present():
 		if p.jump_dash_trail.has_method("stop_and_clear"):
 			p.jump_dash_trail.call("stop_and_clear")
@@ -475,14 +479,11 @@ func _update_jump_ball(delta: float) -> void:
 		p._model_module.apply_jump_ball_visibility()
 		return
 
-	var external_motion_active: bool = (
-		p._rail_active
-		or p._rail_switch_active
-		or p._spline_active
-		or p._vault_bar_active
-	)
 	var active: bool = (
-		not external_motion_active
+		not p.is_movement_pose_overridden()
+		and not p._rail_active
+		and not p._rail_switch_active
+		and not p._spline_active
 		and not p.attached
 		and p.is_attack_active()
 		and _current_action_allows_jump_ball()

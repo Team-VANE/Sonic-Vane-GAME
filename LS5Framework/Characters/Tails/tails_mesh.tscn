@@ -1472,7 +1472,7 @@ attenuation_filter_db = 0.0
 
 [node name="Dialogue_Player" type="AudioStreamPlayer3D" parent="PlayerAudio" index="1" unique_id=793963075]
 unit_size = 60.0
-bus = &"Voice"
+bus = &"WorldVoice"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = 0.0
 
@@ -1493,21 +1493,21 @@ attenuation_filter_db = -2.0
 [node name="Footstep_Player_Water" type="AudioStreamPlayer3D" parent="PlayerAudio" index="4" unique_id=491254983]
 unit_size = 60.0
 max_distance = 450.0
-bus = &"SFX"
+bus = &"WaterSFX"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = -2.0
 
 [node name="Drowning_Player" type="AudioStreamPlayer3D" parent="PlayerAudio" index="5" unique_id=252090151]
 unit_size = 60.0
 max_distance = 450.0
-bus = &"SFX"
+bus = &"WaterSFX"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = -2.0
 
 [node name="Water_Sounds" type="AudioStreamPlayer3D" parent="PlayerAudio" index="6" unique_id=1038812878]
 unit_size = 60.0
 max_distance = 450.0
-bus = &"SFX"
+bus = &"WaterSFX"
 attenuation_filter_cutoff_hz = 12000.0
 attenuation_filter_db = -2.0
 

@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3 uid="uid://cc3f0v7k0q2g5"]
 
-[ext_resource type="Script" uid="uid://c1d3r4t7m8n9" path="res://LS5Framework/Scripts/Terminal/TerminalMenu.gd" id="1_terminal_menu"]
+[ext_resource type="Script" uid="uid://bkr7rrb310pjd" path="res://LS5Framework/Scripts/Terminal/TerminalMenu.gd" id="1_terminal_menu"]
 [ext_resource type="Theme" path="res://LS5Framework/Scenes/MainMenu/MenuBlue_DarkContainers.tres" id="2_terminal_theme"]
 [ext_resource type="Script" path="res://LS5Framework/Scripts/UI/CRTUIBackgroundEffect.gd" id="3_crt_effect"]
 

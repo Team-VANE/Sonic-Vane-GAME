@@ -30,6 +30,7 @@ var _peer_levels: Dictionary = {}
 var _peer_build_mismatch: Dictionary = {}
 var _character_scene_cache: Dictionary = {}
 var _character_replacement_tokens: Dictionary = {}
+var _pending_character_requests: Array[String] = []
 var _character_entries_by_id: Dictionary = {}
 var _default_character_entry: Dictionary = {}
 var _character_catalog_loaded: bool = false
@@ -389,6 +390,12 @@ func _queue_peer_character_replacement(peer_id: int) -> void:
 	_prepare_peer_character_replacement(peer_id, token)
 
 
+func _exit_tree() -> void:
+	for path: String in _pending_character_requests:
+		LevelPreparationManager.release_threaded_request(path)
+	_pending_character_requests.clear()
+
+
 func _prepare_peer_character_replacement(peer_id: int, token: int) -> void:
 	var character_id: String = String(_peer_character_ids.get(peer_id, "")).strip_edges()
 	if character_id == "" and peer_id == _local_id:
@@ -410,25 +417,26 @@ func _prepare_peer_character_replacement(peer_id: int, token: int) -> void:
 				]
 			)
 			return
-		while true:
-			var status: int = ResourceLoader.load_threaded_get_status(scene_path)
-			if status == ResourceLoader.THREAD_LOAD_LOADED:
-				var loaded_scene: Resource = ResourceLoader.load_threaded_get(scene_path)
-				if loaded_scene is PackedScene:
-					packed = loaded_scene as PackedScene
-					_character_scene_cache[character_id.to_lower()] = packed
-					LevelPreparationManager.store_resource(
-						scene_path,
-						packed,
-						LevelPreparationManager.SCOPE_CHARACTER
-					)
-				break
-			if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				push_warning("NetworkSession: character scene failed to load: %s" % scene_path)
-				return
-			if get_tree() == null:
-				return
+		_pending_character_requests.append(scene_path)
+		var status: int = ResourceLoader.load_threaded_get_status(scene_path)
+		while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+			status = ResourceLoader.load_threaded_get_status(scene_path)
+		_pending_character_requests.erase(scene_path)
+		if status != ResourceLoader.THREAD_LOAD_LOADED:
+			LevelPreparationManager.release_threaded_request(scene_path)
+			push_warning("NetworkSession: character scene failed to load: %s" % scene_path)
+			return
+		packed = ResourceLoader.load_threaded_get(scene_path) as PackedScene
+		if packed:
+			_character_scene_cache[character_id.to_lower()] = packed
+			LevelPreparationManager.store_resource(
+				scene_path,
+				packed,
+				LevelPreparationManager.SCOPE_CHARACTER
+			)
 	if packed == null or int(_character_replacement_tokens.get(peer_id, 0)) != token:
 		return
 	if String(_peer_character_ids.get(peer_id, "")).nocasecmp_to(character_id) != 0:
@@ -3344,11 +3352,14 @@ func _server_send_environment_clock(peer_id: int, channel: String, initial_hour:
 		return
 	var now: float = Time.get_ticks_msec() / 1000.0
 	if not _environment_clocks.has(channel):
-		_environment_clocks[channel] = {"hour": wrapf(initial_hour, 0.0, 24.0), "stamp": now, "settings": settings.duplicate()}
+		var initial_settings: Dictionary = settings.duplicate()
+		if peer_id != _local_id or initial_settings.get("speed", 1.0) not in EnvironmentWeatherSystem.TIME_SPEEDS:
+			initial_settings["speed"] = 1.0
+		_environment_clocks[channel] = {"hour": wrapf(initial_hour, 0.0, 24.0), "stamp": now, "settings": initial_settings}
 	var state: Dictionary = _environment_clocks[channel]
 	var config: Dictionary = state["settings"]
 	var cycle: DayNightCycle = DayNightCycle.new()
-	cycle.day_length_minutes = clampf(float(config.get("length", 24.0)), 0.1, 1440.0)
+	cycle.day_length_minutes = clampf(float(config.get("length", 24.0)), 0.1, 1440.0) / float(config.get("speed", 1.0))
 	cycle.uneven_day_night_durations_enabled = bool(config.get("uneven", true))
 	cycle.daylight_start_hour = float(config.get("start", 6.0))
 	cycle.daylight_end_hour = float(config.get("end", 18.0))
@@ -3429,12 +3440,19 @@ func _rpc_race_begin_countdown(generation: int) -> void:
 		race.call("release_network_countdown")
 
 
-func set_environment_clock_progression(channel: String, active: bool) -> void:
+func set_environment_clock_progression(channel: String, active: bool, speed: float = -1.0) -> void:
 	if not multiplayer.is_server() or not _environment_clocks.has(channel):
 		return
 	var state: Dictionary = _environment_clocks[channel]
 	_server_send_environment_clock(_local_id, channel, float(state["hour"]), state["settings"])
 	state["settings"]["enabled"] = active
+	if speed in EnvironmentWeatherSystem.TIME_SPEEDS:
+		state["settings"]["speed"] = speed
+	if not active:
+		state.erase("transition")
+	for peer_id: int in multiplayer.get_peers():
+		_server_send_environment_clock(peer_id, channel, float(state["hour"]), state["settings"])
+	_server_send_environment_clock(_local_id, channel, float(state["hour"]), state["settings"])
 
 
 func transition_environment_clock(channel: String, hour: float, duration: float, shortest_path: bool) -> void:

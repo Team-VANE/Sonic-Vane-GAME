@@ -8,6 +8,8 @@ const LAUNCH_DAMPING_RECOVERY_TIME: float = 1.0
 
 # Teleport, automation, spring, dash-panel, ramp, and spline motion.
 var _owner: Node = null
+var _grip_model_offset: Vector3 = Vector3.ZERO
+var _model_position_before_grip: Vector3 = Vector3.ZERO
 var _spline_transport_up: Vector3 = Vector3.UP
 var _spline_transport_right: Vector3 = Vector3.RIGHT
 var _spline_transport_valid: bool = false
@@ -298,7 +300,8 @@ func begin_vault_bar(
 	source: Node,
 	grip_position: Vector3,
 	model_basis: Basis,
-	animation_name: StringName
+	animation_name: StringName,
+	model_offset: Vector3 = Vector3.ZERO
 ) -> bool:
 	var p = _owner
 	if not source or not is_instance_valid(source):
@@ -351,8 +354,10 @@ func begin_vault_bar(
 
 	p._vault_bar_active = true
 	p._vault_bar_source = source
+	if _play_vault_bar_animation(animation_name) and p.model_root:
+		_model_position_before_grip = p.model_root.position
+		_grip_model_offset = model_offset
 	set_vault_bar_pose(source, grip_position, model_basis)
-	_play_vault_bar_animation(animation_name)
 	p._update_jump_ball(0.0)
 	if p.model_root:
 		p.model_root.visible = true
@@ -371,6 +376,8 @@ func set_vault_bar_pose(source: Node, grip_position: Vector3, model_basis: Basis
 	p.global_position = grip_position
 	var model_transform: Transform3D = p.model_root.global_transform
 	model_transform.basis = basis
+	if _grip_model_offset:
+		model_transform.origin = p.to_global(_model_position_before_grip) + basis * _grip_model_offset
 	p.model_root.global_transform = model_transform
 	p.visual_up = basis.y.normalized()
 	p._physics_up_last = p.visual_up
@@ -467,13 +474,13 @@ func launch_from_vault_bar(
 		p._spring_align_timer = 0.0
 		p._spring_lock_sideways = false
 
-	_seed_vault_bar_torque(angular_velocity, pitch_trick_command)
+	_seed_grip_torque(angular_velocity, pitch_trick_command)
 	var influence: LaunchDampingInfluence = LaunchDampingInfluence.SPLINE if p._spline_active else LaunchDampingInfluence.SPRING
 	begin_launch_damping_protection(DEFAULT_LAUNCH_DAMPING_GRACE, influence)
 	p._pending_anim_command = &""
 	if p.anim_state:
 		p.get_animation_director().resume_movement()
-	_trigger_vault_bar_trick_animation()
+	_trigger_grip_trick_animation()
 	p._refresh_carried_object_target_after_external_motion()
 	return true
 
@@ -535,6 +542,9 @@ func _resolve_vault_bar_animation_name(
 
 func _restore_vault_bar_animation() -> void:
 	var p = _owner
+	if _grip_model_offset and is_instance_valid(p.model_root):
+		p.model_root.position = _model_position_before_grip
+	_grip_model_offset = Vector3.ZERO
 	if p._vault_bar_animation_override_active:
 		if p._vault_bar_animation_player and is_instance_valid(p._vault_bar_animation_player):
 			p._vault_bar_animation_player.stop()
@@ -544,7 +554,15 @@ func _restore_vault_bar_animation() -> void:
 	p._vault_bar_animation_override_active = false
 
 
-func _seed_vault_bar_torque(angular_velocity: Vector3, pitch_trick_command: StringName) -> void:
+func apply_pulley_torque(angular_velocity: Vector3) -> bool:
+	var p = _owner
+	if not p.airborne_torque_enabled or p.airborne_torque_gain <= 0.0 or angular_velocity.length_squared() <= 0.000001:
+		return false
+	_seed_grip_torque(angular_velocity, p._get_trick_cmd_from_angular_velocity(angular_velocity))
+	return _trigger_grip_trick_animation()
+
+
+func _seed_grip_torque(angular_velocity: Vector3, trick_command: StringName) -> void:
 	var p = _owner
 	p._spring_trajectory_torque_active = false
 	p._spring_trajectory_landing_forward_pitch_active = false
@@ -555,7 +573,7 @@ func _seed_vault_bar_torque(angular_velocity: Vector3, pitch_trick_command: Stri
 	p._trick_retrigger_timer = 0.0
 	p._air_torque_segment_allowed = p.airborne_torque_enabled and angular_velocity.length() > 0.001
 	p._external_airborne_torque_active = p._air_torque_segment_allowed
-	p._external_airborne_trick_command = pitch_trick_command if p._air_torque_segment_allowed else &""
+	p._external_airborne_trick_command = trick_command if p._air_torque_segment_allowed else &""
 	p._manual_airborne_torque_active = false
 	p._manual_airborne_torque_suppress_decay = false
 	p._manual_airborne_torque_fast_decay = false
@@ -568,22 +586,23 @@ func _seed_vault_bar_torque(angular_velocity: Vector3, pitch_trick_command: Stri
 		p._air_torque_yaw_forward = p._air_torque_visual_forward
 
 
-func _trigger_vault_bar_trick_animation() -> void:
+func _trigger_grip_trick_animation() -> bool:
 	var p = _owner
 	if not p._network_is_local_authority() or not p.anim_state:
-		return
+		return false
 	var tricks_allowed: bool = p.trick_animations_enabled
 	if p._external_airborne_torque_active and p.manual_airborne_torque_tricks_enabled:
 		tricks_allowed = true
 	if not tricks_allowed or not p._air_torque_segment_allowed:
-		return
+		return false
 	var command: StringName = p._external_airborne_trick_command
 	if command == &"":
-		return
+		return false
 	p._trigger_anim_command(command, true, p.trick_anim_crossfade)
 	p._air_trick_animation_gesture_latched = true
 	p._air_trick_animation_last_command = command
 	p._trick_retrigger_timer = max(p.trick_retrigger_delay, 0.0)
+	return true
 
 
 func set_timed_max_speed_override(speed: float, duration: float) -> void:

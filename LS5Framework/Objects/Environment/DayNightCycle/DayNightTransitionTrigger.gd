@@ -21,6 +21,12 @@ class_name DayNightTransitionTrigger
 ## Uses the shorter direction around the 24-hour clock.
 @export var shortest_time_path: bool = true
 
+@export_group("Skybox Transition")
+## Minus one leaves scenery unchanged. Zero restores the stage sky. Positive slots select Skybox Variants starting at one.
+@export_range(-1, 64, 1, "or_greater") var skybox_slot: int = -1
+## Seconds to fade through the procedural sky. Zero switches immediately.
+@export_range(0, 600, 0.1) var skybox_transition_seconds: float = 3.0
+
 @export_group("Profile Transition")
 ## Optional atmosphere and lighting profile applied by this trigger.
 @export var target_profile: DayNightProfile
@@ -28,19 +34,29 @@ class_name DayNightTransitionTrigger
 @export_range(0.0, 600.0, 0.1) var profile_transition_seconds: float = 5.0
 
 
-func _apply_to_player(player: Node3D) -> void:
-	if not _is_local_player(player):
+func _on_body_entered(player: Node3D) -> void:
+	if not enabled or (require_group and not player.is_in_group(require_group)) or not _is_local_player(player):
 		return
 	var cycle: DayNightCycle = _resolve_cycle()
 	if not cycle:
 		push_warning("DayNightTransitionTrigger: target DayNightCycle not found.")
 		return
-	if target_weather:
+	var system: EnvironmentWeatherSystem = cycle.get_parent() as EnvironmentWeatherSystem
+	var change_weather: bool = target_weather and (not system or not system.is_weather_locked())
+	var change_time: bool = transition_time and (not system or not system.is_time_locked())
+	var change_sky: bool = skybox_slot >= 0 and system and system.transition_to_skybox(skybox_slot, skybox_transition_seconds)
+	if not change_weather and not change_time and not target_profile and not change_sky:
+		return
+	if change_weather:
 		cycle.transition_to_weather(target_weather, weather_transition_seconds)
-	if transition_time:
+	if change_time:
 		cycle.transition_to_time(target_time_hours, time_transition_seconds, shortest_time_path)
 	if target_profile:
 		cycle.transition_to_profile(target_profile, profile_transition_seconds)
+	if one_shot:
+		enabled = false
+		set_deferred(&"monitoring", false)
+	triggered.emit(player)
 
 
 func _resolve_cycle() -> DayNightCycle:

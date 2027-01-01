@@ -16,7 +16,7 @@ static func get_profile(player: AudioStreamPlayer3D) -> SpatialAudioProfile:
 	if override is SpatialAudioProfile:
 		return override
 	var source_name: String = String(player.name).to_lower()
-	if player.bus == &"Voice" or "dialogue" in source_name or "voice" in source_name:
+	if player.bus in [&"Voice", &"WorldVoice"] or "dialogue" in source_name or "voice" in source_name:
 		return VOICE
 	if player.bus in [&"Rain", &"EnemyIdle"] or "idle" in source_name or "ambient" in source_name:
 		return AMBIENCE

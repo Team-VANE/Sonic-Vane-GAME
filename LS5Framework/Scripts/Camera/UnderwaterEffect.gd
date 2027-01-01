@@ -70,6 +70,11 @@ func set_underwater(state: bool) -> void:
 	_target = 1.0 if state else 0.0
 
 
+func snap_blend() -> void:
+	_blend = _target
+	_process(0.0)
+
+
 func set_photo_presentation(mask: int, enabled: bool) -> void:
 	if _rect:
 		_rect.visibility_layer = mask

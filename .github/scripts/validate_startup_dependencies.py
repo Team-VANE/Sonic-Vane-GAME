@@ -122,7 +122,8 @@ def discover(root, presets):
             for target in re.findall(r'\[ext_resource[^\n]*?path="([^"\n]+)"', source):
                 queue.append((target, path, "Resource"))
             for target in re.findall(r'^\s*#include\s+"([^"\n]+)"', source, re.M):
-                target = target if target.startswith("res://") else "res://" + (Path(path[6:]).parent / target).as_posix()
+                if not target.startswith("res://"):
+                    target = "res://" + posixpath.normpath(posixpath.join(posixpath.dirname(path[6:]), target))
                 queue.append((target, path, "Shader include"))
     for entry in entries.values():
         root_reference = {"path": "Bootstrap script", "kind": "Root"}

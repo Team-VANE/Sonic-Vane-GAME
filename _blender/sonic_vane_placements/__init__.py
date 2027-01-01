@@ -14,7 +14,7 @@ from bpy.props import BoolProperty, BoolVectorProperty, CollectionProperty, Enum
 from bpy.types import AddonPreferences, Operator, Panel, PropertyGroup
 from bpy_extras.io_utils import ExportHelper
 from mathutils import Matrix, Vector
-from . import automation_preview, booster_preview, camera_preview, checkpoint_preview, dash_preview, edge_rail, environment_preview, model_preview, objective_preview, rail_appearance, rail_preview, ring_preview, spring_preview
+from . import automation_preview, booster_preview, camera_preview, checkpoint_preview, dash_preview, edge_rail, environment_preview, model_preview, objective_preview, pulley_preview, rail_appearance, rail_preview, ring_preview, spring_preview
 from .spring_preview import MARKER_FIELD_KEY, placement_marker
 
 
@@ -96,6 +96,7 @@ checkpoint_trigger_handler = None
 automation_guides_handler = None
 camera_guides_handler = None
 objective_guides_handler = None
+pulley_label_handler = None
 environment_preview_handler = None
 known_object_ids = set()
 tracking_new_objects = False
@@ -249,6 +250,10 @@ def sync_loaded_markers(*_):
                     sync_rail_preview(placement, None)
             if placement.kind == "player_spawn" or obj.get(objective_preview.SIZING_REFERENCE_KEY):
                 sync_player_reference(obj)
+            if placement.kind == "pulley":
+                pulley_preview.sync_model(placement)
+            if placement.kind == "tightrope":
+                objective_preview.sync_tightrope(placement)
             if placement.kind == "vault_bar":
                 sync_vault_preview(placement, None)
             if placement.kind == "fan":
@@ -349,7 +354,7 @@ def build_placement_document(scene, depsgraph):
                 if not value:
                     continue
                 valid = valid_audio_path(value)
-            elif field["type"] == "physics_mask":
+            elif field["type"] == "physics_mask" or "direction_labels" in field:
                 value = sum(1 << index for index, enabled in enumerate(value) if enabled)
                 valid = True
             elif field["type"] == "axis_mask":
@@ -1021,6 +1026,8 @@ def update_placement_kind(placement, context):
     sync_size_preview(placement, context)
     sync_fan_size(placement, context)
     sync_vault_preview(placement, context)
+    pulley_preview.sync_model(placement, context)
+    objective_preview.sync_tightrope(placement)
     sync_spring_preview(placement, context)
     dash_preview.sync_model(placement)
     booster_preview.sync_preview(placement)
@@ -1037,15 +1044,26 @@ def update_placement_kind(placement, context):
 
 def placement_property(key, field):
     settings = {"name": field["label"], "description": field["description"], "default": field["default"]}
+    if key == "tightrope_span":
+        settings["update"] = objective_preview.sync_tightrope
+    if key == "pulley_preset":
+        settings.pop("default")
+        settings["get"], settings["set"] = pulley_preview.preset_accessors(CATALOG["types"]["pulley"]["properties"])
+    if key in {"pulley_swing_enabled", "pulley_free_swing", "pulley_rest_length",
+               "pulley_resting_rotation", "pulley_resting_direction", "pulley_swing_limit"}:
+        settings["update"] = pulley_preview.sync_model
+    if field.get("unit"):
+        settings["unit"] = field["unit"]
     if key in rail_appearance.SETTING_KEYS:
         settings["update"] = sync_rail_preview
     if key in {"sky_profile", "starting_weather"}:
         settings["update"] = environment_preview.redraw_viewports
     if field["type"] in {"string", "audio_path"}:
         return StringProperty(**settings)
-    if field["type"] == "physics_mask":
-        settings["default"] = tuple(bool(field["default"] & (1 << index)) for index in range(32))
-        return BoolVectorProperty(size=32, **settings)
+    if field["type"] == "physics_mask" or "direction_labels" in field:
+        size = len(field.get("direction_labels", range(32)))
+        settings["default"] = tuple(bool(field["default"] & (1 << index)) for index in range(size))
+        return BoolVectorProperty(size=size, **settings)
     if field["type"] == "axis_mask":
         indices = (0, 1, 2) if "axis_labels" in field else (0, 2, 1)
         settings["default"] = tuple(bool(field["default"] & (1 << index)) for index in indices)
@@ -1460,6 +1478,8 @@ class SonicVanePlacement(PropertyGroup):
             ("player_spawn", CATALOG["types"]["player_spawn"]["label"], "Set the level's starting position and facing", 12),
             ("ramp", CATALOG["types"]["ramp"]["label"], "Place a jump-panel ramp", 13),
             ("bumper", CATALOG["types"]["bumper"]["label"], "Place a pinball bumper", 14),
+            ("pulley", "Pulley", "Place a retractable or swinging handle", 38),
+            ("tightrope", "Tightrope", "Place an elastic launch band between two posts", 39),
             ("vault_bar", CATALOG["types"]["vault_bar"]["label"], "Place a swing and launch bar", 15),
             ("automation_spline", CATALOG["types"]["automation_spline"]["label"], "Place a guided movement route", 16),
             ("adventure_water", CATALOG["types"]["adventure_water"]["label"], "Place a runnable Adventure water volume", 17),
@@ -1705,14 +1725,53 @@ class SONICVANE_OT_repair_duplicate_placement_ids(Operator):
         return {"FINISHED"} if repaired else {"CANCELLED"}
 
 
+def export_scene_placements(operator, context, filepath, remember=False):
+    try:
+        filename = os.path.basename(filepath.removeprefix("//"))
+        if not filename.strip() or filename in {".", ".."}:
+            raise ValueError("Choose a placement filename as well as a directory.")
+        if filepath.startswith("//") and not bpy.data.is_saved:
+            raise ValueError("Save the blend file before using a // relative export path.")
+        path = Path(bpy.path.abspath(filepath))
+        if not path.is_absolute() or path.is_dir():
+            raise ValueError("Choose a file using an absolute path or a // relative path.")
+        destination = placement_filepath(str(path))
+        count = write_placements(destination, context.scene, context.evaluated_depsgraph_get())
+    except (OSError, ValueError) as error:
+        operator.report({"ERROR"}, str(error))
+        return {"CANCELLED"}
+    if remember:
+        context.scene.sonic_vane_quick_export_path = bpy.path.relpath(destination) if filepath.startswith("//") else destination
+    operator.report({"INFO"}, f"Exported {count} Sonic Vane placements to {destination}")
+    return {"FINISHED"}
+
+
+class SONICVANE_OT_quick_export_placements(Operator):
+    bl_idname = "sonic_vane.quick_export_placements"
+    bl_label = "Quick Export"
+    bl_description = "Overwrite the scene's placement file without opening the file browser"
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.scene and context.scene.sonic_vane_quick_export_path.strip())
+
+    def execute(self, context):
+        return export_scene_placements(self, context, context.scene.sonic_vane_quick_export_path)
+
+
 class SONICVANE_OT_export_placements(Operator, ExportHelper):
     bl_idname = "sonic_vane.export_placements"
     bl_label = "Export Placements"
     bl_description = "Write the current scene's marked gameplay objects to JSON"
     filename_ext = PLACEMENT_SUFFIX
     filter_glob: StringProperty(default="*.json", options={"HIDDEN"})
+    update_quick_export: BoolProperty(
+        name="Update Quick Export Path", default=True, options={"SKIP_SAVE"},
+        description="Use this file for Quick Export after a successful export",
+    )
 
     def draw(self, context):
+        self.layout.prop(self, "update_quick_export")
         box = self.layout.box()
         box.label(text="Companion GLB", icon="INFO")
         box.label(text="In the GLB export, enable")
@@ -1727,14 +1786,7 @@ class SONICVANE_OT_export_placements(Operator, ExportHelper):
         return True
 
     def execute(self, context):
-        self.filepath = placement_filepath(self.filepath)
-        try:
-            count = write_placements(self.filepath, context.scene, context.evaluated_depsgraph_get())
-        except (OSError, ValueError) as error:
-            self.report({"ERROR"}, str(error))
-            return {"CANCELLED"}
-        self.report({"INFO"}, f"Exported {count} Sonic Vane placements.")
-        return {"FINISHED"}
+        return export_scene_placements(self, context, self.filepath, self.update_quick_export)
 
 
 def editable_automation_route(context):
@@ -2057,7 +2109,20 @@ class SONICVANE_PT_object_placement(Panel):
         if family in VARIANTS:
             details.prop(placement, f"{family}_variant")
         if placement.kind in objective_preview.TRAVERSAL_GUIDES:
-            details.prop(context.object, "sonic_vane_show_size_guide")
+            if placement.kind == "tightrope":
+                details.prop(context.object, "sonic_vane_show_size_guide", text="Show Tightrope Guides")
+                if context.object.sonic_vane_show_size_guide:
+                    details.label(text="Gold bounds   Cyan homing   Violet launch")
+                    if placement.tightrope_filter_entry:
+                        details.label(text="Green entry   Red blocked")
+            elif placement.kind == "pulley":
+                details.prop(context.object, "sonic_vane_show_size_guide", text="Show Pulley Guides")
+                if context.object.sonic_vane_show_size_guide:
+                    details.label(text=pulley_preview.rest_label(placement))
+                    details.label(text="Green: grip    Blue: swing    Orange: motor")
+                    details.label(text="Gold: travel    Violet: spring    Red: break")
+            else:
+                details.prop(context.object, "sonic_vane_show_size_guide")
         if placement.kind == "rail":
             details.prop(context.object, "sonic_vane_rail_guides")
             if context.object.sonic_vane_rail_guides:
@@ -2099,7 +2164,7 @@ class SONICVANE_PT_object_placement(Panel):
             header, body = layout.panel(group, default_closed=group not in {
                 "Spring", "Rail", "Ring", "Ring Trail", "Rail Booster", "Item Monitor", "Dash Panel",
                 "Checkpoint", "Trigger", "Enemy", "Spike Strip", "Base Plate", "Cycle",
-                "Spike Ball", "Crash Down", "Physical", "Player Spawn", "Ramp", "Bumper", "Vault Bar",
+                "Spike Ball", "Crash Down", "Physical", "Player Spawn", "Ramp", "Bumper", "Vault Bar", "Pulley", "Tightrope",
                 "Route", "Activation", "Water Geometry", "Flipper", "Death Plane", "Teleporter Entrance",
                 "Teleporter Exit", "Gravity Field", "Planet Surface", "Camera Activation", "Camera Release",
                 "Camera Framing", "Camera Aim", "Camera Blends", "Goal Ring", "Goal Camera",
@@ -2112,6 +2177,15 @@ class SONICVANE_PT_object_placement(Panel):
                 continue
             body.use_property_split = True
             for key, field in fields:
+                if "direction_labels" in field:
+                    grid = body.column(align=True)
+                    grid.use_property_split = False
+                    grid.label(text=field["label"])
+                    for pair in ((0, 1), (5, 4), (2, 3)):
+                        row = grid.row(align=True)
+                        for index in pair:
+                            row.prop(placement, key, index=index, text=field["direction_labels"][index], toggle=True)
+                    continue
                 if field["type"] == "axis_mask":
                     row = body.row(align=True)
                     row.use_property_split = False
@@ -2311,6 +2385,10 @@ class SONICVANE_PT_scene_placements(Panel):
         self.layout.operator(SONICVANE_OT_assign_missing_placement_ids.bl_idname)
         self.layout.operator(SONICVANE_OT_repair_duplicate_placement_ids.bl_idname)
         self.layout.operator(SONICVANE_OT_export_placements.bl_idname)
+        box = self.layout.box()
+        box.label(text="Quick Export File")
+        box.prop(context.scene, "sonic_vane_quick_export_path", text="")
+        box.operator(SONICVANE_OT_quick_export_placements.bl_idname, icon="EXPORT")
 
 
 class SONICVANE_PT_scene_environment(Panel):
@@ -2364,6 +2442,7 @@ CLASSES = (
     SONICVANE_OT_assign_missing_placement_ids,
     SONICVANE_OT_repair_duplicate_placement_ids,
     SONICVANE_OT_export_placements,
+    SONICVANE_OT_quick_export_placements,
     SONICVANE_OT_add_automation_extension,
     SONICVANE_OT_remove_automation_extension,
     SONICVANE_PT_object_placement,
@@ -2379,7 +2458,7 @@ def export_menu(self, context):
 
 def register():
     global rail_guides_handler, dash_direction_handler, spring_trajectory_handler, checkpoint_trigger_handler
-    global automation_guides_handler, camera_guides_handler, objective_guides_handler
+    global automation_guides_handler, camera_guides_handler, objective_guides_handler, pulley_label_handler
     global environment_preview_handler
     for cls in CLASSES:
         bpy.utils.register_class(cls)
@@ -2425,11 +2504,19 @@ def register():
         objective_guides_handler = bpy.types.SpaceView3D.draw_handler_add(
             objective_preview.draw, (), "WINDOW", "POST_VIEW"
         )
+        pulley_label_handler = bpy.types.SpaceView3D.draw_handler_add(
+            pulley_preview.draw_label, (), "WINDOW", "POST_PIXEL"
+        )
         environment_preview_handler = bpy.types.SpaceView3D.draw_handler_add(
             environment_preview.draw, (SKY_LABELS, WEATHER_LABELS), "WINDOW", "POST_PIXEL"
         )
     bpy.types.Scene.sonic_vane_level_id = StringProperty(
         name="Level ID", description="Stable lowercase identifier for this level"
+    )
+    bpy.types.Scene.sonic_vane_quick_export_path = StringProperty(
+        name="Quick Export File", subtype="FILE_PATH",
+        options={"PATH_SUPPORTS_BLEND_RELATIVE"} if bpy.app.version >= (5, 3, 0) else set(),
+        description="Placement file to overwrite directly. Use // for paths relative to the blend file",
     )
     bpy.types.Scene.sonic_vane_environment = PointerProperty(type=SonicVaneEnvironment)
     bpy.types.Scene.sonic_vane_environment_preview = PointerProperty(type=SonicVaneEnvironmentPreview)
@@ -2457,11 +2544,14 @@ def register():
 
 def unregister():
     global rail_guides_handler, dash_direction_handler, spring_trajectory_handler, checkpoint_trigger_handler
-    global automation_guides_handler, camera_guides_handler, objective_guides_handler
+    global automation_guides_handler, camera_guides_handler, objective_guides_handler, pulley_label_handler
     global environment_preview_handler
     if environment_preview_handler is not None:
         bpy.types.SpaceView3D.draw_handler_remove(environment_preview_handler, "WINDOW")
         environment_preview_handler = None
+    if pulley_label_handler is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(pulley_label_handler, "WINDOW")
+        pulley_label_handler = None
     if objective_guides_handler is not None:
         bpy.types.SpaceView3D.draw_handler_remove(objective_guides_handler, "WINDOW")
         objective_guides_handler = None
@@ -2497,6 +2587,7 @@ def unregister():
     if bpy.app.timers.is_registered(sync_loaded_markers):
         bpy.app.timers.unregister(sync_loaded_markers)
     del bpy.types.Scene.sonic_vane_level_id
+    del bpy.types.Scene.sonic_vane_quick_export_path
     del bpy.types.Scene.sonic_vane_environment
     del bpy.types.Scene.sonic_vane_environment_preview
     del bpy.types.Scene.sonic_vane_ring_default

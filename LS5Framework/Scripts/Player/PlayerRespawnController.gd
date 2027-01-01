@@ -54,6 +54,7 @@ func _apply_respawn_transform(
 	if p._anim_module:
 		p._anim_module._reset_turn_amount()
 	p.clear_air_trick_bank()
+	p._clear_landing_recovery()
 	p.cancel_homing_attack(false)
 	p.cancel_vault_bar()
 	p.clear_max_speed_overrides()
@@ -462,6 +463,7 @@ func _perform_unstuck_nudge() -> void:
 
 func stop_all_momentum_and_special_movement() -> void:
 	var p = _owner
+	p._clear_landing_recovery()
 	p._damping_reduction = 0.0
 	p._turn_effort = 0.0
 	p.clear_air_trick_bank()

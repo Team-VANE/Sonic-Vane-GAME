@@ -148,6 +148,18 @@ func finish_resource_loading(generation: int) -> bool:
 	return true
 
 
+## Releases an abandoned request once its worker has finished.
+func release_threaded_request(path: String) -> void:
+	var status: int = ResourceLoader.load_threaded_get_status(path)
+	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		status = ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+		ResourceLoader.load_threaded_get(path)
+
+
 func load_resources_threaded(
 		resource_paths: Array[String],
 		scope: StringName,
@@ -179,6 +191,8 @@ func load_resources_threaded(
 		pending[normalized_path] = true
 		while not pending.is_empty():
 			if generation != _generation:
+				for abandoned_path: String in pending:
+					release_threaded_request(abandoned_path)
 				return false
 			for path_value: Variant in pending.keys():
 				var path: String = String(path_value)
@@ -191,6 +205,8 @@ func load_resources_threaded(
 						mark_resource_failed(path, error_string(FAILED), generation)
 					pending.erase(path)
 				elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+					if status == ResourceLoader.THREAD_LOAD_FAILED:
+						release_threaded_request(path)
 					mark_resource_failed(path, error_string(FAILED), generation)
 					pending.erase(path)
 			if not pending.is_empty():

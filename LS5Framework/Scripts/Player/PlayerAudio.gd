@@ -380,6 +380,8 @@ func _resolve_surface_contact(collider: Node, point: Vector3, normal: Vector3) -
 	_dbg_last_surface_material = "unknown (no contact)"
 	if not is_instance_valid(collider):
 		return FootstepSurface.DEFAULT
+	if collider is Node3D and collider.has_meta(&"top_surface_material") and normal.dot(collider.global_basis.y.normalized()) > 0.9:
+		return _classify_surface_material(collider.get_meta(&"top_surface_material") as Material, "")
 	var sources: Array[WeakRef] = _get_surface_sources(collider)
 	var best: Dictionary = {}
 	var best_distance: float = INF

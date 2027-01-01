@@ -2,6 +2,8 @@
 extends Node3D
 class_name DayNightCycle
 
+const SkyProfileResource = preload("res://LS5Framework/Objects/Environment/DayNightCycle/SkyboxProfile.gd")
+
 signal time_changed(hour: float, normalized_time: float)
 signal phase_changed(phase: StringName)
 signal time_transition_finished(hour: float)
@@ -18,12 +20,26 @@ func set_photo_preview(hour: float, azimuth: float, preview_weather: DayNightWea
 	_photo_hour = hour
 	_photo_azimuth = azimuth
 	_photo_weather = preview_weather
+	_apply_skybox_motion()
+	if _skybox_flash > 0.0:
+		_skybox_flash = 0.0
+		_apply_skybox_flash()
 	_apply_celestial_transforms()
 	_apply_environment_state()
 
 @export_group("Resources")
 ## Lighting, atmosphere, fog, and celestial appearance sampled across the day.
 @export var profile: DayNightProfile
+## Optional scenery stack composited with the atmosphere, celestial bodies and clouds.
+@export var skybox_profile: SkyProfileResource:
+	set(value):
+		if skybox_profile and skybox_profile.changed.is_connected(_apply_skybox):
+			skybox_profile.changed.disconnect(_apply_skybox)
+		skybox_profile = value
+		if skybox_profile:
+			skybox_profile.refresh_connections()
+			skybox_profile.changed.connect(_apply_skybox)
+		_apply_skybox()
 ## Current cloud and weather configuration.
 @export var weather: DayNightWeather
 
@@ -51,7 +67,7 @@ func set_photo_preview(hour: float, azimuth: float, preview_weather: DayNightWea
 @export_group("Performance")
 ## Interval between sky, environment, and radiance changes; lights still rotate every frame.
 @export_range(0.016, 10.0, 0.001) var environment_update_interval_seconds: float = 0.2
-## Interval between visible cloud-motion updates. Zero updates every rendered frame for smooth high-speed wind.
+## Interval between cloud and skybox motion updates. Zero updates every rendered frame.
 @export_range(0.0, 1.0, 0.001) var cloud_motion_update_interval_seconds: float = 0.0
 
 @export_group("Fixed Scene Attributes")
@@ -111,6 +127,28 @@ var _sun_light: DirectionalLight3D
 var _moon_light: DirectionalLight3D
 var _sky_material: ShaderMaterial
 var _cloud_offset: Vector2 = Vector2.ZERO
+var _skybox_sources: int = 0
+var _skybox_solo: int = -1
+var _skybox_debug: int = 0
+var _skybox_strength: float = 1.0
+var _preview_visible: bool = true
+var _preview_yaw: float = 0.0
+var _preview_seconds: float = 0.0
+var _preview_wind: Vector2 = Vector2.ZERO
+var _skybox_layers: Array[SkyProfileResource.Layer] = []
+var _skybox_lighting := PackedVector4Array()
+var _solid_alpha := PackedFloat32Array()
+var _projection_data := PackedVector4Array()
+var _flare_masks: Dictionary = {}
+var _skybox_flash: float = 0.0
+var _skybox_has_lightning: bool = false
+var _skybox_overcast: float = 0.0
+## Blended precipitation intensity supplied by the environment independently of shelter culling.
+var skybox_precipitation: Callable
+var _skybox_last_motion: Vector4 = Vector4.INF
+var _skybox_seconds: float = 0.0
+var _skybox_elapsed: float = 0.0
+var _skybox_frozen: bool = false
 var _update_elapsed: float = 0.0
 var _cloud_update_elapsed: float = 0.0
 var _force_update: bool = true
@@ -179,6 +217,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		_update_elapsed += delta
+		if editor_preview_enabled and _skybox_sources:
+			_advance_skybox_motion(delta)
 		if editor_preview_enabled and (_force_update or _update_elapsed >= environment_update_interval_seconds):
 			_resolve_nodes()
 			_apply_celestial_transforms()
@@ -186,6 +226,9 @@ func _process(delta: float) -> void:
 		return
 
 	var time_changed_this_frame: bool = _advance_time(delta)
+	if _skybox_flash > 0.0:
+		_skybox_flash = move_toward(_skybox_flash, 0.0, delta / 0.42)
+		_apply_skybox_flash()
 	_advance_profile_transition(delta)
 	_advance_weather_transition(delta)
 
@@ -199,6 +242,8 @@ func _process(delta: float) -> void:
 	if cloud_motion_active:
 		_cloud_offset += wind_direction * wind_speed * delta
 		_cloud_update_elapsed += delta
+	if _skybox_sources:
+		_advance_skybox_motion(delta)
 
 	if time_changed_this_frame:
 		_apply_celestial_transforms()
@@ -305,6 +350,10 @@ func get_current_lighting_state() -> Dictionary:
 		"ambient_color": ambient, "ambient_energy": maxf(ambient_energy, 0.0),
 		"light_color": light_color, "direct_light_energy": direct_energy,
 	}
+
+
+func get_target_weather() -> DayNightWeather:
+	return _weather_transition_target if _weather_transition_active else weather
 
 
 func get_current_weather_state() -> Dictionary:
@@ -446,13 +495,219 @@ func _advance_profile_transition(delta: float) -> void:
 		profile_transition_finished.emit(profile)
 
 
+func set_skybox_preview(show_layers: bool, yaw: float, solo: int = -1, debug_view: int = 0) -> void:
+	var rebuild: bool = _skybox_solo != solo
+	_skybox_solo = solo
+	_skybox_debug = debug_view if Engine.is_editor_hint() else 0
+	_preview_visible = show_layers
+	_preview_yaw = deg_to_rad(yaw)
+	if rebuild:
+		_apply_skybox()
+	else:
+		_apply_skybox_view()
+
+
+func _apply_skybox_view() -> void:
+	if _sky_material:
+		_sky_material.set_shader_parameter("sky_layer_strength", _skybox_strength if _preview_visible else 0.0)
+		_sky_material.set_shader_parameter("sky_preview_yaw", _preview_yaw)
+		_sky_material.set_shader_parameter("sky_debug_view", _skybox_debug)
+
+
+func advance_photo_skybox(delta: float) -> void:
+	if not _skybox_sources or not _preview_visible:
+		return
+	_preview_seconds += delta
+	if _skybox_sources & (1 << SkyProfileResource.Layer.MotionSource.WEATHER_WIND):
+		var state: Dictionary = _get_weather_state()
+		var wind: Vector2 = state.get("wind_direction", Vector2.ZERO)
+		_preview_wind += wind.normalized() * float(state.get("wind_speed", 0.0)) * delta
+	_apply_skybox_motion()
+
+
+func clear_photo_skybox() -> void:
+	_preview_seconds = 0.0
+	_preview_wind = Vector2.ZERO
+	set_skybox_preview(true, 0.0)
+	_apply_skybox_motion()
+
+
+func set_skybox_strength(value: float) -> void:
+	_skybox_strength = clampf(value, 0.0, 1.0)
+	if _sky_material and _preview_visible:
+		_sky_material.set_shader_parameter("sky_layer_strength", _skybox_strength)
+
+
+func skybox_clock() -> Vector4:
+	return Vector4(_skybox_seconds, _cloud_offset.x, _cloud_offset.y, float(_skybox_frozen))
+
+
+func synchronize_skybox_clock(state: Vector4) -> void:
+	_skybox_seconds = state.x
+	_skybox_frozen = state.w > 0.5
+	set_cloud_offset(Vector2(state.y, state.z))
+	_apply_skybox_motion()
+
+
+func set_skybox_motion_frozen(frozen: bool) -> void:
+	_skybox_frozen = frozen
+
+
+func reset_skybox_motion() -> void:
+	_skybox_seconds = 0.0
+	_apply_skybox_motion()
+
+
+func _advance_skybox_motion(delta: float) -> void:
+	if _skybox_frozen:
+		return
+	if not Engine.is_editor_hint() or skybox_profile.preview_motion:
+		_skybox_seconds += delta
+	_skybox_elapsed += delta
+	if _skybox_elapsed >= cloud_motion_update_interval_seconds:
+		_apply_skybox_motion()
+
+
+func _apply_skybox_motion() -> void:
+	if not _sky_material or not _skybox_sources:
+		return
+	_skybox_elapsed = 0.0
+	var motion: Vector4 = Vector4.ZERO
+	if _skybox_sources & (1 << SkyProfileResource.Layer.MotionSource.INDEPENDENT):
+		motion.x = _skybox_seconds + _preview_seconds
+	if _skybox_sources & (1 << SkyProfileResource.Layer.MotionSource.ENVIRONMENT_TIME):
+		motion.y = get_normalized_time()
+	if _skybox_sources & (1 << SkyProfileResource.Layer.MotionSource.WEATHER_WIND):
+		motion.z = _cloud_offset.x + _preview_wind.x
+		motion.w = _cloud_offset.y + _preview_wind.y
+	if motion != _skybox_last_motion:
+		_skybox_last_motion = motion
+		_sky_material.set_shader_parameter("sky_motion", motion)
+
+
+func trigger_skybox_lightning() -> void:
+	if _skybox_has_lightning and _photo_hour < 0.0:
+		_skybox_flash = 1.0
+		_apply_skybox_flash()
+
+
+func _apply_skybox_flash() -> void:
+	if _sky_material:
+		_sky_material.set_shader_parameter("sky_lightning", _skybox_flash * _skybox_flash if _photo_hour < 0.0 else 0.0)
+
+
+func _cache_flare_masks() -> void:
+	var next: Dictionary = {}
+	for i in mini(_skybox_layers.size(), SkyProfileResource.MAX_LAYERS):
+		var layer: SkyProfileResource.Layer = _skybox_layers[i]
+		if layer.placement == SkyProfileResource.Layer.Placement.BEHIND_CELESTIALS:
+			continue
+		if not layer.solid_silhouette and layer.blend != SkyProfileResource.Layer.Blend.ALPHA and layer.blend != SkyProfileResource.Layer.Blend.REPLACE:
+			continue
+		var texture: Texture2D = layer.texture
+		if layer.blend == SkyProfileResource.Layer.Blend.REPLACE or next.has(texture):
+			continue
+		if _flare_masks.has(texture):
+			next[texture] = _flare_masks[texture]
+			continue
+		var image: Image = texture.get_image()
+		if not image or image.is_empty() or (image.is_compressed() and image.decompress() != OK):
+			continue
+		image.clear_mipmaps()
+		image.convert(Image.FORMAT_LA8)
+		next[texture] = image
+	_flare_masks = next
+
+
+func get_skybox_flare_visibility(direction: Vector3) -> float:
+	if not _preview_visible or _skybox_strength <= 0.0 or _solid_alpha.is_empty():
+		return 1.0
+	if _skybox_debug:
+		return 0.0
+	var ray: Vector3 = direction.rotated(Vector3.UP, -_preview_yaw)
+	var motion: Vector4 = _skybox_last_motion if _skybox_sources else Vector4.ZERO
+	var visibility: float = 1.0
+	for i in mini(_skybox_layers.size(), SkyProfileResource.MAX_LAYERS):
+		var layer: SkyProfileResource.Layer = _skybox_layers[i]
+		if layer.placement == SkyProfileResource.Layer.Placement.BEHIND_CELESTIALS:
+			continue
+		var alpha: float = _solid_alpha[i]
+		if alpha < 0.0:
+			if layer.blend != SkyProfileResource.Layer.Blend.ALPHA and layer.blend != SkyProfileResource.Layer.Blend.REPLACE:
+				continue
+			alpha = _skybox_lighting[i * 2].w
+		var mask: Image = _flare_masks.get(layer.texture)
+		if not mask and layer.blend != SkyProfileResource.Layer.Blend.REPLACE:
+			continue
+		visibility *= 1.0 - _skybox_strength * alpha * layer.flare_coverage(ray, _projection_data, i * 9, motion, mask)
+		if visibility <= 0.0001:
+			return 0.0
+	return visibility
+
+
+func refresh_skybox_lighting() -> void:
+	if _skybox_layers.is_empty() or not _sky_material or not _world_environment:
+		return
+	var environment: Environment = _world_environment.environment
+	var horizon: Color = _sky_material.get_shader_parameter("horizon_color")
+	horizon = horizon.srgb_to_linear()
+	var ambient: Color = environment.ambient_light_color.srgb_to_linear() * environment.ambient_light_energy
+	var density: float = environment.fog_density if environment.fog_enabled else 0.0
+	var fog_color: Color = environment.fog_light_color.srgb_to_linear()
+	var precipitation: float = skybox_precipitation.call() if skybox_precipitation.is_valid() else 0.0
+	var lighting := PackedVector4Array()
+	lighting.resize(SkyProfileResource.MAX_LAYERS * 2)
+	var solid := PackedFloat32Array()
+	solid.resize(SkyProfileResource.MAX_LAYERS)
+	solid.fill(-1.0)
+	_skybox_has_lightning = false
+	for i in mini(_skybox_layers.size(), SkyProfileResource.MAX_LAYERS):
+		solid[i] = _skybox_layers[i].sample_environment(get_normalized_time(), horizon, ambient, fog_color,
+			density, _skybox_overcast, precipitation, lighting, i * 2)
+		_skybox_has_lightning = _skybox_has_lightning or lighting[i * 2 + 1].w > 0.0
+	if solid != _solid_alpha:
+		_solid_alpha = solid
+		_sky_material.set_shader_parameter("sky_solid_alpha", solid)
+	if lighting != _skybox_lighting:
+		_skybox_lighting = lighting
+		_sky_material.set_shader_parameter("sky_layer_lighting", lighting)
+
+
+func _apply_skybox() -> void:
+	if not _sky_material:
+		return
+	_apply_skybox_view()
+	_skybox_layers = []
+	_skybox_lighting = PackedVector4Array()
+	_solid_alpha = PackedFloat32Array()
+	_skybox_has_lightning = false
+	if skybox_profile:
+		_skybox_layers = skybox_profile.active_layers(_skybox_solo)
+		_skybox_sources = skybox_profile.apply_to(_sky_material, _skybox_solo)
+		_projection_data = _sky_material.get_shader_parameter("sky_layer_data")
+		_cache_flare_masks()
+		if is_node_ready():
+			refresh_skybox_lighting()
+		_skybox_last_motion = Vector4.INF
+		_apply_skybox_motion()
+	else:
+		_skybox_sources = 0
+		_flare_masks.clear()
+		_sky_material.set_shader_parameter("sky_layer_count", 0)
+		for i in SkyProfileResource.MAX_LAYERS:
+			_sky_material.set_shader_parameter("sky_image_%d" % i, null)
+
+
 func _resolve_nodes() -> void:
 	_world_environment = get_node_or_null(world_environment_path) as WorldEnvironment
 	_sun_light = get_node_or_null(sun_light_path) as DirectionalLight3D
 	_moon_light = get_node_or_null(moon_light_path) as DirectionalLight3D
+	var previous_material: ShaderMaterial = _sky_material
 	_sky_material = null
 	if _world_environment and _world_environment.environment and _world_environment.environment.sky:
 		_sky_material = _world_environment.environment.sky.sky_material as ShaderMaterial
+	if _sky_material != previous_material:
+		_apply_skybox()
 
 
 func _capture_fixed_scene_state() -> void:
@@ -638,6 +893,10 @@ func _apply_environment_state() -> void:
 		_moon_light.light_energy = moon_energy
 
 	_apply_shader_state(profile_state, weather_state)
+	_skybox_overcast = overcast
+	if not weather_controls_clouds:
+		_skybox_overcast = clampf(float(_fixed_sky_parameters.get(&"cloud_coverage", 0.0)) * float(_fixed_sky_parameters.get(&"cloud_density", 0.0)), 0.0, 1.0)
+	refresh_skybox_lighting()
 	_cloud_update_elapsed = 0.0
 	var normalized_time: float = get_normalized_time()
 	if _photo_hour >= 0.0:

@@ -82,7 +82,7 @@ func cash_out_air_trick_boost(direction: Vector3, reason: StringName) -> float:
 	if _trick_system == null:
 		return 0.0
 	var score: float = _trick_system.air_trick_score
-	var bonus: float = _trick_system.get_air_trick_speed_bonus()
+	var bonus: float = _trick_system.get_air_trick_speed_bonus(reason == &"landing")
 	clear_air_trick_bank()
 	if _is_dead or _hurt_active or _level_load_suspended or _is_buddy_actor():
 		return 0.0
@@ -90,7 +90,13 @@ func cash_out_air_trick_boost(direction: Vector3, reason: StringName) -> float:
 		return 0.0
 	var boost_direction: Vector3 = direction.normalized()
 	var retained_speed: float = maxf(velocity.dot(boost_direction), 0.0)
-	bonus = minf(bonus, retained_speed * clampf(_trick_system.air_trick_boost_retained_speed_limit, 0.0, 1.0))
+	var retained_limit: float = _trick_system.air_trick_boost_retained_speed_limit
+	if reason == &"landing":
+		retained_limit *= _trick_system.air_trick_landing_multiplier
+		var speed_limit: float = _functional_max_speed if _functional_max_speed > 0.0 else max_speed
+		if speed_limit > 0.0:
+			bonus = minf(bonus, maxf(speed_limit - retained_speed, 0.0))
+	bonus = minf(bonus, retained_speed * clampf(retained_limit, 0.0, 1.0))
 	if bonus <= 0.0:
 		return 0.0
 	var speed_before_bonus: float = velocity.length()
@@ -108,6 +114,15 @@ func _cash_out_ground_air_trick_boost(normal: Vector3) -> float:
 	var bonus: float = cash_out_air_trick_boost(direction, &"landing")
 	if bonus > 0.0:
 		_landing_animation_moving = true
+		if _network_is_local_authority():
+			var peak: float = _trick_system.air_trick_boost_max_speed * _trick_system.air_trick_landing_multiplier
+			var strength: float = clampf(bonus / maxf(peak, 0.001), 0.0, 1.0)
+			var rig: Node = _resolve_camera_rig()
+			if rig and rig.has_method("play_pump_feedback"):
+				rig.play_pump_feedback(self, strength)
+			var hud: Node = _get_hud_node()
+			if hud and hud.has_method("play_landing_roll_speedometer_effect"):
+				hud.play_landing_roll_speedometer_effect(&"trick_boost", strength)
 	return bonus
 
 func _resolve_air_trick_landing_boost(was_attached: bool) -> void:
@@ -423,6 +438,10 @@ func _apply_sonic_boom_materials() -> void:
 func _update_sonic_boom_fx(delta: float) -> void:
 	_ensure_modules()
 	_effects_module._update_sonic_boom_fx(delta)
+
+func is_movement_pose_overridden() -> bool:
+	return _vault_bar_active or (anim_tree != null and not anim_tree.active)
+
 
 func _update_jump_dash_trail(delta: float) -> void:
 	_ensure_modules()
@@ -3523,6 +3542,8 @@ func _movement_physics_process(delta: float) -> void:
 		_sync_online_debug_puppet(delta)
 		return
 
+	if _roll_action and _roll_action._pump_cooldown_remaining > 0.0:
+		_roll_action.tick_pump_cooldown(delta)
 	_update_gravity_state(delta)
 
 	if _debug_mode:
@@ -3627,6 +3648,7 @@ func _movement_physics_process(delta: float) -> void:
 	# ------------------------------------------------------------------
 	var world_up: Vector3 = _get_gravity_up()
 	if _vault_bar_active or _rail_active or _rail_switch_active or _spline_active:
+		_clear_landing_recovery()
 		_air_damping_entry_elapsed = 0.0
 		_turn_effort = 0.0
 
@@ -3637,7 +3659,11 @@ func _movement_physics_process(delta: float) -> void:
 		if _is_dead:
 			cancel_vault_bar()
 		else:
+			_grip_release_consumed = false
 			_update_vault_bar(delta)
+			if _grip_release_consumed:
+				_clear_action_input_requests()
+				return
 
 		if _vault_bar_active:
 			_reset_movement_release_deceleration()
@@ -3799,6 +3825,10 @@ func _movement_physics_process(delta: float) -> void:
 		# On spline: keep a stable gravity-up frame.
 		up_direction = world_up
 
+		if _has_release_input() and can_offer_action_prompts():
+			var slot: StringName = get_ability_input_slot(&"jump", &"ability_slot_01")
+			if SettingsManager.is_gameplay_action_just_pressed(slot):
+				_spline_path.get_meta(&"perfect_release").call(true)
 		_update_spline_spring(motion_delta)
 
 		if _vault_bar_active:
@@ -5833,6 +5863,8 @@ func _record_wall_input_contact(normal: Vector3, physics_up: Vector3, world_up: 
 		return
 
 	_wall_input_contact_normals.append(n)
+	if _landing_recovery_remaining > 0.0 and velocity.dot(n) < 0.0:
+		_clear_landing_recovery()
 
 
 func _apply_wall_input_projection(physics_up: Vector3, is_attached: bool, delta: float) -> void:
@@ -6900,6 +6932,8 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 
 	var movement_blocked: bool = _current_action_blocks_shared_movement_integration()
 	var held_by_action: bool = movement_blocked and (is_parkour_active() or _current_action_id == &"ledge_mantle")
+	if radial_landing_boost_enabled or _landing_flight_time > 0.0 or _landing_recovery_remaining > 0.0:
+		_track_landing_flight(delta, is_attached, movement_blocked)
 	var damping_entry_effectiveness: float = _advance_air_damping_entry_ramp(timer_delta, is_attached or held_by_action)
 	if _is_dead and is_attached:
 		_air_damping_gravity_velocity = Vector3.ZERO
@@ -6997,6 +7031,9 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 			air_decel_base = max(_sample_curve_by_speed(air_decel_curve, gravity_horizontal_velocity.length(), air_decel), 0.0)
 	# Effective air decel (ramps in after walking off a surface).
 	var air_decel_effective: float = _get_fall_off_air_decel(delta, air_decel_base)
+	var passive_damping: float = 1.0
+	if not is_attached and _jump_action and _jump_action.ramp_jump_active:
+		passive_damping = _external_motion_module.get_air_damping_effectiveness()
 	if _hurt_active:
 		air_decel_effective *= clamp(hurt_air_decel_multiplier, 0.0, 1.0)
 	# Effective air top speed (delay + slerp after detaching).
@@ -7267,6 +7304,18 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 		== SettingsManager.LEFT_STICK_TRICK_MOVEMENT_LAST_INPUT
 		and is_automation_action_allowed(&"movement")
 	)
+	var preserve_trick_entry: bool = false
+	if (
+		not is_attached and not _pinball_mode and not _hurt_active and not _is_dead
+		and not _homing_active and not _lightspeed_dash_active and _bounce_state == BounceState.NONE
+		and not automation_25d_active and not auto_active and not continuous_trick_input_active
+		and movement_input_strength <= 0.001 and lateral.length_squared() > 0.001
+		and _should_start_manual_airborne_torque()
+	):
+		# Feed the current heading through the ordinary air motor before damping.
+		_move_direction = lateral.normalized()
+		movement_input_strength = 1.0
+		preserve_trick_entry = _left_stick_trick_momentum_active and _uses_left_stick_trick_controls()
 	if continuous_trick_input_active:
 		var gravity_up_for_continuous_input: Vector3 = _get_gravity_up()
 		var retained_move_direction: Vector3 = _left_stick_trick_last_input_direction.slide(
@@ -7548,6 +7597,16 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 		movement_release_decel_bypass
 	)
 	var lateral_before_ground_motor: Vector3 = lateral
+	# Sideways steering keeps earned recovery. Opposing input still brakes.
+	if _landing_recovery_remaining > 0.0 and (
+		not is_attached or auto_active or modular_top_speed >= 0.0 or _walk_input_held
+		or _is_skidding or _drift_active or is_spindash_charging or spindash_release_now
+		or _wall_input_push_active or _wall_input_projection_active or _dash_speed_lock_timer > 0.0
+		or not surface_input or movement_input_strength < radial_landing_boost_min_input_strength
+		or surface_input.dot(lateral) < -0.001 * lateral_speed_before_motor
+		or lateral_speed_before_motor >= _landing_recovery_target or _ui_input_blocked or race_in_countdown
+	):
+		_clear_landing_recovery()
 	var roll_steering: bool = (
 		is_rolling and not ice_active and surface_input and roll_turn_deg_per_sec > 0.0
 		and not in_spring_state and (movement_input_active or auto_active or modular_heading)
@@ -7766,6 +7825,8 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 							lateral = steer_target_dir * wall_speed
 						else:
 							var turn_preservation: float = ground_turn_speed_preservation
+							if _landing_recovery_remaining > 0.0:
+								turn_preservation = 1.0
 							if barrier_speed_boost:
 								turn_preservation = max(turn_preservation, barrier_blast_turn_speed_preservation)
 							var turn_loss_suppressed: bool = (
@@ -7868,6 +7929,9 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 				air_turn_deg_per_sec = min(air_turn_deg_per_sec, _automation_max_turn_deg_per_sec)
 
 			var target_speed_air: float = air_top_speed_effective
+			if preserve_trick_entry:
+				target_speed_air = minf(target_speed_air, _left_stick_trick_entry_horizontal_speed)
+				used_accel_air *= clampf(manual_airborne_torque_left_stick_momentum_recovery_multiplier, 0.0, 1.0)
 			if auto_active and _automation_along_speed_limits_player and _automation_along_target_speed > 0.0:
 				target_speed_air = _automation_along_target_speed
 			elif modular_top_speed >= 0.0:
@@ -7947,6 +8011,8 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 					or roll_slope_surface_resistance_enabled
 					or (not has_slope and not is_loop_surface)
 				)
+				if _landing_recovery_remaining > 0.0 and not sticky_surface_active:
+					ordinary_roll_resistance_allowed = false
 				if is_spindash_charging:
 					ordinary_roll_resistance_allowed = true
 				if ordinary_roll_resistance_allowed and not spindash_roll_protected:
@@ -7989,7 +8055,7 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 			else:
 				if not preserve_air_momentum and not (auto_active and _automation_lock_movement) and not (_automation_controller and _automation_controller.motion.has_automatic_drive()) and not in_spring_state and _homing_retain_timer <= 0.0:
 					var passive_air_decel: float = air_decel_effective * water_decel_mult * movement_release_decel_scale
-					lateral = lateral.move_toward(Vector3.ZERO, passive_air_decel * delta)
+					lateral = lateral.move_toward(Vector3.ZERO, passive_air_decel * passive_damping * delta)
 
 		if _drift_exit_active:
 			_apply_drift_exit_turn_ease(0.0, delta)
@@ -8315,7 +8381,7 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 						gravity_scale = jump_release_gravity_scale
 					gravity_scale *= _jump_ascent_gravity_scale
 
-					if jump_hang_active:
+					if jump_hang_active and passive_damping > 0.0:
 						var horz_vel: Vector3 = lateral
 						var horz_speed: float = horz_vel.length()
 
@@ -8326,7 +8392,7 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 								jump_damp_strength
 							)
 
-							var damp_amount: float = damp_strength * delta
+							var damp_amount: float = damp_strength * passive_damping * delta
 							var new_speed: float = max(horz_speed - damp_amount, 0.0)
 
 							if new_speed < horz_speed:
@@ -8379,6 +8445,14 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 	# --------------------------------------------------
 	# Jump from attached state
 	# --------------------------------------------------
+	var ramp_eligible: bool = (
+		_jump_action and _jump_action.ramp_launch_enabled
+		and not (auto_active or in_spring_state or _rail_active or _spline_active or _pinball_mode)
+		and not (_ramp_hold_forward_timer > 0.0 or _ramp_hold_up_timer > 0.0 or _running_on_water_surface)
+		and not _automation_controller.motion.has_automatic_drive()
+	)
+	if ramp_eligible:
+		_jump_action.track_ramp(lateral, support_normal, world_up, is_attached, delta, timer_delta)
 	if is_attached and _jump_requested and is_surface_jump_blocked():
 		_jump_requested = false
 		_coyote_jump_requested = false
@@ -8396,6 +8470,10 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 
 			var is_floorish_for_jump: bool = (surf_ang_deg <= variable_jump_max_surface_angle_deg and dot_up > 0.0)
 
+			if _running_on_water_surface:
+				lateral *= water_surface_jump_retention
+			elif lateral.dot(world_up) > 0.0 and surf_n.dot(world_up) >= -0.02:
+				remember_landing_launch(lateral, surf_n, world_up)
 			inherited_launch_velocity = inherit_surface_launch_velocity(Vector3.ZERO, get_ground_launch_surface_velocity())
 			vertical = jump_speed
 			var base_rise: float = 0.0
@@ -8408,6 +8486,14 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 				var alignment: float = smoothstep(cos(deg_to_rad(adhesion_floor_max_angle_deg)), 1.0, dot_up)
 				extra_rise = clampf(base_rise, 0.0, jump_up) * gain * alignment
 				vertical += extra_rise / dot_up
+			if ramp_eligible:
+				var ordinary: Vector3 = lateral + physics_up * vertical
+				var launch: Vector3 = _jump_action.resolve_ramp_launch(ordinary, lateral, world_up, false)
+				if launch != ordinary:
+					vertical = launch.dot(physics_up)
+					lateral = launch.slide(physics_up)
+					base_rise = launch.dot(world_up)
+					extra_rise = 0.0
 			if _dbg_tp_trace > 0:
 				print("[TP-F%d] JUMP_FROM_GROUND: vel=%v -> vertical=%s" % [9 - _dbg_tp_trace, velocity, vertical])
 
@@ -8447,7 +8533,20 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 			var launch_speed: float = jump_speed + support_velocity.dot(physics_up)
 			var base_rise: float = maxf(vertical, launch_speed)
 			var gain: float = _get_jump_ascent_multiplier(relative_speed) - 1.0
+			var carried: Vector3 = lateral + physics_up * vertical
 			vertical = maxf(vertical, launch_speed + clampf(launch_speed, 0.0, jump_speed) * gain)
+			var rail_exit: bool = _jump_action and is_finite(_jump_action.rail_exit_age)
+			if rail_exit or ramp_eligible:
+				var ordinary: Vector3 = lateral + physics_up * vertical
+				var launch: Vector3
+				if rail_exit:
+					launch = _jump_action.resolve_rail_launch(ordinary, carried, world_up, true)
+				else:
+					launch = _jump_action.resolve_ramp_launch(ordinary, carried, world_up, true)
+				if launch != ordinary:
+					vertical = launch.dot(physics_up)
+					lateral = launch.slide(physics_up)
+					base_rise = vertical
 			_jump_requested = false
 			_coyote_jump_requested = false
 			_clear_coyote_jump_window()
@@ -8488,6 +8587,8 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 	# Soft cap toward ground/air top speed (configurable strength)
 	# --------------------------------------------------
 	var soft_cap_attached: bool = is_attached and attached
+	if _landing_recovery_remaining > 0.0 and (not soft_cap_attached or lateral_speed_soft >= _landing_recovery_target):
+		_clear_landing_recovery()
 	var soft_top_speed: float = run_top_speed_used * water_top_speed_mult
 	if not soft_cap_attached:
 		soft_top_speed = air_top_speed_effective * water_top_speed_mult
@@ -8502,6 +8603,9 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 			if downhill_align > 0.0:
 				var slope_weight: float = clampf(slope_speed_factor * downhill_align, 0.0, 1.0)
 				soft_top_speed = lerpf(run_top_speed_used, max_speed_limit_for_motion, slope_weight)
+	# Keep the ground soft cap from opposing recovery above run speed.
+	if _landing_recovery_remaining > 0.0:
+		soft_top_speed = maxf(soft_top_speed, _landing_recovery_target)
 	if auto_active and _automation_along_speed_limits_player and _automation_along_target_speed > 0.0:
 		soft_top_speed = _automation_along_target_speed
 	elif modular_top_speed >= 0.0:
@@ -8541,7 +8645,12 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 			lateral_speed_soft, soft_top_speed, soft_cap_attached, damping_entry_effectiveness,
 			damping_scale, delta, in_water_movement_physics
 		)
+		if not is_attached and _landing_launch_speed > 0.0 and not in_water_movement_physics:
+			_landing_drag_loss += maxf(lateral_speed_soft - damped_speed, 0.0)
 		lateral *= damped_speed / lateral_speed_soft
+
+	if _landing_recovery_remaining > 0.0:
+		lateral = _accelerate_after_landing(lateral, physics_up, delta)
 
 	if _spindash_overspeed_recovery_active and soft_cap_attached and lateral.length() <= spindash_rearm_speed + 0.001:
 		_spindash_overspeed_recovery_active = false
@@ -8560,8 +8669,13 @@ func _apply_movement(delta: float, up_for_physics: Vector3, is_attached: bool) -
 	var max_speed_effective: float = _functional_max_speed * water_top_speed_mult
 	if preserve_air_momentum and not max_speed_override_active and not in_water_movement_physics:
 		max_speed_effective = maxf(max_speed_effective, lateral_speed_before_motor)
-	if not is_attached and not is_pinball_moveset_locked():
-		lateral = _apply_left_stick_trick_momentum(lateral, max_speed_effective, water_accel_mult, delta)
+	if (
+		is_attached and _roll_action and _roll_action.terrain_pump_enabled
+		and not (is_spindash_charging or spindash_roll_protected or auto_active or _pinball_mode)
+		and not (in_spring_state or _drift_active or _rail_active or _spline_active)
+		and not _automation_controller.motion.has_automatic_drive()
+	):
+		lateral = _roll_action.apply_terrain_pump(lateral, support_normal, delta, timer_delta)
 	var lateral_speed_final: float = lateral.length()
 	if lateral_speed_final > max_speed_effective and lateral_speed_final > 0.0:
 		lateral = lateral.normalized() * max_speed_effective
@@ -8878,6 +8992,7 @@ func _update_stick(physics_up: Vector3) -> void:
 # ===========================================================
 func _resolve_surface_landing(world_up: Vector3) -> void:
 	if _rail_active or (_ground_snap_attached_this_frame and not _pending_landing_has_velocity):
+		_clear_landing_recovery()
 		return
 	var landing_vel: Vector3 = _last_air_velocity
 	if _pending_landing_has_velocity:
@@ -8891,6 +9006,7 @@ func _resolve_surface_landing(world_up: Vector3) -> void:
 		and not (_jumped_from_ground or _is_jumping or _is_falling or _running_on_water_surface or _spindash_charging)
 	):
 		velocity = Vector3.ZERO if _should_land_stationary(ground_hit_normal, landing_vel) else landing_vel.slide(ground_hit_normal)
+		_clear_landing_recovery()
 		return
 	_last_ground_hit_speed = impact_speed
 	_last_ground_hit_strength = clampf(
@@ -8907,8 +9023,11 @@ func _resolve_surface_landing(world_up: Vector3) -> void:
 			if action.resolve_landing_momentum(ground_hit_normal, landing_vel):
 				landing_momentum_resolved = true
 				break
-	if not landing_momentum_resolved:
-		_apply_intent_radial_landing_boost(ground_hit_normal, landing_vel)
+	if not _running_on_water_surface and not _hurt_active and not _is_dead:
+		if not landing_momentum_resolved:
+			_try_moving_hard_landing(ground_hit_normal, landing_vel)
+		_begin_landing_recovery(ground_hit_normal, landing_vel, world_up)
+	_clear_landing_flight()
 	_landing_animation_moving = _move_input.length_squared() > 0.000001 or velocity.slide(ground_hit_normal).length_squared() >= 0.25
 	_intent_landing_recovery_blocked = false
 
@@ -9040,49 +9159,110 @@ func _apply_landing_momentum(landing_normal: Vector3, incoming_velocity: Vector3
 	velocity = v_tangent.normalized() * final_speed
 
 
-func _apply_intent_radial_landing_boost(landing_normal: Vector3, incoming_velocity: Vector3) -> bool:
-	if not radial_landing_boost_enabled or _intent_landing_recovery_blocked or _is_dead or _hurt_active or _ui_input_blocked or _local_pause_enabled or race_in_countdown:
-		return false
+func _clear_landing_flight() -> void:
+	_landing_flight_time = 0.0
+	_landing_launch_speed = 0.0
+	_landing_launch_up = Vector3.ZERO
+	_landing_launch_direction = Vector3.ZERO
+	_landing_drag_loss = 0.0
+
+
+func _clear_landing_recovery() -> void:
+	_clear_landing_flight()
+	_landing_recovery_remaining = 0.0
+	_landing_recovery_target = 0.0
+	_landing_recovery_budget = 0.0
+
+
+func remember_landing_launch(travel: Vector3, normal: Vector3, up: Vector3) -> void:
+	if not radial_landing_boost_enabled or _running_on_water_surface:
+		return
+	_clear_landing_recovery()
+	var tangent: Vector3 = travel.slide(normal)
+	_landing_launch_up = up
+	_landing_launch_speed = tangent.length()
+	# Unbank the travel heading without adding jump lift or normal separation.
+	_landing_launch_direction = rotate_vector_between_gravity_frames(tangent.normalized(), normal, up)
+
+
+func _track_landing_flight(delta: float, grounded: bool, blocked: bool) -> void:
+	if (
+		not radial_landing_boost_enabled or blocked or _is_dead or _hurt_active
+		or _running_on_water_surface or _in_water_volume or _pinball_mode or _homing_active
+		or _lightspeed_dash_active or _intent_landing_recovery_blocked or _cutscene_gameplay_motion
+	):
+		_clear_landing_recovery()
+		return
+	if grounded:
+		if _landing_launch_up:
+			_clear_landing_recovery()
+		return
+	if not _landing_launch_up:
+		var up: Vector3 = _get_gravity_up()
+		remember_landing_launch(velocity, up, up)
+	_landing_flight_time += delta
+
+
+func _begin_landing_recovery(normal: Vector3, incoming: Vector3, up: Vector3) -> void:
+	if not radial_landing_boost_enabled or _intent_landing_recovery_blocked or race_in_countdown or _ui_input_blocked:
+		return
+	if _landing_flight_time < landing_recovery_min_airtime or _landing_drag_loss <= 0.0:
+		return
+	if _landing_launch_speed < run_top_speed * landing_recovery_min_launch_ratio or normal.dot(up) < 0.5:
+		return
 	if is_instance_valid(_active_action) and not _active_action.allows_intent_landing_recovery:
-		return false
-	var input_strength: float = clampf(_move_input.length(), 0.0, 1.0)
-	if input_strength <= 0.001 or input_strength < radial_landing_boost_min_input_strength:
-		return false
-	var normal: Vector3 = landing_normal.normalized()
-	if normal.length_squared() < 0.001:
-		return false
-	var incoming_tangent: Vector3 = incoming_velocity.slide(normal)
-	var tangent_speed: float = incoming_tangent.length()
-	if tangent_speed < maxf(radial_landing_min_speed, 0.001):
-		return false
-	var input_direction: Vector3 = _move_direction.slide(normal)
-	if input_direction.length_squared() < 0.001:
-		return false
-	var tangent_direction: Vector3 = incoming_tangent / tangent_speed
-	var alignment: float = input_direction.normalized().dot(tangent_direction)
-	if alignment <= 0.0 or alignment < radial_landing_boost_min_alignment:
-		return false
-	var current_tangent: Vector3 = velocity.slide(normal)
-	if current_tangent.dot(tangent_direction) < 0.0:
-		return false
-	var current_speed: float = current_tangent.length()
-	if radial_landing_recovery_strength <= 0.0:
-		return false
-	var available_speed: float = maxf(tangent_speed - current_speed, 0.0)
-	var recovery: float = available_speed * clampf(radial_landing_recovery_strength, 0.0, 1.0) * input_strength * alignment
-	if recovery <= 0.001:
-		if current_speed <= tangent_speed + 0.001:
-			_try_intent_landing_roll_animation(normal, incoming_velocity)
-		return false
-	var retained_direction: Vector3 = current_tangent / current_speed if current_speed > 0.001 else tangent_direction
-	var retained_speed: float = minf(current_speed + recovery, tangent_speed)
-	velocity = retained_direction * retained_speed + normal * velocity.dot(normal)
-	_try_intent_landing_roll_animation(normal, incoming_velocity)
-	return true
+		return
+	var tangent: Vector3 = incoming.slide(normal)
+	var speed: float = velocity.slide(normal).length()
+	if speed < radial_landing_min_speed or tangent.is_zero_approx() or velocity.dot(tangent) <= 0.0:
+		return
+	# The landing tick still uses airborne controls in the current gravity frame.
+	var direction: Vector3 = rotate_vector_between_gravity_frames(tangent.normalized(), normal, up)
+	var alignment: float = _move_direction.slide(up).normalized().dot(direction)
+	var input_strength: float = minf(_move_input.length(), 1.0)
+	if input_strength < radial_landing_boost_min_input_strength or alignment < radial_landing_boost_min_alignment:
+		return
+	var departure: Vector3 = rotate_vector_between_gravity_frames(_landing_launch_direction, _landing_launch_up, up)
+	var heading: float = clampf(departure.dot(direction), 0.0, 1.0)
+	var approach: float = rad_to_deg(atan2(maxf(-incoming.dot(normal), 0.0), tangent.length()))
+	var quality: float = 1.0 - smoothstep(landing_recovery_max_impact_angle * 0.45, landing_recovery_max_impact_angle, approach)
+	quality *= input_strength * maxf(alignment, 0.0) * heading
+	var gain: float = minf(_landing_drag_loss * radial_landing_recovery_strength * quality, run_top_speed * landing_recovery_gain_limit)
+	# Downhill projection and other landing boosts count toward the same ceiling.
+	var ceiling: float = minf(_landing_launch_speed, run_top_speed * landing_recovery_speed_ratio)
+	var target: float = minf(ceiling, minf(speed, tangent.length()) + gain)
+	if target > speed + 0.001:
+		_landing_recovery_target = target
+		_landing_recovery_budget = target - speed
+		_landing_recovery_remaining = landing_recovery_duration
 
 
-func _try_intent_landing_roll_animation(normal: Vector3, incoming_velocity: Vector3) -> void:
+func _accelerate_after_landing(lateral: Vector3, normal: Vector3, delta: float) -> Vector3:
+	var speed: float = lateral.length()
+	var direction: Vector3 = lateral.normalized()
+	if (
+		not attached or not radial_landing_boost_enabled or _running_on_water_surface or _is_skidding
+		or speed < radial_landing_min_speed or speed >= _landing_recovery_target
+		or _move_input.length() < radial_landing_boost_min_input_strength
+		or _move_direction.slide(normal).normalized().dot(direction) < -0.001
+	):
+		_clear_landing_recovery()
+		return lateral
+	# Other gains reduce the remaining gap. Ground losses cannot increase the original budget.
+	var fraction: float = minf(delta / _landing_recovery_remaining, 1.0)
+	var gap: float = minf(_landing_recovery_budget, _landing_recovery_target - speed)
+	var step: float = gap * fraction * (2.0 - fraction)
+	_landing_recovery_budget = gap - step
+	_landing_recovery_remaining = maxf(_landing_recovery_remaining - delta, 0.0)
+	if _landing_recovery_remaining <= 0.000001:
+		_clear_landing_recovery()
+	return lateral + direction * step
+
+
+func _try_moving_hard_landing(normal: Vector3, incoming_velocity: Vector3) -> void:
 	if not radial_landing_recovery_roll_animation_enabled or radial_landing_recovery_roll_command == &"":
+		return
+	if velocity.slide(normal).length() < radial_landing_min_speed or _intent_landing_recovery_blocked:
 		return
 	var impact_speed: float = maxf(-incoming_velocity.dot(normal), 0.0)
 	if impact_speed < radial_landing_recovery_roll_min_impact_speed:
@@ -9603,6 +9783,8 @@ func _apply_airborne_collision_state() -> void:
 	return
 
 func _clear_coyote_jump_window() -> void:
+	if _jump_action:
+		_jump_action.rail_exit_age = INF
 	_coyote_jump_available = false
 	_coyote_jump_timer = 0.0
 	_coyote_surface_velocity_world = Vector3.ZERO
@@ -9617,6 +9799,8 @@ func remove_coyote_jump_eligibility() -> void:
 func refresh_coyote_jump_window_custom(duration: float) -> void:
 	if not coyote_jump_enabled:
 		return
+	if _jump_action:
+		_jump_action.rail_exit_age = INF
 	_coyote_surface_velocity_world = Vector3.ZERO
 	_coyote_jump_available = true
 	_coyote_jump_timer = max(duration, 0.0)
@@ -9664,6 +9848,8 @@ func _start_coyote_jump_window() -> void:
 func _update_coyote_jump_window(delta: float) -> void:
 	if not _coyote_jump_available:
 		return
+	if _jump_action and is_finite(_jump_action.rail_exit_age):
+		_jump_action.rail_exit_age += delta
 	if attached:
 		_clear_coyote_jump_window()
 		return
@@ -9671,8 +9857,7 @@ func _update_coyote_jump_window(delta: float) -> void:
 		return
 	_coyote_jump_timer = max(_coyote_jump_timer - delta, 0.0)
 	if _coyote_jump_timer <= 0.0:
-		_coyote_jump_available = false
-		_set_coyote_available_ui(false)
+		_clear_coyote_jump_window()
 
 
 func _can_consume_coyote_jump() -> bool:
@@ -10349,7 +10534,7 @@ func _advance_air_landing_align_miss_grace(delta: float) -> void:
 
 func _is_air_action_tumble_cancel_active() -> bool:
 	# SUMMARY: Return whether an airborne action should immediately cancel tumble.
-	if _is_jumping:
+	if _is_jumping and not _external_airborne_torque_active:
 		return true
 	if _jump_dash_recent_timer > 0.0:
 		return true
@@ -10402,6 +10587,8 @@ func _cancel_air_tumble_for_action(world_up: Vector3) -> void:
 	_air_torque_angular_velocity = Vector3.ZERO
 	_air_torque_rotation_accum = Vector3.ZERO
 	_air_torque_segment_allowed = false
+	_external_airborne_torque_active = false
+	_external_airborne_trick_command = &""
 	_air_trick_animation_gesture_latched = false
 	_air_trick_animation_last_command = &""
 	_clear_air_torque_samples()
@@ -10976,54 +11163,17 @@ func _uses_left_stick_trick_controls() -> bool:
 func _begin_left_stick_trick_momentum() -> void:
 	_left_stick_trick_momentum_active = _uses_left_stick_trick_controls()
 	_left_stick_trick_entry_horizontal_speed = 0.0
-	_left_stick_trick_entry_horizontal_direction = Vector3.ZERO
 	if not _left_stick_trick_momentum_active:
 		return
 	var up: Vector3 = _get_gravity_up()
 	var horizontal_velocity: Vector3 = velocity - up * velocity.dot(up)
 	_left_stick_trick_entry_horizontal_speed = horizontal_velocity.length()
-	if _left_stick_trick_entry_horizontal_speed > 0.001:
-		_left_stick_trick_entry_horizontal_direction = horizontal_velocity / _left_stick_trick_entry_horizontal_speed
-
-
-func _apply_left_stick_trick_momentum(lateral: Vector3, maximum_speed: float, water_acceleration_multiplier: float, delta: float) -> Vector3:
-	if not _left_stick_trick_momentum_active:
-		return lateral
-	if not _uses_left_stick_trick_controls():
-		return lateral
-	var use_last_input: bool = (
-		SettingsManager.left_stick_trick_movement
-		== SettingsManager.LEFT_STICK_TRICK_MOVEMENT_LAST_INPUT
-	)
-	if use_last_input:
-		return lateral
-	var target_speed: float = min(_left_stick_trick_entry_horizontal_speed, max(maximum_speed, 0.0))
-	var current_speed: float = lateral.length()
-	var direction: Vector3 = _left_stick_trick_entry_horizontal_direction
-	if current_speed > 0.001:
-		direction = lateral / current_speed
-	if direction.length_squared() < 0.001 or target_speed <= 0.001:
-		return lateral
-	if current_speed >= target_speed:
-		return lateral
-	var acceleration_curve: Curve = _get_active_acceleration_curve(air_accel_curve)
-	var sampled_recovery_acceleration: float = _sample_curve_by_speed(acceleration_curve, current_speed, 20.0)
-	var recovery_acceleration: float = sampled_recovery_acceleration
-	if is_air_acceleration_overridden():
-		recovery_acceleration = get_air_acceleration_override(current_speed, recovery_acceleration)
-	recovery_acceleration = maxf(recovery_acceleration, 0.0)
-	if sampled_recovery_acceleration > 0.0:
-		recovery_acceleration *= get_combo_acceleration_multiplier()
-	recovery_acceleration *= max(water_acceleration_multiplier, 0.0)
-	recovery_acceleration *= _directional_influence_lock_accel_multiplier
-	recovery_acceleration *= max(manual_airborne_torque_left_stick_momentum_recovery_multiplier, 0.0)
-	var recovery_step: float = recovery_acceleration * max(delta, 0.0)
-	var recovered_speed: float = move_toward(current_speed, target_speed, recovery_step)
-	return direction.normalized() * recovered_speed
 
 
 func _should_start_manual_airborne_torque() -> bool:
-	if not manual_airborne_torque_enabled:
+	if not manual_airborne_torque_enabled or attached:
+		return false
+	if not SettingsManager.is_gameplay_action_pressed("ability_slot_05"):
 		return false
 	if not is_automation_action_allowed(&"movement"):
 		return false
@@ -11032,8 +11182,6 @@ func _should_start_manual_airborne_torque() -> bool:
 	if _spring_detached and (_spring_movement_lock_timer > 0.0 or _spring_action_lock_timer > 0.0):
 		return false
 	if is_parkour_active():
-		return false
-	if attached:
 		return false
 	if rolling or _current_action_id == &"roll":
 		return false
@@ -11049,7 +11197,7 @@ func _should_start_manual_airborne_torque() -> bool:
 		return false
 	if not is_automation_action_allowed(&"drift"):
 		return false
-	return SettingsManager.is_gameplay_action_pressed("ability_slot_05")
+	return true
 
 
 func _gracefully_end_airborne_torque() -> void:
@@ -11923,9 +12071,14 @@ func notify_wall_kick(normal: Vector3) -> void:
 			action.notify_wall_kick(normal)
 
 
-func refresh_airborne_abilities(refresh_wall_lift: bool = true) -> void:
+func refresh_jump_dash_and_kicks() -> void:
 	_jump_dash_used_this_air = false
 	refresh_tornado_kick_availability()
+
+
+func refresh_airborne_abilities(refresh_wall_lift: bool = true) -> void:
+	if not _running_on_water_surface:
+		refresh_jump_dash_and_kicks()
 	if is_instance_valid(_spindash_action):
 		_spindash_action.refresh_airborne_availability()
 	if not refresh_wall_lift:
@@ -12368,6 +12521,68 @@ func clear_object_lock_timers() -> void:
 		_sync_spring_state_to_action()
 
 
+var _grip_release_consumed: bool = false
+
+
+func begin_pulley_grip(source: Node, position_world: Vector3, facing: Basis) -> bool:
+	if _vault_bar_active or _spline_active or _is_dead or _hurt_active or race_in_countdown:
+		return false
+	if not _network_is_local_authority() or _is_buddy_actor() or _action_input_locked():
+		return false
+	_ensure_modules()
+	var offset: Vector3 = character_visual_profile.pulley_model_offset if character_visual_profile else Vector3.ZERO
+	return _external_motion_module.begin_vault_bar(source, position_world, facing, &"Pulley_Idle", offset)
+
+
+func get_pulley_input() -> Vector2:
+	_read_input()
+	return _move_input
+
+
+func align_to_launch_velocity(up: Vector3) -> void:
+	var forward: Vector3 = velocity.slide(up)
+	if forward.length_squared() < 0.0001:
+		forward = _model_forward.slide(up)
+		if forward.length_squared() < 0.0001:
+			return
+	snap_model_to_normal(up, forward)
+	_air_torque_visual_forward = _model_forward
+	_air_torque_yaw_forward = _model_forward
+
+
+func release_pulley_grip(
+	source: Node,
+	handle_velocity: Vector3,
+	jump: bool,
+	jump_axis: Vector3 = get_gravity_up(),
+	action_lock: float = 0.15,
+	angular_velocity: Vector3 = Vector3.ZERO
+) -> void:
+	if not _vault_bar_active or _vault_bar_source != source:
+		return
+	cancel_vault_bar(source)
+	_grip_release_consumed = true
+	_spring_action_lock_timer = maxf(_spring_action_lock_timer, action_lock)
+	if _ability_input_router:
+		var ability: StringName = &"jump" if jump else &"roll"
+		_ability_input_router.suppress_binding_until_release(ability, get_ability_input_slot(ability))
+	remove_coyote_jump_eligibility()
+	_attachment_immunity = launch_immunity_time
+	velocity = handle_velocity
+	_falling_without_jump = not jump
+	if jump:
+		velocity += jump_axis * jump_speed
+		align_to_launch_velocity(get_gravity_up())
+		_activate_jump_action_for_launch(&"pulley_jump")
+		_begin_jump_hold_state(true)
+		_just_jumped = true
+		_jumped_from_ground = true
+		play_jump_sfx()
+	var trick: bool = _external_motion_module.apply_pulley_torque(angular_velocity)
+	if jump and not trick:
+		play_action_command_if_exists(&"jump")
+
+
 func begin_vault_bar(
 	source: Node,
 	grip_position: Vector3,
@@ -12776,12 +12991,29 @@ func queue_homing_attack() -> bool:
 	return true
 
 
+func play_launch_feedback(gain: float, full_gain: float) -> float:
+	if gain <= 0.0 or full_gain <= 0.0 or not _network_is_local_authority() or _is_buddy_actor():
+		return 0.0
+	var strength: float = clampf(gain / full_gain, 0.0, 1.0)
+	var rig: Node = _resolve_camera_rig()
+	if rig and rig.has_method("play_pump_feedback"):
+		rig.play_pump_feedback(self, strength)
+	var hud_node: Node = _get_hud_node()
+	if hud_node and hud_node.has_method("play_landing_roll_speedometer_effect"):
+		hud_node.play_landing_roll_speedometer_effect(&"boost", strength)
+	return strength
+
+
+func _has_release_input() -> bool:
+	return is_instance_valid(_spline_path) and _spline_path.has_meta(&"perfect_release")
+
+
 func can_offer_action_prompts() -> bool:
 	if not _network_is_local_authority() or _is_buddy_actor() or _action_input_locked():
 		return false
 	if _is_dead or _hurt_active or race_in_countdown or _post_ui_unblock_action_suppress_timer > 0.0:
 		return false
-	if _spline_active or _vault_bar_active or _lightspeed_dash_active or is_carrying_object():
+	if (_spline_active and not _has_release_input()) or _vault_bar_active or _lightspeed_dash_active or is_carrying_object():
 		return false
 	if _spring_action_lock_timer > 0.0 or _spring_movement_lock_timer > 0.0 or _spring_align_timer > 0.0:
 		return false
@@ -13358,13 +13590,6 @@ func get_combo_acceleration_multiplier() -> float:
 	var score_ratio: float = _get_active_combo_score_ratio(combo_movement_bonus_score_target)
 	return lerpf(1.0, maxf(combo_acceleration_max_multiplier, 1.0), score_ratio)
 
-func get_combo_landing_roll_effectiveness_multiplier() -> float:
-	var score_ratio: float = _get_active_combo_score_ratio(combo_movement_bonus_score_target)
-	return lerpf(
-		1.0,
-		maxf(combo_landing_roll_max_effectiveness_multiplier, 1.0),
-		score_ratio
-	)
 
 
 func get_ground_hit_speed() -> float:

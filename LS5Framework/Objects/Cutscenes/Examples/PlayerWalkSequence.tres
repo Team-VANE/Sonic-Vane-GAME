@@ -1,25 +1,28 @@
-[gd_resource type="Resource" script_class="VaneCutsceneSequence" format=3]
+[gd_resource type="Resource" script_class="VaneCutsceneSequence" format=3 uid="uid://bm63culdp634h"]
 
-[ext_resource type="Script" path="res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd" id="1"]
-[ext_resource type="Script" path="res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd" id="2"]
+[ext_resource type="Script" uid="uid://cbbjs8mhd3eec" path="res://LS5Framework/Objects/Cutscenes/CutsceneSequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://c55oihl34gekc" path="res://LS5Framework/Objects/Cutscenes/CutsceneBeat.gd" id="2"]
+
+[sub_resource type="Resource" id="StartPose"]
+script = ExtResource("2")
+id = &"stage_player"
+kind = 1
+pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+use_local_pose = true
 
 [sub_resource type="Resource" id="Beat_0"]
 script = ExtResource("2")
 id = &"opening_shot"
-kind = 0
-start = 0
-duration = 0
+pose_offset = Transform3D(0.7930479, -1.3877788e-17, -0.60915923, -0.1507084, 0.9689124, -0.1962032, 0.59022194, 0.24740396, 0.768394, 4, 2.7, 5.2)
 use_local_pose = true
-pose_offset = Transform3D(0.793047928, -1.38777878e-17, -0.609159243, -0.150708409, 0.968912422, -0.196203197, 0.590221958, 0.247403959, 0.768393989, 4, 2.7, 5.2)
 
 [sub_resource type="Resource" id="Beat_1"]
 script = ExtResource("2")
 id = &"camera_follow"
-kind = 0
 start = 0.45
 duration = 1.9
+pose_offset = Transform3D(0.7930479, -1.3877788e-17, -0.60915923, -0.1507084, 0.9689124, -0.1962032, 0.59022194, 0.24740396, 0.768394, 4, 2.7, 1.2)
 use_local_pose = true
-pose_offset = Transform3D(0.793047928, -1.38777878e-17, -0.609159243, -0.150708409, 0.968912422, -0.196203197, 0.590221958, 0.247403959, 0.768393989, 4, 2.7, 1.2)
 
 [sub_resource type="Resource" id="Beat_2"]
 script = ExtResource("2")
@@ -27,18 +30,11 @@ id = &"walk_forward"
 kind = 1
 start = 0.45
 duration = 1.9
-use_local_pose = true
 pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -4)
-
-[sub_resource type="Resource" id="StartPose"]
-script = ExtResource("2")
-id = &"stage_player"
-kind = 1
 use_local_pose = true
-pose_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 
 [resource]
 script = ExtResource("1")
 duration = 3.0
-required_roles = Array[StringName]([])
+dialogue_flags = PackedStringArray()
 beats = Array[ExtResource("2")]([SubResource("StartPose"), SubResource("Beat_0"), SubResource("Beat_1"), SubResource("Beat_2")])

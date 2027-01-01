@@ -155,6 +155,14 @@ func _draw() -> void:
 				draw_circle(anchor, 6.0, GOLD, false, 2.0, true)
 	if selected.kind == Beat.Kind.CAMERA:
 		_draw_camera(camera, current)
+		if selected.aim != Beat.Aim.FREE:
+			var target: Variant = preview.target_point(selected)
+			if target != null and not camera.is_position_behind(target):
+				var pixel: Vector2 = camera.unproject_position(target)
+				var tint: Color = Color("67f5c1")
+				draw_dashed_line(center, pixel, tint, 1.5, 6.0)
+				draw_circle(pixel, 8.0, tint, false, 2.0, true)
+				draw_circle(pixel, 2.0, tint)
 	if tool != Tool.PATH and tool != Tool.SELECT:
 		_handles(camera, _origin if _dragging and tool == Tool.ROTATE else current, Vector2.ZERO, true)
 	draw_circle(center, 8, OUTLINE)
@@ -228,8 +236,10 @@ func _draw_paths(camera: Camera3D) -> void:
 		if beat != selected:
 			color = color.darkened(0.4)
 		var samples: PackedVector3Array = []
-		if (not _dragging or beat.has_attachment()) and (beat.motion == Beat.Motion.MOVE or beat.has_attachment()) and preview.motion_paths_cache.has(beat):
+		if (not _dragging or beat.has_attachment()) and (beat.motion == Beat.Motion.MOVE or beat.has_attachment() or beat.momentum_time > 0.0) and preview.motion_paths_cache.has(beat):
 			samples = preview.motion_paths_cache[beat].get("samples", PackedVector3Array())
+			if samples.size() < 2:
+				samples = PackedVector3Array()
 			if preview.motion_paths_cache[beat].missed:
 				color = Color("ff965a")
 		var count: int = samples.size() - 1 if samples else (64 if beat == selected else 24)

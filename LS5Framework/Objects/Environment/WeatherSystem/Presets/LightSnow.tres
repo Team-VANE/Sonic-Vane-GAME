@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="DynamicWeatherPreset" format=3]
+
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/WeatherSystem/DynamicWeatherPreset.gd" id="1_preset"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/DayNightCycle/DayNightWeather.gd" id="2_weather"]
+[ext_resource type="Resource" path="res://LS5Framework/Objects/Environment/Rain/Profiles/Dry.tres" id="3_rain"]
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/Snow/SnowProfile.gd" id="4_snow"]
+
+[sub_resource type="Resource" id="Sky"]
+script = ExtResource("2_weather")
+cloud_coverage = 0.46
+cloud_density = 0.46
+cloud_softness = 0.18
+cloud_light_absorption = 0.68
+distance_haze_strength = 0.46
+wind_direction = Vector2(1, 0.2)
+wind_speed = 0.003
+overcast_light_multiplier = 0.72
+overcast_ambient_multiplier = 0.74
+fog_density_multiplier = 1.3
+saturation_multiplier = 0.94
+
+[sub_resource type="Resource" id="Snow"]
+script = ExtResource("4_snow")
+intensity = 0.26
+wind = Vector2(0.35, 0.07)
+fall_speed = 1.55
+gust_strength = 0.1
+wind_gain = 0.015
+
+[resource]
+script = ExtResource("1_preset")
+preset_id = &"light_snow"
+display_name = "Light Snow"
+description = "Sparse flakes drift in a light breeze. Visibility stays high."
+feature_tags = Array[StringName]([&"clouds", &"snow"])
+sky_weather = SubResource("Sky")
+rain_profile = ExtResource("3_rain")
+snow_profile = SubResource("Snow")
+selection_weight = 1.1
+severity = 0.35
+duration_range_seconds = Vector2(100, 240)
+transition_range_seconds = Vector2(16, 32)

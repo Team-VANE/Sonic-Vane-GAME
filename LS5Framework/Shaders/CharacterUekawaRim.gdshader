@@ -38,6 +38,19 @@ uniform float lighting_response : hint_range(0.0, 2.0, 0.01) = 1.0;
 /** Alpha threshold used to preserve cutout surface boundaries. */
 uniform float alpha_threshold : hint_range(0.0, 1.0, 0.01) = 0.1;
 
+group_uniforms Contours;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+/** Blend from the original view-angle rim to depth contours. */
+uniform float contour_influence : hint_range(0.0, 1.0, 0.01) = 1.0;
+/** Maximum contour reach in pixels at 1080p. */
+uniform float contour_width : hint_range(1.0, 24.0, 0.1) = 8.0;
+/** Minimum separation between overlapping surfaces in view-space units. */
+uniform float contour_depth : hint_range(0.001, 0.4, 0.001) = 0.15;
+/** Highlight strength at nearby depth breaks. */
+uniform float internal_rim_strength : hint_range(0.0, 1.0, 0.01) = 0.78;
+/** Width reduction toward the inner edge of a highlight. */
+uniform float contour_taper : hint_range(0.0, 0.8, 0.01) = 0.4;
+
 group_uniforms Surface;
 /** Surface colour texture sampled by the stylized lighting layer. */
 uniform sampler2D base_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
@@ -130,6 +143,16 @@ vec3 raised_source_color(vec3 sampled_color) {
 }
 
 
+float contour_distance(vec2 uv, mat4 inverse_projection) {
+	float depth = textureLod(scene_depth, uv, 0.0).r;
+	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		depth = depth * 2.0 - 1.0;
+	#endif
+	vec4 point = inverse_projection * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	return -point.z / max(point.w, 0.000001);
+}
+
+
 void fragment() {
 	vec4 surface = texture(base_tex, UV) * base_color;
 	if (surface.a < alpha_threshold) {
@@ -139,7 +162,31 @@ void fragment() {
 	vec3 surface_color = tint_enabled ? apply_character_tint(surface.rgb, UV) : surface.rgb;
 	float view_rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float shadow_band = smoothstep(shadow_start, max(shadow_end, shadow_start + 0.001), view_rim);
-	float outer_rim = smoothstep(rim_start, max(rim_end, rim_start + 0.001), view_rim);
+	float fresnel = smoothstep(rim_start, max(rim_end, rim_start + 0.001), view_rim);
+	float outer_rim = fresnel;
+	float radius = contour_width * VIEWPORT_SIZE.y / 1080.0;
+	float contour_facing = smoothstep(max(0.0, rim_start - 0.22), max(rim_end, rim_start + 0.001), view_rim);
+	if (contour_influence > 0.0 && contour_facing > 0.0) {
+		vec2 direction = NORMAL.xy * vec2(1.0, -1.0);
+		direction /= max(length(direction), 0.001);
+		radius *= 1.0 - contour_taper * (1.0 - contour_facing);
+		vec2 offset = direction * max(radius, 1.0) / VIEWPORT_SIZE;
+		float center = -VERTEX.z;
+		// Require a sustained depth break beyond the highlight.
+		float near_gap = contour_distance(SCREEN_UV + offset * 0.7, INV_PROJECTION_MATRIX) - center;
+		float mid_gap = contour_distance(SCREEN_UV + offset, INV_PROJECTION_MATRIX) - center;
+		float far_gap = contour_distance(SCREEN_UV + offset * 1.3, INV_PROJECTION_MATRIX) - center;
+		float footprint = 2.0 * max(radius, 1.0) / VIEWPORT_SIZE.y;
+		footprint *= abs((PROJECTION_MATRIX[3][3] - center * PROJECTION_MATRIX[2][3]) / PROJECTION_MATRIX[1][1]);
+		float threshold = max(contour_depth, 2.0 * footprint);
+		float gap = min(mid_gap, far_gap) / threshold;
+		float edge = smoothstep(1.0, 2.0, gap);
+		float coverage = smoothstep(1.0, 2.0, near_gap / threshold);
+		float separation = smoothstep(2.0, 4.0, gap);
+		edge *= mix(internal_rim_strength, 1.0, separation);
+		edge *= mix(0.64, 1.0, coverage);
+		outer_rim = mix(fresnel, contour_facing * edge, contour_influence);
+	}
 	float shadow_visibility = shadow_band * (1.0 - outer_rim * 0.72);
 	float layer_mask = max(outer_rim, shadow_visibility * 0.72);
 

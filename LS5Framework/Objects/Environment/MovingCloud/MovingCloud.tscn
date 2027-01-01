@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://LS5Framework/Objects/Environment/MovingCloud/MovingCloud.gd" id="1"]
+[ext_resource type="Shader" path="res://LS5Framework/Objects/Environment/MovingCloud/MovingCloud.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://LS5Framework/Images/Skies/Clouds_Seamless.png" id="3"]
+
+[sub_resource type="ShaderMaterial" id="Cloud"]
+resource_local_to_scene = true
+shader = ExtResource("2")
+shader_parameter/cloud_texture = ExtResource("3")
+
+[sub_resource type="PlaneMesh" id="Plane"]
+resource_local_to_scene = true
+size = Vector2(120, 120)
+
+[node name="MovingCloud" type="MeshInstance3D"]
+cast_shadow = 0
+gi_mode = 0
+material_override = SubResource("Cloud")
+mesh = SubResource("Plane")
+script = ExtResource("1")

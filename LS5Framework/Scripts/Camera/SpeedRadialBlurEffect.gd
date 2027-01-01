@@ -5,8 +5,11 @@ var _rect: ColorRect = null
 var _material: ShaderMaterial = null
 var _target_intensity: float = 0.0
 var _current_intensity: float = 0.0
+var _line_pulse: Vector3 = Vector3.ZERO
 var _blend_speed: float = 6.0
 var _time: float = 0.0
+var _line_time: float = 0.0
+var _line_speed_gain: float = 0.0
 var _viewport_size: Vector2 = Vector2.ZERO
 
 
@@ -25,6 +28,7 @@ func _process(delta: float) -> void:
 	if _rect == null or _material == null:
 		return
 	_time += max(delta, 0.0)
+	_line_time += maxf(delta, 0.0) * (1.0 + _line_speed_gain)
 	if _blend_speed <= 0.0 or delta <= 0.0:
 		_current_intensity = _target_intensity
 	else:
@@ -69,6 +73,15 @@ func configure(
 	_material.set_shader_parameter("speed_line_lifetime_fraction", clamp(line_lifetime_fraction, 0.05, 0.95))
 	_material.set_shader_parameter("speed_line_width", max(line_width, 0.001))
 	_material.set_shader_parameter("speed_line_length", clamp(line_length, 0.01, 0.95))
+
+
+func set_line_pulse(value: Vector3, speed_gain: float = 0.0) -> void:
+	if not _material or (_line_pulse == value and _line_speed_gain == speed_gain):
+		return
+	_line_pulse = value
+	_line_speed_gain = speed_gain
+	_material.set_shader_parameter(&"line_speed_gain", speed_gain)
+	_material.set_shader_parameter(&"line_pulse", value)
 
 
 func set_intensity(value: float) -> void:
@@ -116,4 +129,5 @@ func _apply_intensity() -> void:
 		return
 	_material.set_shader_parameter("intensity", _current_intensity)
 	_material.set_shader_parameter("time_offset", _time)
-	_rect.visible = _current_intensity > 0.001 or _target_intensity > 0.001
+	_material.set_shader_parameter(&"line_time", _line_time)
+	_rect.visible = _current_intensity > 0.001 or _target_intensity > 0.001 or _line_pulse.x > 0.001

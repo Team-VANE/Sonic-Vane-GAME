@@ -1,6 +1,10 @@
 class_name PlayerCharacterVisualProfile
 extends Resource
 
+@export_group("Pulley")
+## Model-space adjustment from the hanging player origin to align the idle grip with the handle.
+@export var pulley_model_offset: Vector3 = Vector3.ZERO
+
 @export_group("HUD Palette")
 ## Primary HUD color used when custom character colors are disabled.
 @export var default_primary_color: Color = Color(0.18, 0.52, 1.0, 1.0)

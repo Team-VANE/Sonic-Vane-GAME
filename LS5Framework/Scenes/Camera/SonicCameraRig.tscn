@@ -18,9 +18,6 @@ dof_blur_near_distance = 2.5
 dof_blur_amount = 0.08
 auto_exposure_min_sensitivity = 115.0
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_camwater"]
-radius = 0.05
-
 [node name="CameraRig" type="Node3D" unique_id=1182724916 node_paths=PackedStringArray("yaw_node", "pitch_node", "camera")]
 script = ExtResource("1_camrig")
 yaw_node = NodePath("CameraYawRig")
@@ -114,15 +111,8 @@ current = true
 
 [node name="CameraWaterOneShotPlayer" type="AudioStreamPlayer" parent="CameraYawRig/CameraPitchRig/SonicCamera" unique_id=600112235]
 volume_db = -3.0
-bus = &"SFX"
+bus = &"WaterSFX"
 
 [node name="CameraWaterLoopPlayer" type="AudioStreamPlayer" parent="CameraYawRig/CameraPitchRig/SonicCamera" unique_id=600112236]
 stream = ExtResource("5_loop")
-bus = &"SFX"
-
-[node name="CameraWaterDetector" type="Area3D" parent="CameraYawRig/CameraPitchRig/SonicCamera" unique_id=600112233]
-collision_layer = 0
-collision_mask = 15
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="CameraYawRig/CameraPitchRig/SonicCamera/CameraWaterDetector" unique_id=600112234]
-shape = SubResource("SphereShape3D_camwater")
+bus = &"WaterSFX"

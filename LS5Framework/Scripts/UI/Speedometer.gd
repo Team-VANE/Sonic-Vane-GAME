@@ -99,7 +99,9 @@ func play_landing_roll_effect(result: StringName, strength: float) -> void:
 	if _landing_tween and _landing_tween.is_valid():
 		_landing_tween.kill()
 	var material: ShaderMaterial = speed_mask.material as ShaderMaterial
-	var flash: Color = Color(1.0, 1.0, 1.0) if result == &"accepted" else Color(1.0, 0.04, 0.02)
+	var boost: bool = result == &"boost" or result == &"trick_boost"
+	var success: bool = result == &"accepted" or boost
+	var flash: Color = Color.WHITE if success else Color(1.0, 0.04, 0.02)
 	if result == &"rejected":
 		flash = Color(0.16, 0.16, 0.18)
 	material.set_shader_parameter("feedback_color", flash)
@@ -107,11 +109,15 @@ func play_landing_roll_effect(result: StringName, strength: float) -> void:
 	if result == &"hard_landing":
 		glow *= lerpf(0.55, 1.0, clampf(strength, 0.0, 1.0))
 	material.set_shader_parameter("feedback_glow", glow)
-	material.set_shader_parameter("feedback_strength", 1.0)
+	var peak: float = clampf(strength, 0.0, 1.0) if boost else 1.0
+	material.set_shader_parameter("feedback_strength", peak)
 	_landing_tween = create_tween()
-	if result == &"accepted" or result == &"hard_landing":
+	if success or result == &"hard_landing":
 		_landing_tween.tween_interval(landing_effect_hold_duration)
-	_landing_tween.tween_property(material, "shader_parameter/feedback_strength", 0.0, landing_effect_duration)
+	var duration: float = landing_effect_duration * 1.2 if success else landing_effect_duration
+	var fade: PropertyTweener = _landing_tween.tween_property(material, "shader_parameter/feedback_strength", 0.0, duration)
+	if success:
+		fade.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _apply_colors() -> void:

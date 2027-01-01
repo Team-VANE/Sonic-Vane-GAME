@@ -937,8 +937,8 @@ var airborne_landing_align_movement_yaw_full_speed: float = 30.0
 @export var manual_airborne_torque_exit_threshold: float = 5.0
 ## Fast decay speed (1/sec) applied when interact is used to end torque.
 @export var manual_airborne_torque_fast_decay_speed: float = 8.0
-## Multiplier applied to regular air acceleration while recovering left-stick trick momentum.
-@export var manual_airborne_torque_left_stick_momentum_recovery_multiplier: float = 1.0
+## Fraction of normal air acceleration available up to left-stick trick entry speed, before drag.
+@export_range(0.0, 1.0, 0.05) var manual_airborne_torque_left_stick_momentum_recovery_multiplier: float = 1.0
 
 @export_subgroup("Airborne/Trick Animations")
 
@@ -2002,11 +2002,24 @@ var _smoothed_surface_normal: Vector3 = Vector3.UP
 @export var radial_landing_min_speed: float = 7.0
 
 @export_subgroup("Radial Landing/Intent Recovery")
-## Recovers landing losses from existing tangential momentum when held input follows the landing trajectory.
+## Restores passive airborne drag losses while running along the landing trajectory.
 @export var radial_landing_boost_enabled: bool = false
-## Fraction of lost tangential speed eligible for recovery, weighted by input strength and alignment.
+## Fraction of measured airborne drag eligible for recovery on a clean landing.
 @export_range(0.0, 1.0, 0.01) var radial_landing_recovery_strength: float = 1.0
-## Plays the configured landing-roll animation on an eligible direct, hard floor impact, including full momentum retention.
+## Ground acceleration duration in movement seconds.
+@export_range(0.05, 3.0, 0.05, "suffix:s") var landing_recovery_duration: float = 1.0
+## Maximum recovered speed relative to run top speed, bounded by departure speed.
+@export_range(0.0, 2.0, 0.001) var landing_recovery_speed_ratio: float = 165.0 / 144.0
+## Maximum drag loss restored per landing as a fraction of run top speed.
+@export_range(0.0, 1.0, 0.01) var landing_recovery_gain_limit: float = 0.45
+## Minimum uninterrupted flight time in movement seconds.
+@export_range(0.0, 2.0, 0.01, "suffix:s") var landing_recovery_min_airtime: float = 0.45
+## Minimum departure speed along the launch surface as a fraction of run top speed.
+@export_range(0.0, 1.0, 0.01) var landing_recovery_min_launch_ratio: float = 0.45
+## Approach angle from the landing plane where recovery falls to zero.
+@export_range(1.0, 90.0, 1.0, "suffix:°") var landing_recovery_max_impact_angle: float = 75.0
+@export_subgroup("Radial Landing/Moving Hard Landing")
+## Plays the landing roll on hard floor impacts with retained surface motion.
 @export var radial_landing_recovery_roll_animation_enabled: bool = false
 ## Animation command for the optional visual landing roll. No landing-roll speed benefit is applied.
 @export var radial_landing_recovery_roll_command: StringName = &"CMD_LANDING_ROLL"
@@ -2016,7 +2029,8 @@ var _smoothed_surface_normal: Vector3 = Vector3.UP
 @export_range(0.0, 1.0, 0.01) var radial_landing_recovery_roll_min_directness: float = 0.65
 ## Maximum floor angle relative to gravity up for the optional landing-roll animation.
 @export_range(0.0, 89.0, 0.1) var radial_landing_recovery_roll_max_floor_angle: float = 45.0
-## Minimum held movement-input strength required for an intentional landing boost.
+@export_subgroup("Radial Landing/Recovery Input")
+## Minimum held movement-input strength required for landing acceleration.
 @export_range(0.0, 1.0, 0.01) var radial_landing_boost_min_input_strength: float = 0.5
 ## Minimum alignment between held movement input and incoming tangential travel.
 @export_range(0.0, 1.0, 0.01) var radial_landing_boost_min_alignment: float = 0.5
@@ -2739,6 +2753,9 @@ var _water_logic_speed_elapsed: float = 0.0
 
 ## Multiplier applied to spindash release speed while running on water.
 @export_range(0.0, 1.0, 0.01) var water_surface_spindash_release_effectiveness: float = 0.2
+
+## Fraction of tangential speed retained when jumping from a water surface.
+@export_range(0.0, 1.0, 0.01) var water_surface_jump_retention: float = 0.92
 
 ## Flat tangential speed removed when landing on a water surface from the air.
 @export_range(0.0, 100.0, 0.1, "or_greater") var water_surface_landing_speed_penalty: float = 10.0
@@ -3475,7 +3492,6 @@ var _manual_airborne_torque_suppress_decay: bool = false
 var _manual_airborne_torque_fast_decay: bool = false
 var _left_stick_trick_momentum_active: bool = false
 var _left_stick_trick_entry_horizontal_speed: float = 0.0
-var _left_stick_trick_entry_horizontal_direction: Vector3 = Vector3.ZERO
 var _left_stick_trick_last_input_direction: Vector3 = Vector3.ZERO
 var _left_stick_trick_last_input_strength: float = 0.0
 var _external_airborne_torque_active: bool = false
@@ -3652,6 +3668,14 @@ var _pending_landing_airborne_time: float = 0.0
 var _landing_animation_moving: bool = false
 var _landing_animation_pending: bool = false
 var _intent_landing_recovery_blocked: bool = false
+var _landing_flight_time: float = 0.0
+var _landing_launch_speed: float = 0.0
+var _landing_launch_direction: Vector3 = Vector3.ZERO
+var _landing_launch_up: Vector3 = Vector3.ZERO
+var _landing_drag_loss: float = 0.0
+var _landing_recovery_remaining: float = 0.0
+var _landing_recovery_target: float = 0.0
+var _landing_recovery_budget: float = 0.0
 
 # timers so the HUD text doesn't flash
 var _dbg_radial_hit_timer: float = 0.0
@@ -3774,8 +3798,6 @@ var _trick_ui: TrickUI = null
 @export var combo_movement_bonus_score_target: float = 18500.0
 ## Maximum multiplier applied to positive acceleration curve samples during a combo.
 @export_range(1.0, 5.0, 0.05, "or_greater") var combo_acceleration_max_multiplier: float = 1.25
-## Maximum multiplier applied to landing-roll momentum recovery during a combo.
-@export_range(1.0, 5.0, 0.05, "or_greater") var combo_landing_roll_max_effectiveness_multiplier: float = 1.5
 @export_storage var trick_name_backflip: String = "Backflip"
 @export_storage var trick_name_frontflip: String = "Frontflip"
 @export_storage var trick_name_left_spin: String = "Method"
